@@ -66,3 +66,10 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
           retry-on-snapshot-warnings: true
+          # Five advisories in io.netty:netty-handler 4.1.93.Final. The Android
+          # Gradle Plugin 8.5.2 puts it on the build classpath; it is not in the
+          # APK. Triaged on #28. Remove this list when the plugin upgrade under
+          # #10 brings Netty 4.1.137.Final or later.
+          allow-ghsas: >-
+            GHSA-c4c3-7fpv-j4q5, GHSA-c653-97m9-rcg9, GHSA-x4gw-5cx5-pgmh,
+            GHSA-3qp7-7mw8-wx86, GHSA-4g8c-wm8x-jfhw
