@@ -75,6 +75,12 @@ Release builds are signed only when `keystore.properties` (storeFile, storePassw
 
 Hopscreen is based on [AA Bridge](https://github.com/alimorgaan/AA-Bridge) by Ali Morgan, which is based on [CarAALink](https://github.com/JObersi10/CarAALink) by JObersi10. The Android Auto head unit certificate comes from aasdk, see [PROVENANCE.md](app/src/main/assets/aa/PROVENANCE.md).
 
+This repository holds the imported code as one commit. The full history of that code is in the AA Bridge and CarAALink repositories.
+
+- Copyright (C) 2026 Mohammed Ammar, for the Hopscreen changes
+- Copyright (C) 2026 Ali Morgan, for AA Bridge
+- Copyright (C) 2026 JObersi10, for CarAALink
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE).
