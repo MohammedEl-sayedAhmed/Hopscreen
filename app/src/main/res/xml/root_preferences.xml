@@ -66,11 +66,13 @@
             android:key="car_profiles"
             android:title="Car profiles"
             android:summary="Save/load video and AA settings per car (screen shape, resolution, fill mode, etc.)" />
-        <SwitchPreferenceCompat
-            android:key="video_downscale_720p"
-            android:title="Downscale resolution"
-            android:summary="Send AA a 720p frame instead of 1080p -- fewer pixels for the same adaptive bitrate to cover, less blocky. Separate from Custom resolution below."
-            android:defaultValue="true" />
+        <ListPreference
+            android:key="aa_picture_size"
+            android:title="Android Auto picture size"
+            android:summary="Auto uses 1080p on car screens wider than 1280 px and 720p on smaller ones. Custom resolution below still wins."
+            android:entries="@array/aa_picture_size_entries"
+            android:entryValues="@array/aa_picture_size_values"
+            android:defaultValue="auto" />
         <ListPreference
             android:key="aa_fill_mode"
             android:title="Car screen fill"

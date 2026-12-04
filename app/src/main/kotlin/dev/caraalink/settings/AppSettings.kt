@@ -130,25 +130,43 @@ object AppSettings {
     fun aaAutoCrop(context: Context): Boolean =
         prefs(context).getBoolean("aa_auto_crop", true)
 
-    /**
-     * Separate from Custom resolution (which is an exact owner-typed WxH):
-     * a one-tap "send AA a smaller frame" toggle. AA's own adaptive bitrate
-     * is out of our control (confirmed: no bitrate field in its
-     * VideoConfiguration proto at all -- see AaServiceDiscovery docs), so
-     * the one lever left for blockiness is fewer pixels per frame at the
-     * same bitrate. Only applies to the plain auto-resolution path --
-     * Custom resolution still wins outright when it's set.
-     */
-    fun videoDownscale720p(context: Context): Boolean =
-        prefs(context).getBoolean("video_downscale_720p", true)
+    /** Picture size Android Auto draws at, when no Custom resolution is set. */
+    enum class AaSize { AUTO, P720, P1080 }
 
-    /** Moves every install once onto 720p at 30 fps, which tested much faster than 1080p at 60. */
-    fun applyFastVideoDefaults(context: Context) {
+    /**
+     * AUTO (default) draws at 1080p on a car screen wider than 1280 px, and at 720p on
+     * smaller screens. 720p on a wide screen is stretched and looks soft (#41).
+     */
+    fun aaSize(context: Context): AaSize =
+        when (prefs(context).getString("aa_picture_size", "auto")) {
+            "720" -> AaSize.P720
+            "1080" -> AaSize.P1080
+            else -> AaSize.AUTO
+        }
+
+    /**
+     * One-time moves of stored video settings:
+     * - every install goes to 30 fps once;
+     * - the old "Downscale resolution" switch goes away. It was forced on for everyone,
+     *   so only an "off" value was a real choice: that becomes 1080p, the rest becomes Auto.
+     */
+    fun applyVideoDefaults(context: Context) {
         val p = prefs(context)
-        if (p.getBoolean("fast_video_defaults", false)) return
-        p.edit().putBoolean("video_downscale_720p", true).putString("video_frame_rate", "30")
-            .putBoolean("fast_video_defaults", true).apply()
+        val edit = p.edit()
+        if (!p.getBoolean("fast_video_defaults", false)) {
+            edit.putString("video_frame_rate", "30").putBoolean("fast_video_defaults", true)
+        }
+        if (p.contains(OLD_DOWNSCALE_KEY)) {
+            migratedPictureSize(p.getBoolean(OLD_DOWNSCALE_KEY, true))?.let { edit.putString("aa_picture_size", it) }
+            edit.remove(OLD_DOWNSCALE_KEY)
+        }
+        edit.apply()
     }
+
+    private const val OLD_DOWNSCALE_KEY = "video_downscale_720p"
+
+    /** The new picture-size value for an old "Downscale resolution" value, or null to keep Auto. */
+    internal fun migratedPictureSize(oldDownscale: Boolean): String? = if (oldDownscale) null else "1080"
 
     /**
      * AA only offers 9 fixed resolutions (see AaServiceDiscovery), none of

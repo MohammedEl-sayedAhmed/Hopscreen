@@ -33,6 +33,9 @@ class CarVideoEncoder(
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            // Variable bitrate drops to about 0.5 Mbps on a still map and the car picture goes soft (#41).
+            // Constant bitrate keeps it near the car's request.
+            if (cbrSupported()) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             // CarbitLink's values: a keyframe every 3 s, and repeats only on a screen static for 100 ms.
             // Repeating every frame interval can slip copies between AA's frames and overflow the pull queue.
@@ -82,15 +85,21 @@ class CarVideoEncoder(
         } catch (e: Exception) {
             // Some encoders reject the baseline/level/low-latency hints; retry plain.
             log("encoder configure with hints failed, retrying plain: $e")
-            listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, MediaFormat.KEY_LOW_LATENCY).forEach { format.removeKey(it) }
+            listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, MediaFormat.KEY_LOW_LATENCY, MediaFormat.KEY_BITRATE_MODE).forEach { format.removeKey(it) }
             codec.reset()
             codec.setCallback(callback, handler)
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         }
         inputSurface = codec.createInputSurface()
         codec.start()
-        log("encoder started: ${codec.name} ${width}x$height ${fps}fps ${bitRate}bps")
+        val mode = if (format.containsKey(MediaFormat.KEY_BITRATE_MODE)) "CBR" else "encoder default"
+        log("encoder started: ${codec.name} ${width}x$height ${fps}fps ${bitRate}bps bitrate-mode=$mode")
     }
+
+    private fun cbrSupported(): Boolean = runCatching {
+        codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).encoderCapabilities
+            .isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+    }.getOrDefault(false)
 
     fun requestKeyFrame() {
         if (released) return
