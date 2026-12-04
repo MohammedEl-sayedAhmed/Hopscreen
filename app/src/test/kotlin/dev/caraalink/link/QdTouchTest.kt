@@ -71,6 +71,17 @@ class QdTouchTest {
     }
 
     @Test
+    fun `messages Android would refuse are dropped`() {
+        // More than 16 fingers.
+        val many = (0 until 17).map { Finger(it, 3, 1f, 1f) }.toTypedArray()
+        assertNull(QdTouch.parse(message(2, 17, *many)))
+        // An id above 31.
+        assertNull(QdTouch.parse(message(2, 2, Finger(0, 3, 1f, 1f), Finger(40, 3, 2f, 2f))))
+        // The same id twice.
+        assertNull(QdTouch.parse(message(2, 2, Finger(1, 3, 1f, 1f), Finger(1, 3, 2f, 2f))))
+    }
+
+    @Test
     fun `too short or unreadable messages are dropped`() {
         assertNull(QdTouch.parse(ByteArray(14)))
         assertNull(QdTouch.parse(message(7, 1, Finger(0, 9, 1f, 1f))))

@@ -28,17 +28,25 @@ data class CarTouch(val action: Int, val points: List<TouchPoint>) {
 object QdTouch {
     private const val HEADER = 5
     private const val FINGER = 10
+    /** Android's limits: at most 16 fingers in one event, ids 0..31, each id once. */
+    private const val MAX_FINGERS = 16
+    private const val MAX_ID = 31
 
-    /** The touch in [p], or null when [p] is too short or its action cannot be read. */
+    /**
+     * The touch in [p], or null when [p] is too short, its action cannot be read,
+     * or Android would refuse it (too many fingers, an id out of range, an id twice).
+     */
     fun parse(p: ByteArray): CarTouch? {
         if (p.size < HEADER + FINGER) return null
         val bb = ByteBuffer.wrap(p)
         val count = (p[4].toInt() and 0xFF).coerceAtLeast(1)
+        if (count > MAX_FINGERS) return null
         val fingers = minOf(count, (p.size - HEADER) / FINGER)
         val points = (0 until fingers).map { i ->
             val o = HEADER + i * FINGER
             TouchPoint(p[o].toInt() and 0xFF, bb.getFloat(o + 2), bb.getFloat(o + 6))
         }
+        if (points.any { it.id > MAX_ID } || points.distinctBy { it.id }.size != points.size) return null
         val fingerActions = (0 until fingers).map { p[HEADER + it * FINGER + 1].toInt() }
         val action = resolveAction(bb.getInt(0), fingerActions) ?: return null
         return CarTouch(action, points)

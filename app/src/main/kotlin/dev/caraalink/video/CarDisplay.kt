@@ -120,20 +120,29 @@ class CarDisplay(
         if (action and MotionEvent.ACTION_MASK == MotionEvent.ACTION_DOWN) touchDownAt = now
         val props = Array(points.size) { i ->
             MotionEvent.PointerProperties().apply {
-                // Android takes pointer ids 0..31.
-                id = points[i].id.coerceIn(0, 31)
+                id = points[i].id
                 toolType = MotionEvent.TOOL_TYPE_FINGER
             }
         }
         val coords = Array(points.size) { i ->
             MotionEvent.PointerCoords().apply { x = points[i].x; y = points[i].y; pressure = 1f; size = 1f }
         }
-        val ev = MotionEvent.obtain(
-            touchDownAt, now, action, points.size, props, coords,
-            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0,
-        )
-        view.dispatchTouchEvent(ev)
-        ev.recycle()
+        // QdTouch.parse already drops events Android would refuse; this keeps one bad car message
+        // from crashing the app on the main thread if something still gets through.
+        val ev = try {
+            MotionEvent.obtain(
+                touchDownAt, now, action, points.size, props, coords,
+                0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0,
+            )
+        } catch (e: IllegalArgumentException) {
+            logger.log("touch dropped: action=$action fingers=${points.size} $e")
+            return@post
+        }
+        try {
+            view.dispatchTouchEvent(ev)
+        } finally {
+            ev.recycle()
+        }
     }
 
     /** Draws the current screen again, so a still picture still gives the encoder a fresh frame. */
