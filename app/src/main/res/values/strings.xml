@@ -80,8 +80,6 @@
     <string name="help_ask_a">Choose Hopscreen, then Always. It won\'t ask again.</string>
     <string name="help_setup_again">Run setup again</string>
     <string name="made_by">Made by Mohammed Ammar</string>
-    <string name="about_credit">Based on AA Bridge by Ali Morgan</string>
-    <string name="about_credit_caraalink">and CarAALink by JObersi10</string>
     <string name="about_license">Free and open source, GPL-3.0</string>
     <string name="about_source">Source code</string>
     <string name="fgs_channel">Car connection</string>
