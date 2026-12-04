@@ -42,7 +42,7 @@ app/src/main/kotlin/dev/caraalink/
   service/                 foreground service that holds the link
   settings/  ui/           preferences and Compose screens
   diagnostics/             log file, developer tools
-  update/  support/        self-update from GitHub Releases, support prompts
+  update/                  self-update from GitHub Releases
 app/src/main/assets/aa/    Android Auto head-unit certificate and key (see PROVENANCE.md)
 app/src/test/kotlin/       unit tests
 protocol/                  empty placeholder module
