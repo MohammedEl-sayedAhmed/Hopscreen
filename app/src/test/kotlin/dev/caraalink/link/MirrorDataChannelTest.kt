@@ -4,6 +4,7 @@ import android.content.Context
 import dev.caraalink.diagnostics.DiagnosticLogger
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Before
@@ -21,7 +22,7 @@ class MirrorDataChannelTest {
     @Before
     fun setUp() {
         val context = mock(Context::class.java)
-        `when`(context.getExternalFilesDir(null)).thenReturn(createTempDir())
+        `when`(context.getExternalFilesDir(null)).thenReturn(createTempDirectory().toFile())
         host = FakeMirrorHost()
         channel = MirrorDataChannel(DiagnosticLogger(context, "test"), host)
         stream = FakeStream()
