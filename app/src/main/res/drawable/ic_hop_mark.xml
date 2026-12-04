@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Hopscreen mark for in-app use: the needle (south half at 45%) over the dash.
+     Same geometry as ic_launcher_foreground, cropped to the mark. Tinted by the caller. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:translateX="-28"
+        android:translateY="-28">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,29.91 L60.6,54.99 L54,51.03 L47.4,54.99 Z" />
+        <path
+            android:fillAlpha="0.45"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,51.03 L60.6,54.99 L54,70.83 L47.4,54.99 Z" />
+        <path
+            android:pathData="M32.88,76.11 H75.12"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.96" />
+    </group>
+</vector>

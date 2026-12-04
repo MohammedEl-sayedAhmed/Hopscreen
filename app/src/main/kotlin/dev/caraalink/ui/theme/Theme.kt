@@ -1,54 +1,128 @@
 package dev.caraalink.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
-/** O21 "dashboard" palette: always dark, teal when things are fine, amber when something needs you. */
+/** The colour of the logo tile in every mode: the white needle always sits on this near-black. */
+val LogoTile = Color(0xFF111214)
+
+/**
+ * Hopscreen's mono palette, taken from the logo: white on near-black #111214.
+ * No hue at all. A state that needs the driver is shown by a solid [text] fill, not by a colour.
+ */
+@Immutable
+class HopColors(
+    val background: Color,
+    val tile: Color,
+    val raised: Color,
+    val line: Color,
+    val text: Color,
+    val secondary: Color,
+    val muted: Color,
+    val dim: Color,
+    val track: Color,
+)
+
+private val DarkHop = HopColors(
+    background = Color(0xFF111214),
+    tile = Color(0xFF18191C),
+    raised = Color(0xFF212226),
+    line = Color(0x14FFFFFF),
+    text = Color(0xFFF4F4F5),
+    secondary = Color(0xFFA4A5AA),
+    muted = Color(0xFF86878D),
+    dim = Color(0xFF45464B),
+    track = Color(0xFF26272B),
+)
+
+private val LightHop = HopColors(
+    background = Color(0xFFF6F6F7),
+    tile = Color(0xFFFFFFFF),
+    raised = Color(0xFFECECEE),
+    line = Color(0x1A111214),
+    text = Color(0xFF111214),
+    secondary = Color(0xFF4D4E53),
+    muted = Color(0xFF6B6C72),
+    dim = Color(0xFFC2C3C7),
+    track = Color(0xFFE2E2E5),
+)
+
+private val LocalHop = staticCompositionLocalOf { DarkHop }
+
+/** The palette of the current mode, for the screens that draw their own parts. */
 object Dash {
-    val Background = Color(0xFF0A0E12)
-    val Tile = Color(0xFF121A20)
-    val TileBorder = Color(0xFF1D2A31)
-    val Track = Color(0xFF16252B)
-    val Teal = Color(0xFF5EEAD4)
-    val Cyan = Color(0xFF22D3EE)
-    val Amber = Color(0xFFFBBF24)
-    val Orange = Color(0xFFF97316)
-    val Text = Color(0xFFE8F1F2)
-    val Muted = Color(0xFF8AA3A8)
-    val GlowTeal = Color(0xFF0F2A2E)
-    val GlowAmber = Color(0xFF2A1D0A)
-    val GlowIdle = Color(0xFF0E1D22)
+    val Background: Color @Composable @ReadOnlyComposable get() = LocalHop.current.background
+    val Tile: Color @Composable @ReadOnlyComposable get() = LocalHop.current.tile
+    val Raised: Color @Composable @ReadOnlyComposable get() = LocalHop.current.raised
+    val TileBorder: Color @Composable @ReadOnlyComposable get() = LocalHop.current.line
+    val Text: Color @Composable @ReadOnlyComposable get() = LocalHop.current.text
+    val Secondary: Color @Composable @ReadOnlyComposable get() = LocalHop.current.secondary
+    val Muted: Color @Composable @ReadOnlyComposable get() = LocalHop.current.muted
+    val Dim: Color @Composable @ReadOnlyComposable get() = LocalHop.current.dim
+    val Track: Color @Composable @ReadOnlyComposable get() = LocalHop.current.track
 }
 
-private val Scheme = darkColorScheme(
-    primary = Dash.Teal, onPrimary = Color(0xFF032724),
-    primaryContainer = Dash.GlowTeal, onPrimaryContainer = Color(0xFF99F6E4),
-    secondary = Dash.Cyan, onSecondary = Color(0xFF00222A),
-    tertiary = Dash.Amber, onTertiary = Color(0xFF1A0F02),
-    tertiaryContainer = Dash.GlowAmber, onTertiaryContainer = Color(0xFFFDE68A),
-    error = Dash.Amber, onError = Color(0xFF1A0F02),
-    background = Dash.Background, onBackground = Dash.Text,
-    surface = Dash.Background, onSurface = Dash.Text,
-    surfaceVariant = Dash.Track, onSurfaceVariant = Dash.Muted,
-    surfaceContainerLowest = Color(0xFF0C1116), surfaceContainerLow = Color(0xFF10171C),
-    surfaceContainer = Dash.Tile, surfaceContainerHigh = Color(0xFF16222A), surfaceContainerHighest = Color(0xFF1A2830),
-    outline = Dash.TileBorder, outlineVariant = Dash.Track,
-)
+private fun scheme(c: HopColors, dark: Boolean): ColorScheme {
+    val outline = if (dark) Color(0xFF46474C) else Color(0xFFC2C3C7)
+    return if (dark) {
+        darkColorScheme(
+            primary = c.text, onPrimary = c.background,
+            primaryContainer = c.raised, onPrimaryContainer = c.text,
+            secondary = c.secondary, onSecondary = c.background,
+            tertiary = c.text, onTertiary = c.background,
+            tertiaryContainer = c.raised, onTertiaryContainer = c.text,
+            error = c.text, onError = c.background,
+            background = c.background, onBackground = c.text,
+            surface = c.background, onSurface = c.text,
+            surfaceVariant = c.raised, onSurfaceVariant = c.secondary,
+            surfaceContainerLowest = Color(0xFF0C0D0E), surfaceContainerLow = Color(0xFF141517),
+            surfaceContainer = c.tile, surfaceContainerHigh = c.raised, surfaceContainerHighest = Color(0xFF2A2B2F),
+            outline = outline, outlineVariant = c.track,
+        )
+    } else {
+        lightColorScheme(
+            primary = c.text, onPrimary = c.background,
+            primaryContainer = c.raised, onPrimaryContainer = c.text,
+            secondary = c.secondary, onSecondary = c.background,
+            tertiary = c.text, onTertiary = c.background,
+            tertiaryContainer = c.raised, onTertiaryContainer = c.text,
+            error = c.text, onError = c.background,
+            background = c.background, onBackground = c.text,
+            surface = c.background, onSurface = c.text,
+            surfaceVariant = c.raised, onSurfaceVariant = c.secondary,
+            surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF1F1F2),
+            surfaceContainer = c.tile, surfaceContainerHigh = c.raised, surfaceContainerHighest = Color(0xFFE4E4E7),
+            outline = outline, outlineVariant = c.track,
+        )
+    }
+}
 
+// Hierarchy comes from size and colour; weights stay at 400 and 500.
 private val Base = Typography()
 private val Type = Base.copy(
-    headlineMedium = Base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-    headlineSmall = Base.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-    titleLarge = Base.titleLarge.copy(fontWeight = FontWeight.Bold),
-    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.Bold),
-    labelLarge = Base.labelLarge.copy(fontWeight = FontWeight.Bold),
+    headlineMedium = Base.headlineMedium.copy(fontWeight = FontWeight.Medium),
+    headlineSmall = Base.headlineSmall.copy(fontWeight = FontWeight.Medium),
+    titleLarge = Base.titleLarge.copy(fontWeight = FontWeight.Medium),
+    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.Medium),
+    labelLarge = Base.labelLarge.copy(fontWeight = FontWeight.Medium),
 )
 
+/** Follows the phone's dark or light setting. */
 @Composable
-fun AaBridgeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
+fun HopscreenTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val colors = if (dark) DarkHop else LightHop
+    CompositionLocalProvider(LocalHop provides colors) {
+        MaterialTheme(colorScheme = scheme(colors, dark), typography = Type, content = content)
+    }
 }

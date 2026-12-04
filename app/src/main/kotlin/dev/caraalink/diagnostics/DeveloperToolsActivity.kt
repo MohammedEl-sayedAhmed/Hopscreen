@@ -1,9 +1,9 @@
 package dev.caraalink.diagnostics
 
+import dev.caraalink.R
 import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
@@ -36,12 +36,12 @@ class DeveloperToolsActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(Color.parseColor("#0E1116"))
+            setBackgroundColor(getColor(R.color.caraalink_background))
         }
 
         root.addView(TextView(this).apply {
             text = "Developer tools"
-            setTextColor(Color.parseColor("#F2F5F7"))
+            setTextColor(getColor(R.color.caraalink_text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             setPadding(0, 0, 0, dp(20))
         })
@@ -69,7 +69,7 @@ class DeveloperToolsActivity : Activity() {
 
     private fun section(text: String) = TextView(this).apply {
         this.text = text
-        setTextColor(Color.parseColor("#9AA7B2"))
+        setTextColor(getColor(R.color.caraalink_text_secondary))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setPadding(0, dp(16), 0, dp(8))
     }
@@ -86,11 +86,11 @@ class DeveloperToolsActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply {
             topMargin = dp(6)
         }
-        cornerRadius = dp(16)
-        setTextColor(Color.parseColor("#F2F5F7"))
-        strokeColor = ColorStateList.valueOf(Color.parseColor("#2C3640"))
+        cornerRadius = dp(26)
+        setTextColor(getColor(R.color.caraalink_text_primary))
+        strokeColor = ColorStateList.valueOf(getColor(R.color.caraalink_line))
         strokeWidth = dp(1)
-        rippleColor = ColorStateList.valueOf(Color.parseColor("#4036C9C6"))
+        rippleColor = ColorStateList.valueOf(getColor(R.color.caraalink_ripple))
     }
 
     private fun dp(value: Int): Int =

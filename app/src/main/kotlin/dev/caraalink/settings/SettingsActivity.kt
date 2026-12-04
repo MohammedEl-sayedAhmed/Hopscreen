@@ -10,12 +10,18 @@ import androidx.preference.PreferenceFragmentCompat
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
         if (savedInstanceState == null) {
             supportFragmentManager
                 .beginTransaction()
                 .replace(android.R.id.content, RootPreferenceFragment())
                 .commit()
         }
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        finish()
+        return true
     }
 
     class RootPreferenceFragment : PreferenceFragmentCompat() {
@@ -72,7 +78,7 @@ class SettingsActivity : AppCompatActivity() {
             val context = requireContext()
             val profiles = CarProfiles.listProfiles(context)
             val items = (profiles + "+ Save current settings as...").toTypedArray()
-            android.app.AlertDialog.Builder(context)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Car profiles")
                 .setItems(items) { _, index ->
                     if (index == profiles.size) {
@@ -88,9 +94,15 @@ class SettingsActivity : AppCompatActivity() {
         private fun promptSaveProfile() {
             val context = requireContext()
             val input = android.widget.EditText(context).apply { hint = "e.g. My Car" }
-            android.app.AlertDialog.Builder(context)
+            // The dialog's own side margins, so the field lines up with the title.
+            val side = (24 * resources.displayMetrics.density).toInt()
+            val field = android.widget.FrameLayout(context).apply {
+                setPadding(side, 0, side, 0)
+                addView(input)
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Save current settings as")
-                .setView(input)
+                .setView(field)
                 .setPositiveButton("Save") { _, _ ->
                     val name = input.text.toString().trim()
                     if (name.isNotEmpty()) {
@@ -104,7 +116,7 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun showProfileActionsDialog(name: String) {
             val context = requireContext()
-            android.app.AlertDialog.Builder(context)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle(name)
                 .setItems(arrayOf("Load", "Delete")) { _, which ->
                     if (which == 0) {

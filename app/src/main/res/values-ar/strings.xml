@@ -44,7 +44,6 @@
     <string name="settings">الإعدادات</string>
     <string name="help">المساعدة</string>
     <string name="setup_title">هيا نبدأ الإعداد</string>
-    <string name="setup_subtitle">مرة واحدة فقط، حوالي دقيقتين.</string>
     <string name="setup_perm_title">اسمح بالإشعارات والموقع والميكروفون</string>
     <string name="setup_perm_body">الإشعارات تخبرك عندما يحتاج Android Auto لضغطة. الموقع لتفعيل الوضع الليلي. الميكروفون للأوامر الصوتية.</string>
     <string name="setup_perm_button">السماح</string>
@@ -85,16 +84,19 @@
     <string name="fgs_connected_wireless">متصل لاسلكيًا بـ %1$s</string>
     <string name="fgs_reconnecting_wireless">جارٍ إعادة الاتصال بـ %1$s…</string>
     <string name="wireless_open_to_reconnect">افتح Hopscreen لإعادة الاتصال بـ %1$s</string>
-    <string name="ring_ready">جاهز</string>
     <string name="ring_searching">جارٍ البحث</string>
     <string name="ring_connecting">جارٍ الاتصال</string>
-    <string name="ring_connected">متصل</string>
-    <string name="ring_needs_tap">يحتاج ضغطة</string>
-    <string name="ring_not_found">لم نجدها</string>
     <string name="ring_wifi_off">الواي فاي متوقف</string>
     <string name="tile_server">الخادم</string>
     <string name="tile_car">السيارة</string>
     <string name="tile_link">الاتصال</string>
     <string name="link_wireless_short">لاسلكي</string>
     <string name="link_cable_short">كابل</string>
+    <string name="home_car_caption">ما يظهر على شاشة سيارتك الآن</string>
+    <string name="setup_step">الخطوة %1$d من %2$d</string>
+    <string name="settings_group_app">التطبيق</string>
+    <string name="settings_group_experts">للخبراء</string>
+    <string name="settings_advanced_body">الفيديو والصوت والاتصال والسجلات</string>
+    <string name="settings_version">الإصدار %1$s</string>
+    <string name="back">رجوع</string>
 </resources>

@@ -124,7 +124,6 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                     title = stringResource(R.string.home_wifi_off_title),
                     body = stringResource(R.string.home_wifi_off_body),
                     button = stringResource(R.string.home_wifi_settings),
-                    amber = true,
                 ) { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
                 else -> {
                     Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +138,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                             isRemembered -> R.string.nearby_your_car
                             else -> R.string.nearby_tap
                         }
-                        NearbyRow(device, stringResource(note), glow = isRemembered, enabled = connecting == null) {
+                        NearbyRow(device, stringResource(note), remembered = isRemembered, enabled = connecting == null) {
                             connecting = device.address
                             startWireless(context, device.address, device.name)
                             onConnecting()
@@ -157,9 +156,9 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     }
 }
 
-/** One nearby device as a dashboard tile; the remembered car glows. */
+/** One nearby device as a tile; the remembered car has a brighter edge. */
 @Composable
-private fun NearbyRow(device: NearbyDevice, note: String, glow: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun NearbyRow(device: NearbyDevice, note: String, remembered: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
@@ -167,39 +166,39 @@ private fun NearbyRow(device: NearbyDevice, note: String, glow: Boolean, enabled
             .padding(vertical = 5.dp)
             .clip(shape)
             .background(Dash.Tile)
-            .border(1.dp, if (glow) Dash.Teal.copy(alpha = 0.8f) else Dash.TileBorder, shape)
+            .border(1.dp, if (remembered) Dash.Text.copy(alpha = 0.5f) else Dash.TileBorder, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(42.dp).background(if (device.isCar) Dash.GlowTeal else Dash.Track, RoundedCornerShape(12.dp)),
+            Modifier.size(42.dp).background(if (device.isCar) Dash.Raised else Dash.Track, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(if (device.isCar) R.drawable.ic_car else R.drawable.ic_devices),
                 contentDescription = null,
-                tint = if (device.isCar) Dash.Teal else Dash.Muted,
+                tint = if (device.isCar) Dash.Text else Dash.Muted,
             )
         }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(device.name, color = Dash.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(device.name, color = Dash.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(note, color = Dash.Muted, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-private fun NoticeCard(title: String, body: String, button: String, amber: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+private fun NoticeCard(title: String, body: String, button: String, onClick: () -> Unit) {
+    val shape = CardShape
     Column(
         Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape).background(Dash.Tile).border(1.dp, Dash.TileBorder, shape).padding(20.dp),
     ) {
         Text(title, color = Dash.Text, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
-        Text(body, color = Dash.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(body, color = Dash.Secondary, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        if (amber) AmberButton(button, onClick) else GlowButton(button, onClick)
+        PrimaryButton(button, onClick)
     }
 }
