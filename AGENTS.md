@@ -4,7 +4,7 @@ Operating notes for coding agents in this repo. Keep this file to stable facts: 
 
 ## What this is
 
-Hopscreen (formerly AA Bridge) is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed.hopscreen`; the Kotlin package stays `dev.caraalink`. It runs an Android Auto session on the phone and shows it on a car screen that supports only CarbitLink (EasyConnection) or QDLink. Toward the car, the app plays the phone side of CarbitLink or QDLink, over a USB cable or Wi-Fi Direct. Toward Android Auto, it acts as a head unit on `127.0.0.1:5277`.
+Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed.hopscreen`; the Kotlin package stays `dev.caraalink`. It runs an Android Auto session on the phone and shows it on a car screen that supports only CarbitLink (EasyConnection) or QDLink. Toward the car, the app plays the phone side of CarbitLink or QDLink, over a USB cable or Wi-Fi Direct. Toward Android Auto, it acts as a head unit on `127.0.0.1:5277`.
 
 ## Tech stack
 

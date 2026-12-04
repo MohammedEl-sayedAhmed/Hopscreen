@@ -17,24 +17,11 @@ Hopscreen has no release yet. Until the first one, build it from source (see [Bu
 
 If Hopscreen works in your car, star this repo. It helps other owners find it.
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/android-auto-starting.webp" alt="Android Auto starting on the screen of a 2026 Geely Emgrand" width="480" />
-</p>
-<p align="center"><sub>2026 Geely Emgrand (head unit EC-KY-4350).</sub></p>
-<p align="center">
-  <img src="docs/screenshots/home-searching.png" alt="The home screen while it looks for the car" height="280" />
-  <img src="docs/screenshots/home-connected.jpg" alt="The home screen when connected, with Android Auto on the car screen" height="280" />
-</p>
-<p align="center"><sub>Phone screenshots from AA Bridge 1.3.0, before the rename. New ones come with the Hopscreen redesign.</sub></p>
-
 ## Will it work in my car?
 
-Hopscreen uses the same car link as AA Bridge 1.3.0, so these AA Bridge results apply:
+Hopscreen has no car results of its own yet. Owners have reported its car link working on these cars:
 
-- **Tested:** 2026 Geely Emgrand (Egypt, head unit EC-KY-4350), over cable and wireless. One other CarbitLink head unit over cable. A 2026 Geely Emgrand with QDLink over cable.
-- **Reported working by owners:** Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30 and Changan CS35 Plus.
+- **Reported working:** 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
 - **Likely to work:** cars from Geely, Chery, Jetour, BAIC, JAC, GAC and Proton whose screen has CarbitLink, EasyConnection or a "phone link" app. This list comes from adapter listings and owner guides, not from our own tests.
 - **Tried it in your car?** Open an [issue](../../issues) with the car model and year, the name of the phone-link app on the car screen, cable or wireless, and whether it worked.
 
@@ -45,8 +32,6 @@ Hopscreen uses the same car link as AA Bridge 1.3.0, so these AA Bridge results 
 - A USB data cable, or Wi-Fi turned on for wireless
 
 ## Setup
-
-If AA Bridge is on the phone, uninstall it first. Both apps answer the same car, so they must not run at the same time.
 
 The app walks you through this the first time:
 
