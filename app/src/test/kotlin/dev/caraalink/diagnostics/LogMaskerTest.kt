@@ -98,4 +98,18 @@ class LogMaskerTest {
         assertTrue(out, out.contains("\"CarName\":\"Family car\""))
         assertFalse(out, out.contains("Sara's phone"))
     }
+
+    @Test
+    fun `secrets are masked at any length and in any form`() {
+        val lines = listOf(
+            """{"Password":"1234","PhoneName":"Al","SSID":"<home>"}""",
+            "wifi passphrase=<secret99> ssid=Net",
+            "joined WIFI:S:Net;P:1234;; and xNet-hunterhunter22y",
+            "wifi password=hunterhunter22",
+        )
+        val out = masked(*lines.toTypedArray())
+        listOf("\"1234\"", "\"Al\"", "<home>", "<secret99>", "ssid=Net", "P:1234;", "hunterhunter22").forEach { v ->
+            assertTrue(v, out.none { it.contains(v) })
+        }
+    }
 }

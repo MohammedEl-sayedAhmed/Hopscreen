@@ -1,0 +1,17 @@
+# A car-test log in the real line shapes (2026-12-04 QDriveLink test). Every ID here is made up.
+2026-12-04 22:29:49.100 +0.012 s=a1b2c3 APP     [app] session start, build 0.4.0 (12) debug=true
+2026-12-04 22:29:49.120 +0.031 s=a1b2c3 SYSTEM  [phone] phone: Xiaomi 2107113SG, Android 12 (API 31), Android Auto 13.2.6, locale en_US, tz Africa/Cairo
+2026-12-04 22:29:49.471 +0.383 s=a1b2c3 CAR     [car-session] QD accessory: manufacturer=Neusoft model=QDriveLink version=1.0 description=QDriveLink uri=https://www.qdrive.cc/upload/file/QDriveInternational/QDriveInternational.htm serial=Q1F00000000042X
+2026-12-04 22:29:49.482 +0.394 s=a1b2c3 CAR     [car-session] QD RX raw #1 (512 bytes): 00 00 01 2C 7B 22 43 4D 44 22 3A 22 43 41 52 5F 49 4E 46 4F 22 2C 22 50 41 52 41 22 3A 7B 22 56 65 72 73 69 6F 6E 22 3A 22 32 2E 30 22 2C 22 50 72 6F 6A 65 63 74 49 44 22 3A 22 46 44 35 42 46 37 32 43 30 30 30 30 44 34 38 38 39 39 32 33 35 31 38 32 30 30 38 32 30 30 30 43 22 2C 22 43 61 72 55 55 49 44 22 3A 22 38 38 38 38 38 38 5A 38 37 36 35 34 33 32 31 22 2C 22 43 61 72 4E 61 6D 65 22 3A 22 46 61 6D 69 6C 79 20 63 61 72 22 2C 22 43 61 72 54 79 70 65 22 3A 22 32 43 43 22 2C 22 43 61 72 46 61 63 74 6F 72 79 22 3A 22 30 30 33 22 2C 22 48 55 46 61 63 74 6F 72 79 22 3A 22 31 30 37 22 2C 22 56 49 4E 22 3A 22 4C 56 56 44 42 31 31 42 30 41 44 30 30 30 30 30 32 22 2C 22 43 61 72 57 69 64 74 68 22 3A 31 37 36 30 7D 7D
+2026-12-04 22:29:49.482 +0.394 s=a1b2c3 CAR     [car-session] QD RX type=0: {"CMD":"CAR_INFO","PARA":{"Version":"2.0","ProjectID":"FD5BF72C0000D488992351820082000C","CarUUID":"888888Z87654321","CarName":"Family car","CarType":"2CC","CarFactory":"003","HUFactory":"107","VIN":"LVVDB11B0AD000002","CarWidth":1760}}
+2026-12-04 22:29:49.483 +0.395 s=a1b2c3 CAR     [car-session] QD RX type=0: {"CMD":"BT_ADDR","PARA":{"BluetoothStatus":0,"BluetoothAddr":"C0:FF:EE:12:34:56","NeedAutoConnect":1}}
+2026-12-04 22:29:50.010 +0.922 s=a1b2c3 LINK    [wireless] peer: 'QDLink-Demo' de:ad:be:ef:00:01 type=10-0050F204-5 status=3
+2026-12-04 22:29:50.011 +0.923 s=a1b2c3 LINK    [wireless] peer: (not a car, name not logged) 9a:bc:de:f0:12:34 type=10-0050F204-5 status=3
+2026-12-04 22:29:50.200 +1.112 s=a1b2c3 LINK    [wireless] group formed: phoneIsOwner=false owner=192.168.49.1
+2026-12-04 22:29:50.300 +1.212 s=a1b2c3 SYSTEM  [system] wifi: connected ssid=DemoHome-5G, unknown network ssid=<unknown ssid>
+2026-12-04 22:29:51.592 +2.504 s=a1b2c3 AA      [aa-session] identity from assets/aa/headunit.crt: leaf='OU=01,O=Example Head Unit,C=JP' serial=0x1b valid=2014-07-01
+2026-12-04 22:29:51.953 +2.865 s=a1b2c3 AA      [aa-session]   peer[0] 'O=CarService,L=Mountain View,ST=California,C=US' sha256=0F:1E:2D:3C:4B:5A:69:78:87:96:A5:B4:C3:D2:E1:F0:0F:1E:2D:3C:4B:5A:69:78:87:96:A5:B4:C3:D2:E1:F0
+2026-12-04 22:29:51.953 +2.865 s=a1b2c3 AA      [aa-session]   peer[1] 'O=Google Automotive Link,L=Mountain View,ST=California,C=US' sha256=A0:B1:C2:D3:E4:F5:06:17:28:39:4A:5B:6C:7D:8E:9F:A0:B1:C2:D3:E4:F5:06:17:28:39:4A:5B:6C:7D:D1:7F
+2026-12-04 22:29:52.000 +2.912 s=a1b2c3 LINK    [link] state phase: ATTACHED -> STREAMING (by CarSession.onDataStreamOpen:464)
+2026-12-04 22:29:53.000 +3.912 s=a1b2c3 VIDEO   [car-display] traffic 1.002s: video-tx 30x 812345B | heartbeat-rx 1x 20B
+2026-12-04 22:29:54.000 +4.912 s=a1b2c3 CAR     [car-session] later: car 888888Z87654321 reconnects to C0:FF:EE:12:34:56
