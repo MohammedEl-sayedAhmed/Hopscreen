@@ -1,0 +1,6 @@
+# Findings that gitleaks reports on purpose-made files. Each line is one fingerprint: commit:path:rule:line.
+# A fingerprint matches only that commit's copy of the file, so a new or changed key still fails the scan.
+
+# The Android Auto head-unit key. It is public: the same key ships with the open-source aasdk and with most
+# self-hosted head units. See app/src/main/assets/aa/PROVENANCE.md.
+4b1ab9c622eb1d3a563d8869bcf71da695cd72d3:app/src/main/assets/aa/headunit.key:private-key:1

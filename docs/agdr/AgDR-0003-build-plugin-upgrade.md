@@ -2,7 +2,7 @@
 
 **Ticket**: #10
 **Date**: 2026-12-04
-**Status**: executed
+**Status**: executed. Kotlin later went to 2.4.21, because CodeQL does not support 2.5.0 yet (AgDR-0001, #28).
 
 ## Context
 

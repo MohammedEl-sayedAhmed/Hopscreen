@@ -1,0 +1,23 @@
+name: Set up the Android build
+description: >-
+  JDK 17, and the SDK platform and build tools that app/build.gradle.kts
+  compiles against. Run it after the checkout.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 17
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Accept Android SDK licenses
+      shell: bash
+      run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+    # Keep these in step with compileSdk in app/build.gradle.kts and with the
+    # build-tools version that the Android Gradle Plugin uses (AgDR-0003).
+    - name: Install the SDK platform and build tools
+      shell: bash
+      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;36.0.0"'
