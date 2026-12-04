@@ -1,0 +1,68 @@
+# AGENTS.md
+
+Operating notes for coding agents in this repo. Keep this file to stable facts: commands, layout, conventions, and traps.
+
+## What this is
+
+AA Bridge is a Kotlin Android app. It runs an Android Auto session on the phone and shows it on a car screen that supports only CarbitLink (EasyConnection) or QDLink. Toward the car, the app plays the phone side of CarbitLink or QDLink, over a USB cable or Wi-Fi Direct. Toward Android Auto, it acts as a head unit on `127.0.0.1:5277`.
+
+## Tech stack
+
+- Kotlin 1.9.24, JVM target 17, Android min SDK 29, target SDK 34
+- Jetpack Compose with Material 3, AndroidX Preference
+- Gradle 8.9 wrapper, Android Gradle Plugin 8.5.2
+- JUnit 4 and Mockito for unit tests. No instrumented tests.
+
+## Commands
+
+Needs JDK 17 and the Android SDK (platform 34, build-tools 34.0.0).
+
+```bash
+# build the debug APK and run the unit tests (the same command as CI)
+./gradlew assembleDebug testDebugUnitTest
+
+# unit tests only
+./gradlew testDebugUnitTest
+
+# install on a connected phone
+./gradlew installDebug
+```
+
+The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. A cold build takes about 7 minutes.
+
+## Project layout
+
+```text
+app/src/main/kotlin/dev/caraalink/
+  MainActivity.kt          launcher and USB-attach entry
+  aa/                      Android Auto client: TLS, framing, protobuf, video decode, audio, mic
+  link/                    car session, transports (ADB over AOA, QDLink, Wi-Fi sockets), PXC and mirror channels
+  wireless/                Wi-Fi Direct discovery and the hello on TCP 10930
+  video/                   virtual display, car-screen presentations, H.264 encoder
+  service/                 foreground service that holds the link
+  settings/  ui/           preferences and Compose screens
+  diagnostics/             log file, developer tools
+  update/  support/        self-update from GitHub Releases, support prompts
+app/src/main/assets/aa/    Android Auto head-unit certificate and key (see PROVENANCE.md)
+app/src/test/kotlin/       unit tests
+protocol/                  empty placeholder module
+docs/CarbitLink-Protocol.md  protocol notes
+```
+
+## Conventions
+
+- Kotlin is statically typed with null safety. Keep new code free of `!!` where a safe call works.
+- No lint or format check runs in CI. Follow the style of the file you edit.
+- No coverage tool is set up. Add a unit test for each protocol or parsing change.
+- Commit messages are short imperative sentences.
+- The code uses no DI framework and no ViewModel. Shared state lives in objects such as `ConnectionStateHolder`.
+
+## Traps
+
+- **Roles are easy to mix up.** Toward the car, the phone is the USB accessory and the head unit is the USB host. Toward Android Auto, the app is the head unit.
+- **The wire formats were reverse-engineered.** Byte layouts, delays, and retry counts in `link/` and `aa/` come from captures of real head units. Do not "clean up" a timing or a byte value without a capture that shows the change is safe.
+- **Unit tests cannot replace a car.** A change to `link/`, `aa/`, `video/`, or `wireless/` needs a test on a real head unit before release.
+- **`docs/CarbitLink-Protocol.md` is partly out of date.** Trust the code over the doc. Many comments cite `claude/roadmap.md` or `research_notes/`, which are not in the repo.
+- **The debug keystore is committed on purpose** (`app/debug.keystore`). Never commit a release keystore or `keystore.properties`.
+- **The head-unit key in `assets/aa/` is public.** It is the aasdk key. Do not treat it as a project secret, and do not replace it without reading `PROVENANCE.md`.
+- **Logs can hold car details.** Never commit logcat dumps, `.pcap` files, or session logs. `.gitignore` already blocks the common names.
