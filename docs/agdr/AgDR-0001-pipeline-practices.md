@@ -29,7 +29,7 @@
 
 - Run gitleaks on every push to `main` and every pull request, next to GitHub's own scanning. `.gitleaksignore` lists the head-unit key by fingerprint only.
 - Cache Gradle with `setup-gradle`, `cache-provider: basic`, and validate the wrapper jar.
-- Submit the Gradle dependency graph on pushes to `main` and on pull requests from this repository, then run dependency review on pull requests. It fails on a new dependency with a high or critical advisory. Five advisories in the build-only Netty package are allowed by ID until the plugin upgrade under #10 (triage on #28).
+- Submit the Gradle dependency graph on pushes to `main` and on pull requests from this repository, then run dependency review on pull requests. It fails on a new dependency with a high or critical advisory. The first review found build-tool advisories (triage on #28). The plugin upgrade under #10 fixed them (AgDR-0003), so the review allows no advisory IDs.
 - Scan the Kotlin code and the workflows with CodeQL, without a ratchet. Add the ratchet only if a scan finds alerts that are accepted.
 - Keep the JDK and SDK steps in one composite action.
 
@@ -41,7 +41,6 @@
 - The submit job needs `contents: write`. It does not run for a pull request from a fork, so the review then sees only the actions.
 - Pinned SHAs do not update themselves. #10 adds Dependabot for the actions and for Gradle.
 - Without a ratchet, the code scanning check on a pull request reports only the alerts that the pull request adds. Alerts already on `main` stay in the Security tab until they are fixed or dismissed.
-- The allow-list hides the five Netty advisories from the review only. Dependabot alerts list them until #10 fixes them.
 
 ## Artifacts
 
