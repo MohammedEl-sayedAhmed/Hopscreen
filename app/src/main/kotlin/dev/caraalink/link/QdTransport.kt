@@ -247,6 +247,7 @@ class QdTransport(
     private var binHeartbeats = 0
     private var binOther = 0
     private var touches = 0
+    private var multiTouchDumps = 0
     @Volatile private var framesSent = 0L
     @Volatile private var videoBytes = 0L
     private val video = VideoStream()
@@ -553,7 +554,9 @@ class QdTransport(
             0x8001 -> MotionEvent.ACTION_MOVE
             else -> MotionEvent.ACTION_UP
         }
-        host.onTouch(ev, x, y)
+        // The count at 64 can be above 1, but where a second point sits in this format is not known yet.
+        if (bb.getShort(64) > 1 && multiTouchDumps++ < MULTI_TOUCH_DUMPS) logger.logBytes("QD RX bin multi-touch", bb.array(), bb.limit())
+        host.onTouch(CarTouch.single(ev, x, y))
     }
 
     private fun sendHu(logic: String, vararg args: String, log: Boolean = true) {
@@ -604,24 +607,18 @@ class QdTransport(
     }
 
     private fun onTouch(p: ByteArray) {
-        if (p.size < 15) {
-            logger.logBytes("QD RX short touch", p, p.size)
+        val touch = QdTouch.parse(p)
+        if (touch == null) {
+            logger.logBytes("QD RX unreadable touch", p, p.size)
             return
         }
-        val bb = ByteBuffer.wrap(p)
-        val action = bb.getInt(0)
-        val fingerAction = p[6].toInt()
-        val x = bb.getFloat(7)
-        val y = bb.getFloat(11)
-        if (touches++ < TOUCHES_LOGGED) logger.log("QD touch action=$action fingers=${p[4]} id=${p[5]} fingerAction=$fingerAction x=$x y=$y")
-        // 1.9.8 reads the per-finger action (1 down, 2 up, 3 move); 1.4.4 passed the int as an Android action.
-        val ev = when (fingerAction) {
-            1 -> MotionEvent.ACTION_DOWN
-            2 -> MotionEvent.ACTION_UP
-            3 -> MotionEvent.ACTION_MOVE
-            else -> action.takeIf { it in 0..2 } ?: return
+        if (touches++ < TOUCHES_LOGGED) {
+            val points = touch.points.joinToString(" ") { "id=${it.id} x=${it.x} y=${it.y}" }
+            logger.log("QD touch raw=${ByteBuffer.wrap(p).getInt(0)} fingers=${p[4]} -> action=${touch.action} $points")
         }
-        host.onTouch(ev, x.toInt(), y.toInt())
+        // Raw bytes of the first multi-finger messages, to check the per-finger layout on new cars.
+        if (touch.points.size > 1 && multiTouchDumps++ < MULTI_TOUCH_DUMPS) logger.logBytes("QD RX multi-touch", p, p.size)
+        host.onTouch(touch)
     }
 
     /** CarSession hands over int32 LE length + Annex-B frames, as on CarbitLink's data channel. */
@@ -693,6 +690,7 @@ class QdTransport(
         private const val QDLINK_VERSION = "1.9.8"
         private const val RAW_READS_LOGGED = 12
         private const val TOUCHES_LOGGED = 200
+        private const val MULTI_TOUCH_DUMPS = 10
         private const val SILENCE_MS = 5_000L
         private const val WHITELIST_ON = """{"AppID":"Mirror","FunctionID":"WhitelistAppOn","Para":{"WhitelistAppOn":1}}"""
 

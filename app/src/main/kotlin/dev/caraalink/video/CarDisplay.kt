@@ -112,11 +112,26 @@ class CarDisplay(
     }
 
     /** Car touch in car-display pixels, delivered to whatever is on screen. */
-    fun touch(action: Int, x: Float, y: Float) = main.post {
+    /** Sends one car touch, with every finger that is down, into the car screen's views. */
+    fun touch(action: Int, points: List<dev.caraalink.link.TouchPoint>) = main.post {
         val view = presentation?.window?.decorView ?: return@post
+        if (points.isEmpty()) return@post
         val now = SystemClock.uptimeMillis()
-        if (action == MotionEvent.ACTION_DOWN) touchDownAt = now
-        val ev = MotionEvent.obtain(touchDownAt, now, action, x, y, 0)
+        if (action and MotionEvent.ACTION_MASK == MotionEvent.ACTION_DOWN) touchDownAt = now
+        val props = Array(points.size) { i ->
+            MotionEvent.PointerProperties().apply {
+                // Android takes pointer ids 0..31.
+                id = points[i].id.coerceIn(0, 31)
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }
+        val coords = Array(points.size) { i ->
+            MotionEvent.PointerCoords().apply { x = points[i].x; y = points[i].y; pressure = 1f; size = 1f }
+        }
+        val ev = MotionEvent.obtain(
+            touchDownAt, now, action, points.size, props, coords,
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
         view.dispatchTouchEvent(ev)
         ev.recycle()
     }
