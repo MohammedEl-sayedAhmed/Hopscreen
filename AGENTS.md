@@ -55,6 +55,8 @@ docs/CarbitLink-Protocol.md  protocol notes
 - No lint or format check runs in CI. Follow the style of the file you edit.
 - No coverage tool is set up. Add a unit test for each protocol or parsing change.
 - Commit messages are short imperative sentences.
+- Commits, PR titles and PR descriptions carry no tool-attribution lines, such as a co-author trailer for an assistant or a "Generated with" note. The Footprints check fails a PR that has one.
+- Each PR runs Android CI (build and unit tests), CodeQL, dependency review, a gitleaks secret scan and the Footprints check. Pin every action in `.github/` to a full commit SHA, with the version in a comment.
 - The code uses no DI framework and no ViewModel. Shared state lives in objects such as `ConnectionStateHolder`.
 
 ## Traps
@@ -64,5 +66,5 @@ docs/CarbitLink-Protocol.md  protocol notes
 - **Unit tests cannot replace a car.** A change to `link/`, `aa/`, `video/`, or `wireless/` needs a test on a real head unit before release.
 - **`docs/CarbitLink-Protocol.md` is partly out of date.** Trust the code over the doc. Many comments cite `claude/roadmap.md` or `research_notes/`, which are not in the repo.
 - **The debug keystore is committed on purpose** (`app/debug.keystore`). Never commit a release keystore or `keystore.properties`.
-- **The head-unit key in `assets/aa/` is public.** It is the aasdk key. Do not treat it as a project secret, and do not replace it without reading `PROVENANCE.md`.
+- **The head-unit key in `assets/aa/` is public.** It is the aasdk key. Do not treat it as a project secret, and do not replace it without reading `PROVENANCE.md`. `.gitleaksignore` lists it by fingerprint, so a changed key fails the secret scan.
 - **Logs can hold car details.** Never commit logcat dumps, `.pcap` files, or session logs. `.gitignore` already blocks the common names.
