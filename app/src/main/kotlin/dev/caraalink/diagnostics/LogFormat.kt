@@ -15,7 +15,7 @@ internal object LogFormat {
         tag.startsWith("aa-") -> LogCategory.AA
         tag == "car-session" -> LogCategory.CAR
         tag == "car-display" -> LogCategory.VIDEO
-        tag == "wireless" || tag == "usb-sniff" || tag == "adb-probe" -> LogCategory.LINK
+        tag == "wireless" || tag == "link" || tag == "usb-sniff" || tag == "adb-probe" -> LogCategory.LINK
         tag == "phone" || tag == "system" -> LogCategory.SYSTEM
         tag == "service" -> LogCategory.SERVICE
         else -> LogCategory.APP
