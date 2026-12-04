@@ -95,7 +95,7 @@ class DeveloperToolsActivity : Activity() {
                 val plane = image.planes[0]
                 val padded = android.graphics.Bitmap.createBitmap(plane.rowStride / plane.pixelStride, h, android.graphics.Bitmap.Config.ARGB_8888)
                 padded.copyPixelsFromBuffer(plane.buffer)
-                savePng(android.graphics.Bitmap.createBitmap(padded, 0, 0, w, h), "AABridge-car-support-page-${if (egypt) "egypt" else "abroad"}-${w}x$h.png")
+                savePng(android.graphics.Bitmap.createBitmap(padded, 0, 0, w, h), "Hopscreen-car-support-page-${if (egypt) "egypt" else "abroad"}-${w}x$h.png")
             }
             page.dismiss()
             virtual.release()
@@ -153,7 +153,7 @@ class DeveloperToolsActivity : Activity() {
         startActivity(
             Intent.createChooser(
                 logger.shareFileIntent(file),
-                "Share AA Bridge logs",
+                "Share Hopscreen logs",
             )
         )
     }
