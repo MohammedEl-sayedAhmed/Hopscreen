@@ -210,6 +210,7 @@ fun SetupContent(page: Int, onAllow: () -> Unit, onOpenAa: () -> Unit, onDevDone
                     else -> PrimaryButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
                 }
             }
+            Byline(Modifier.fillMaxWidth().padding(bottom = 8.dp))
         }
     }
 }

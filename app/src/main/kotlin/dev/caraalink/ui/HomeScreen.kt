@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -161,7 +162,13 @@ fun HomeContent(
             }
             CarScreenPicture(carView(state), screenLabel, Modifier.padding(horizontal = 12.dp))
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.home_car_caption), color = Dash.Muted, fontSize = 12.sp)
+            // Screen readers skip the picture, so the caption also says what the picture shows.
+            val caption = stringResource(R.string.home_car_caption)
+            val shown = if (carView(state) == CarView.LINKED) stringResource(R.string.car_screen_aa) else screenLabel
+            Text(
+                caption, color = Dash.Muted, fontSize = 12.sp,
+                modifier = Modifier.semantics { contentDescription = "$caption: $shown" },
+            )
             Spacer(Modifier.height(20.dp))
             StatusCard(state, connection, carName, searchName, serverRunning, carConnected)
             Spacer(Modifier.height(16.dp))
@@ -173,6 +180,7 @@ fun HomeContent(
         ) {
             HomeActions(state, connection, onOpenNearby)
             SendLogsLink()
+            Byline(Modifier.padding(top = 4.dp))
         }
     }
 }
