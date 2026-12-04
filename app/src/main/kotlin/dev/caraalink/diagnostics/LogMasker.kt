@@ -14,23 +14,27 @@ package dev.caraalink.diagnostics
  * and inside hex dumps with `2A` bytes, so raw protocol dumps do not leak it.
  */
 class LogMasker {
-    private class Masked(val value: String, val placeholder: String, val hex: String, val hexMask: String)
+    private class Masked(val value: String, val placeholder: String, val hex: String, val hexMask: String) {
+        // Whole tokens only, so a short value cannot cut into a longer ID or a number.
+        val text = Regex("(?<![A-Za-z0-9])" + Regex.escape(value) + "(?![A-Za-z0-9])")
+        val hexRegex = Regex("(?<![0-9A-Fa-f])" + Regex.escape(hex) + "(?![0-9A-Fa-f])")
+    }
 
     private val placeholders = LinkedHashMap<String, String>()
     private var ordered: List<Masked>? = null
 
     fun collect(line: String) {
-        JSON_FIELD.findAll(line).forEach { if (PERSONAL_KEY.matches(it.groupValues[1])) add(it.groupValues[2]) }
-        KEY_VALUE.findAll(line).forEach { add(it.groupValues[2]) }
-        HW_ADDRESS.findAll(line).forEach { add(it.value) }
+        JSON_FIELD.findAll(line).forEach { if (PERSONAL_KEY.matches(it.groupValues[1])) add(it.groupValues[2], MIN_LENGTH) }
+        KEY_VALUE.findAll(line).forEach { add(it.groupValues[2], MIN_LENGTH_KEY_VALUE) }
+        HW_ADDRESS.findAll(line).forEach { add(it.value, MIN_LENGTH) }
     }
 
     fun mask(line: String): String {
         if (placeholders.isEmpty()) return line
         var out = line
         for (m in maskedValues()) {
-            if (m.value in out) out = out.replace(m.value, m.placeholder)
-            if (m.hex in out) out = out.replace(m.hex, m.hexMask)
+            if (m.value in out) out = m.text.replace(out, Regex.escapeReplacement(m.placeholder))
+            if (m.hex in out) out = m.hexRegex.replace(out, m.hexMask)
         }
         return out
     }
@@ -38,8 +42,10 @@ class LogMasker {
     /** How many different values are masked. */
     val size: Int get() = placeholders.size
 
-    private fun add(value: String) {
-        if (value.length < MIN_LENGTH || value in IGNORED || value in placeholders) return
+    private fun add(value: String, minLength: Int) {
+        if (value.length < minLength || value in IGNORED || value in placeholders) return
+        // A placeholder such as `<unknown ssid>`, or a short number that also shows up in times and counters.
+        if (value.startsWith("<") || (value.all { it.isDigit() } && value.length < MIN_LENGTH_NUMBER)) return
         placeholders[value] = "<id-${placeholders.size + 1}>"
         ordered = null
     }
@@ -56,6 +62,9 @@ class LogMasker {
 
     private companion object {
         const val MIN_LENGTH = 4
+        /** `serial=0x1b` in a protocol dump is a counter, not an ID; real serials are long. */
+        const val MIN_LENGTH_KEY_VALUE = 6
+        const val MIN_LENGTH_NUMBER = 6
         val JSON_FIELD = Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]+)\"")
         /** JSON keys whose value is personal or identifies one unit. Model and type keys are not here on purpose. */
         val PERSONAL_KEY = Regex(
