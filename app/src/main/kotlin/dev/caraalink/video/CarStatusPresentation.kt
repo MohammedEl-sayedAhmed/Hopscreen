@@ -110,7 +110,8 @@ class CarStatusPresentation(
         setPadding(dp(40), dp(18), dp(40), dp(18))
         background = GradientDrawable().apply { setColor(BRAND); cornerRadius = dp(40).toFloat() }
         isClickable = true
-        setOnClickListener { onOpenAa() }
+        // A tap on the car screen, not on the phone.
+        setOnClickListener { dev.caraalink.diagnostics.ActivityLog.tap("car.open_android_auto"); onOpenAa() }
     }
 
     private fun spaced(width: Int = ViewGroup.LayoutParams.WRAP_CONTENT, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT, top: Int = dp(16)) =

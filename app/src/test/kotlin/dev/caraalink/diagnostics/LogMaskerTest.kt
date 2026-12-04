@@ -1,0 +1,73 @@
+package dev.caraalink.diagnostics
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LogMaskerTest {
+
+    // The shape of the CAR_INFO message from the 2026-12-04 car test, with made-up values.
+    private val carInfo = """QD RX type=0: {"CMD":"CAR_INFO","PARA":{"Version":"2.0","ProjectID":"FD5BF72C0000","CarUUID":"999999X12345678",""" +
+        """"CarName":"Family car","CarType":"2CC","CarFactory":"003","HUFactory":"107","VIN":"LVVDB11B0AD000001","CarWidth":1760}}"""
+
+    private fun masked(vararg lines: String): List<String> {
+        val m = LogMasker()
+        lines.forEach(m::collect)
+        return lines.map(m::mask)
+    }
+
+    @Test
+    fun `unique ids and the chassis number are masked`() {
+        val out = masked(carInfo)[0]
+        assertFalse(out.contains("999999X12345678"))
+        assertFalse(out.contains("LVVDB11B0AD000001"))
+        assertTrue(out.contains("\"CarUUID\":\"<id-1>\""))
+    }
+
+    @Test
+    fun `car model, type, factory and name are kept`() {
+        val out = masked(carInfo)[0]
+        listOf("\"ProjectID\":\"FD5BF72C0000\"", "\"CarName\":\"Family car\"", "\"CarType\":\"2CC\"", "\"CarFactory\":\"003\"", "\"HUFactory\":\"107\"")
+            .forEach { assertTrue(it, out.contains(it)) }
+    }
+
+    @Test
+    fun `a value is masked on every line, with the same placeholder`() {
+        val out = masked(carInfo, "later: car 999999X12345678 again")
+        assertEquals("later: car <id-1> again", out[1])
+    }
+
+    @Test
+    fun `the value is masked inside a hex dump too`() {
+        val hex = "999999X12345678".toByteArray().joinToString(" ") { "%02X".format(it) }
+        val out = masked(carInfo, "QD RX raw #1 (512 bytes): 7B $hex 22 | {999999X12345678\"")[1]
+        assertFalse(out.contains(hex))
+        assertFalse(out.contains("999999X12345678"))
+        assertTrue(out.contains("7B 2A 2A 2A"))
+    }
+
+    @Test
+    fun `phone name, serial, ssid, password and mac address are masked`() {
+        val out = masked(
+            """{"PhoneUUID":"abcd-1234","PhoneName":"Sara's phone","PhoneModel":"2407FPN8EG"}""",
+            "QD accessory: manufacturer=Neusoft model=QDriveLink serial=201400000000001",
+            "wifi ssid=HomeNet-5G password=hunter22 peer 9a:bc:de:f0:12:34",
+        )
+        listOf("abcd-1234", "Sara's phone", "201400000000001", "HomeNet-5G", "hunter22", "9a:bc:de:f0:12:34")
+            .forEach { v -> assertTrue(v, out.none { it.contains(v) }) }
+        assertTrue(out[0].contains("\"PhoneModel\":\"2407FPN8EG\""))
+        assertTrue(out[1].contains("manufacturer=Neusoft model=QDriveLink"))
+    }
+
+    @Test
+    fun `link ip addresses and android placeholder macs stay`() {
+        val out = masked("group owner address=192.168.49.1 mac=02:00:00:00:00:00")[0]
+        assertEquals("group owner address=192.168.49.1 mac=02:00:00:00:00:00", out)
+    }
+
+    @Test
+    fun `a line with nothing personal is unchanged`() {
+        assertEquals("tap home.connect_wireless", masked(carInfo, "tap home.connect_wireless")[1])
+    }
+}

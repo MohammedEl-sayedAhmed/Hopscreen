@@ -1,5 +1,6 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.tracked
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,27 +72,30 @@ fun StatusChip(icon: Painter, label: String, chip: Chip, state: String) {
     }
 }
 
-/** The main action on a screen: a solid pill in the text colour. */
+/**
+ * The main action on a screen: a solid pill in the text colour. [log] is the stable name of the tap
+ * in the activity log, for example `home.connect_wireless`.
+ */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    PillButton(text, onClick, modifier, filled = true)
+fun PrimaryButton(text: String, log: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PillButton(text, log, onClick, modifier, filled = true)
 }
 
 /** A second full-width action, as a hairline pill. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    PillButton(text, onClick, modifier, filled = false)
+fun SecondaryButton(text: String, log: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PillButton(text, log, onClick, modifier, filled = false)
 }
 
 @Composable
-private fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier, filled: Boolean) {
+private fun PillButton(text: String, log: String, onClick: () -> Unit, modifier: Modifier, filled: Boolean) {
     androidx.compose.foundation.layout.Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(PillShape)
             .then(if (filled) Modifier.background(Dash.Text) else Modifier.border(1.dp, Dash.Dim, PillShape))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = tracked(log, action = onClick))
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -107,7 +111,7 @@ private fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier, fi
 
 /** The quiet action under the main one. */
 @Composable
-fun DashLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun DashLink(text: String, log: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
         text,
         color = Dash.Secondary,
@@ -117,7 +121,7 @@ fun DashLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(PillShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = tracked(log, action = onClick))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     )
 }
@@ -149,7 +153,7 @@ fun DashTopBar(onOpenSettings: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Wordmark()
-        IconButton(onClick = onOpenSettings) {
+        IconButton(onClick = tracked("home.settings", action = onOpenSettings)) {
             Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings), tint = Dash.Secondary)
         }
     }

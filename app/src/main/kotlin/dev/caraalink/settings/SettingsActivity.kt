@@ -1,5 +1,6 @@
 package dev.caraalink.settings
 
+import dev.caraalink.diagnostics.ActivityLog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -60,17 +61,31 @@ class SettingsActivity : AppCompatActivity() {
             setPreferencesFromResource(dev.caraalink.R.xml.root_preferences, rootKey)
             updateDpiSummary()
 
-            findPreference<Preference>("developer_tools")?.setOnPreferenceClickListener {
+            findPreference<Preference>("developer_tools")?.setOnPreferenceClickListener { // tap logged by logTaps()
                 startActivity(Intent(requireContext(), dev.caraalink.diagnostics.DeveloperToolsActivity::class.java))
                 true
             }
-            findPreference<Preference>("car_profiles")?.setOnPreferenceClickListener {
+            findPreference<Preference>("car_profiles")?.setOnPreferenceClickListener { // tap logged by logTaps()
                 showCarProfilesDialog()
                 true
             }
-            findPreference<Preference>("check_for_updates_now")?.setOnPreferenceClickListener {
+            findPreference<Preference>("check_for_updates_now")?.setOnPreferenceClickListener { // tap logged by logTaps()
                 dev.caraalink.update.UpdateChecker.checkNow(requireContext(), manual = true)
                 true
+            }
+            logTaps(preferenceScreen)
+        }
+
+        /** Logs a tap on every row of [group], before the row's own action. Value changes are logged by SettingsLog. */
+        private fun logTaps(group: androidx.preference.PreferenceGroup) {
+            for (i in 0 until group.preferenceCount) {
+                val pref = group.getPreference(i)
+                val own = pref.onPreferenceClickListener
+                pref.setOnPreferenceClickListener { p ->
+                    ActivityLog.tap("advanced.${p.key ?: "row$i"}")
+                    own?.onPreferenceClick(p) ?: false
+                }
+                if (pref is androidx.preference.PreferenceGroup) logTaps(pref)
             }
         }
 
@@ -78,16 +93,19 @@ class SettingsActivity : AppCompatActivity() {
             val context = requireContext()
             val profiles = CarProfiles.listProfiles(context)
             val items = (profiles + "+ Save current settings as...").toTypedArray()
+            ActivityLog.dialog("car_profiles")
             com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Car profiles")
                 .setItems(items) { _, index ->
+                    ActivityLog.dialog("car_profiles", if (index == profiles.size) "save_new" else "profile${index + 1}")
                     if (index == profiles.size) {
                         promptSaveProfile()
                     } else {
                         showProfileActionsDialog(profiles[index])
                     }
                 }
-                .setNegativeButton("Close", null)
+                .setNegativeButton("Close") { _, _ -> ActivityLog.dialog("car_profiles", "close") }
+                .setOnCancelListener { ActivityLog.dialog("car_profiles", "cancel") }
                 .show()
         }
 
@@ -100,34 +118,41 @@ class SettingsActivity : AppCompatActivity() {
                 setPadding(side, 0, side, 0)
                 addView(input)
             }
+            ActivityLog.dialog("save_profile")
             com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Save current settings as")
                 .setView(field)
                 .setPositiveButton("Save") { _, _ ->
+                    // The name is typed text, so only its length goes to the log.
+                    ActivityLog.dialog("save_profile", "save name_length=${input.text.trim().length}")
                     val name = input.text.toString().trim()
                     if (name.isNotEmpty()) {
                         CarProfiles.saveProfile(context, name)
                         Toast.makeText(context, "Saved \"$name\"", Toast.LENGTH_SHORT).show()
                     }
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("Cancel") { _, _ -> ActivityLog.dialog("save_profile", "cancel") }
+                .setOnCancelListener { ActivityLog.dialog("save_profile", "cancel") }
                 .show()
         }
 
         private fun showProfileActionsDialog(name: String) {
             val context = requireContext()
+            ActivityLog.dialog("profile_actions")
             com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle(name)
                 .setItems(arrayOf("Load", "Delete")) { _, which ->
+                    ActivityLog.dialog("profile_actions", if (which == 0) "load" else "delete")
                     if (which == 0) {
-                        CarProfiles.loadProfile(context, name)
+                        ActivityLog.withSettingSource("car profile") { CarProfiles.loadProfile(context, name) }
                         Toast.makeText(context, "Loaded \"$name\" -- reconnecting if AA is active", Toast.LENGTH_SHORT).show()
                     } else {
                         CarProfiles.deleteProfile(context, name)
                         Toast.makeText(context, "Deleted \"$name\"", Toast.LENGTH_SHORT).show()
                     }
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("Cancel") { _, _ -> ActivityLog.dialog("profile_actions", "cancel") }
+                .setOnCancelListener { ActivityLog.dialog("profile_actions", "cancel") }
                 .show()
         }
 
