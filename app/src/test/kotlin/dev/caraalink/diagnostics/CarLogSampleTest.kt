@@ -35,11 +35,13 @@ class CarLogSampleTest {
     fun `ids, addresses and wi-fi names are gone, as text and as hex`() {
         listOf(
             "Q1F00000000042X", "888888Z87654321", "LVVDB11B0AD000002", "C0:FF:EE:12:34:56",
-            "de:ad:be:ef:00:01", "9a:bc:de:f0:12:34", "DemoHome-5G",
+            "de:ad:be:ef:00:01", "9a:bc:de:f0:12:34", "5e:11:22:33:44:55", "DemoHome-5G",
         ).forEach { assertFalse(it, text.contains(it)) }
         listOf("888888Z87654321", "LVVDB11B0AD000002").forEach { assertFalse(it, text.contains(hexOf(it))) }
-        val mac = Regex("(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?!:?[0-9A-Fa-f])")
-        val left = out.flatMap { l -> mac.findAll(l).map { it.value }.toList() } - setOf("02:00:00:00:00:00", "00:00:00:00:00:00")
+        // Independent of the masker: drop the fingerprints, then any six colon-separated hex bytes left.
+        val mac = Regex("(?<![0-9A-Fa-f])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?![0-9A-Fa-f])")
+        val left = out.map { it.replace(Regex("sha256=\\S+"), "") }
+            .flatMap { l -> mac.findAll(l).map { it.value }.toList() } - setOf("02:00:00:00:00:00", "00:00:00:00:00:00")
         assertTrue("MAC addresses left: $left", left.isEmpty())
     }
 
