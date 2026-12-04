@@ -31,6 +31,7 @@
 - Cache Gradle with `setup-gradle`, `cache-provider: basic`, and validate the wrapper jar.
 - Submit the Gradle dependency graph on pushes to `main` and on pull requests from this repository, then run dependency review on pull requests. It fails on a new dependency with a high or critical advisory. The first review found build-tool advisories (triage on #28). The plugin upgrade under #10 fixed them (AgDR-0003), so the review allows no advisory IDs.
 - Scan the Kotlin code and the workflows with CodeQL, without a ratchet. Add the ratchet only if a scan finds alerts that are accepted.
+- Keep Kotlin on a version that CodeQL supports. CodeQL 2.27.6, the newest release, supports Kotlin below 2.4.30, so Kotlin is 2.4.21, not the 2.5.0 of AgDR-0003.
 - Keep the JDK and SDK steps in one composite action.
 
 ## Consequences
@@ -39,7 +40,7 @@
 - The Gradle cache is written only by runs on `main`. Pull requests read it.
 - The release workflow (#20) must not restore a cache, so that nothing from an earlier run reaches a release.
 - The submit job needs `contents: write`. It does not run for a pull request from a fork, so the review then sees only the actions.
-- Pinned SHAs do not update themselves. #10 adds Dependabot for the actions and for Gradle.
+- Pinned SHAs do not update themselves. #10 adds Dependabot for the actions and for Gradle. Its config must hold Kotlin below 2.4.30 until CodeQL supports newer versions.
 - Without a ratchet, the code scanning check on a pull request reports only the alerts that the pull request adds. Alerts already on `main` stay in the Security tab until they are fixed or dismissed.
 
 ## Artifacts

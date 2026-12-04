@@ -21,8 +21,9 @@ plugins {
     id("com.android.application") version "9.5.3" apply false
     id("com.android.library") version "9.5.3" apply false
     // AGP 9 compiles Kotlin itself. This plugin sets the Kotlin version
-    // on the build classpath and runs the Compose compiler.
-    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
+    // on the build classpath and runs the Compose compiler. Keep Kotlin
+    // below 2.4.30 until CodeQL can scan newer versions (AgDR-0001).
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
 }
 
 // AGP resolves the lint tool in each module, apart from the build classpath.
