@@ -51,8 +51,11 @@ object SystemEventsLog {
                 runCatching { describe(c, intent) }.getOrNull()?.let(logger::log)
             }
         }
-        // System broadcasts reach a receiver that other apps cannot call.
-        ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exported on purpose: some of these come from system apps outside the core system process
+        // (SystemUI sends the unlock, the Bluetooth app sends connect and disconnect), and a
+        // not-exported receiver drops those. All the actions are protected broadcasts, so only the
+        // system can send them; another app cannot fake a line.
+        ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         power.addThermalStatusListener(app.mainExecutor) { logger.log("heat: thermal status ${thermal(it)}") }
         runCatching { watchNetwork(app, logger) }.onFailure { logger.log("network watch not started: $it") }
     }
