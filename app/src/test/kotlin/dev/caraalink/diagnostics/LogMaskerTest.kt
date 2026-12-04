@@ -112,4 +112,18 @@ class LogMaskerTest {
             assertTrue(v, out.none { it.contains(v) })
         }
     }
+
+    @Test
+    fun `a mac address after a label with a colon is masked, a longer hex run is not`() {
+        val out = masked(
+            "p2p addr:5e:11:22:33:44:55 mac:5E:66:77:88:99:AA up",
+            "fp=0F:1E:2D:3C:4B:5A:69:78 done",
+            "sha256=AA:BB:CC:DD:EE:FF:00:11:22:33:44:55",
+            "bssid 5e:aa:bb:cc:dd:ee:added",
+        )
+        assertEquals("p2p addr:<id-1> mac:<id-2> up", out[0])
+        assertEquals("fp=0F:1E:2D:3C:4B:5A:69:78 done", out[1])
+        assertEquals("sha256=AA:BB:CC:DD:EE:FF:00:11:22:33:44:55", out[2])
+        assertEquals("bssid <id-3>:added", out[3])
+    }
 }

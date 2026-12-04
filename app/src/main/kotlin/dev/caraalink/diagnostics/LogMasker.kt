@@ -94,8 +94,16 @@ class LogMasker {
             "(?i)\\w*ssid|\\w*password|\\w*passphrase|\\w*email\\w*|\\w*(mobile|phone)(num|number)\\w*|phonename|devicename|ownername|username",
         )
         val KEY_VALUE = Regex("(?i)\\b(serial|vin|ssid|bssid|passphrase|password)=['\"]?(<unknown ssid>|[^\\s,'\")}\\]]+)")
-        /** A MAC address on its own; six bytes inside a longer run, such as a certificate fingerprint, are not one. */
-        val HW_ADDRESS = Regex("(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?!:?[0-9A-Fa-f])")
+        /**
+         * Six colon-separated hex bytes: a MAC address, also after a label such as `addr:` or `mac:`.
+         * Six bytes next to a further byte (a separate two-digit token joined by a colon) are part of
+         * a longer run, such as a certificate fingerprint, and are not one.
+         */
+        val HW_ADDRESS = Regex(
+            "(?<![0-9A-Fa-f])(?<!(?<![0-9A-Za-z])[0-9A-Fa-f]{2}:)" +
+                "[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}" +
+                "(?![0-9A-Fa-f])(?!:[0-9A-Fa-f]{2}(?![0-9A-Za-z]))",
+        )
         // Android's placeholder addresses carry nothing personal.
         val IGNORED = setOf("00:00:00:00:00:00", "02:00:00:00:00:00", "null", "unknown", "<unknown ssid>")
     }
