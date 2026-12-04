@@ -70,4 +70,46 @@ class LogMaskerTest {
     fun `a line with nothing personal is unchanged`() {
         assertEquals("tap home.connect_wireless", masked(carInfo, "tap home.connect_wireless")[1])
     }
+
+    @Test
+    fun `a short value does not cut into a longer id or a number`() {
+        val out = masked(
+            """{"CarUUID":"AB12CD","ProjectID":"FD5BF72CAB12CD9"}""",
+            "+1234.567 car AB12CD-2 ok",
+        )
+        assertTrue(out[0], out[0].contains("\"ProjectID\":\"FD5BF72CAB12CD9\""))
+        assertTrue(out[0], out[0].contains("\"CarUUID\":\"<id-1>\""))
+        assertEquals("+1234.567 car <id-1>-2 ok", out[1])
+    }
+
+    @Test
+    fun `short numbers, protocol counters and placeholders are not ids`() {
+        val lines = listOf(
+            """{"SN":"1234","Elapsed":"+1234.567"}""",
+            "AA RX ch=0 serial=0x1b len=12",
+            "wifi ssid=<unknown ssid> rssi=-60",
+        )
+        assertEquals(lines, masked(*lines.toTypedArray()))
+    }
+
+    @Test
+    fun `a car name equal to a masked device name is masked only as a whole value`() {
+        val out = masked("""{"DeviceName":"Sara's phone","CarName":"Family car"}""")[0]
+        assertTrue(out, out.contains("\"CarName\":\"Family car\""))
+        assertFalse(out, out.contains("Sara's phone"))
+    }
+
+    @Test
+    fun `secrets are masked at any length and in any form`() {
+        val lines = listOf(
+            """{"Password":"1234","PhoneName":"Al","SSID":"<home>"}""",
+            "wifi passphrase=<secret99> ssid=Net",
+            "joined WIFI:S:Net;P:1234;; and xNet-hunterhunter22y",
+            "wifi password=hunterhunter22",
+        )
+        val out = masked(*lines.toTypedArray())
+        listOf("\"1234\"", "\"Al\"", "<home>", "<secret99>", "ssid=Net", "P:1234;", "hunterhunter22").forEach { v ->
+            assertTrue(v, out.none { it.contains(v) })
+        }
+    }
 }

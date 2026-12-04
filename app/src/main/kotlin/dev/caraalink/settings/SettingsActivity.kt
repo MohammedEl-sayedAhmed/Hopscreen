@@ -21,6 +21,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean {
+        ActivityLog.tap("advanced.up")
         finish()
         return true
     }
