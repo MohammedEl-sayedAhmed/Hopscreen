@@ -28,8 +28,8 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    private const val OWNER = "alimorgaan"
-    private const val REPO = "AA-Bridge"
+    private const val OWNER = "MohammedEl-sayedAhmed"
+    private const val REPO = "Hopscreen"
     private const val CHANNEL_ID = "app_updates"
     private const val NOTIFICATION_ID = 4
 
@@ -146,7 +146,7 @@ object UpdateChecker {
         dest.delete()
         val request = DownloadManager.Request(Uri.parse(apkUrl))
             .setTitle(title)
-            .setDescription("Downloading AA Bridge update")
+            .setDescription("Downloading Hopscreen update")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(dest))
         val manager = context.getSystemService(DownloadManager::class.java)
@@ -190,7 +190,7 @@ object UpdateChecker {
         val intent = Intent(context, context.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(dev.caraalink.R.drawable.ic_stat_bridge)
+            .setSmallIcon(dev.caraalink.R.drawable.ic_stat_hopscreen)
             .setContentTitle(info.title)
             .setSubText(context.getString(dev.caraalink.R.string.made_by))
             .setContentText("Tap to download and install")

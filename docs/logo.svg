@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="500" height="160" viewBox="0 0 500 160" role="img" aria-label="AA Bridge">
-  <rect width="500" height="160" rx="24" fill="#0F766E"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M32 102 H152"/>
-    <path d="M44 102 Q92 4 140 102"/>
-    <path d="M68 102 V65 M92 102 V53 M116 102 V65"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="160" viewBox="0 0 500 160" role="img" aria-label="Hopscreen">
+  <rect width="500" height="160" rx="24" fill="#111214"/>
+  <g transform="translate(80 80) scale(1.25) translate(-48 -47)">
+    <path d="M48 12L58 50L48 44L38 50Z" fill="#FFFFFF"/>
+    <path d="M48 44L58 50L48 74L38 50Z" fill="#FFFFFF" fill-opacity="0.45"/>
+    <path d="M16 82h64" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
   </g>
-  <text x="178" y="100" fill="#FFFFFF" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1">AA Bridge</text>
+  <text x="160" y="100" fill="#FFFFFF" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1">Hopscreen</text>
 </svg>
