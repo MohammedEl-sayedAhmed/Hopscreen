@@ -1,7 +1,5 @@
 package dev.caraalink.ui
 
-import androidx.compose.ui.graphics.Color
-import dev.caraalink.ui.theme.Dash
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -11,16 +9,23 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -28,15 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,20 +45,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.caraalink.R
 import dev.caraalink.aa.AndroidAutoServer
 import dev.caraalink.settings.AppSettings
+import dev.caraalink.ui.theme.Dash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private const val STEPS = 4
 
 private val SETUP_PERMISSIONS = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -83,6 +92,7 @@ private fun progress(context: Context, serverRunning: Boolean) = SetupProgress(
     carConnectedOnce = AppSettings.carConnectedOnce(context),
 )
 
+/** A guide with one page per step. It moves on by itself when the phone shows the step is done. */
 @Composable
 fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
     val context = LocalContext.current
@@ -109,101 +119,131 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         requested = true
     }
-
-    Surface(Modifier.fillMaxSize().dashGlow(Dash.GlowIdle), color = Color.Transparent, contentColor = Dash.Text) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())) {
-            BrandBar()
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.setup_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(20.dp))
-
-                StepCard(1, step, R.string.setup_perm_title, R.string.setup_perm_body) {
-                    GlowButton(stringResource(R.string.setup_perm_button), {
-                        if (requested) {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        } else {
-                            askPermissions.launch(SETUP_PERMISSIONS)
-                        }
-                    })
-                }
-                StepCard(2, step, R.string.setup_dev_title, R.string.setup_dev_body) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
-                        TextButton(onClick = {
-                            AppSettings.setDevModeConfirmed(context, true)
-                            step = 3
-                        }) { Text(stringResource(R.string.setup_dev_done)) }
-                    }
-                }
-                StepCard(3, step, R.string.setup_server_title, R.string.setup_server_body) {
-                    Column {
-                        MenuHint(stringResource(R.string.menu_start_server))
-                        Spacer(Modifier.height(12.dp))
-                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
-                    }
-                }
-                StepCard(4, step, R.string.setup_car_title, R.string.setup_car_body) {
-                    TextButton(onClick = onOpenNearby) { Text(stringResource(R.string.home_connect_wireless)) }
-                }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SendLogsLink() }
-                Spacer(Modifier.height(24.dp))
+    SetupContent(
+        page = step.coerceIn(1, STEPS),
+        onAllow = {
+            if (requested) {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } else {
+                askPermissions.launch(SETUP_PERMISSIONS)
             }
+        },
+        onOpenAa = { AndroidAutoServer.openSettings(context) },
+        onDevDone = {
+            AppSettings.setDevModeConfirmed(context, true)
+            step = 3
+        },
+        onOpenNearby = onOpenNearby,
+    )
+}
+
+/** One page of the guide; it reads nothing itself, so previews can show every page. */
+@Composable
+fun SetupContent(page: Int, onAllow: () -> Unit, onOpenAa: () -> Unit, onDevDone: () -> Unit, onOpenNearby: () -> Unit) {
+    // Pages come in from the reading side's end, in both directions of text.
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+
+    Surface(Modifier.fillMaxSize().background(Dash.Background), color = Color.Transparent, contentColor = Dash.Text) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.setup_title), color = Dash.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.setup_step, page, STEPS), color = Dash.Muted, fontSize = 13.sp)
+                }
+                SendLogsLink()
+            }
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    (slideInHorizontally { forward * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -forward * it / 4 } + fadeOut())
+                },
+                label = "step",
+                modifier = Modifier.weight(1f),
+            ) { shown ->
+              BoxWithConstraints(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Spacer(Modifier.height(32.dp))
+                    when (shown) {
+                        1 -> PermissionsPicture()
+                        2 -> DevModePicture()
+                        3 -> ServerMenuPicture()
+                        else -> CarScreenPicture(CarView.OFF, stringResource(R.string.state_not_connected), Modifier.padding(horizontal = 16.dp))
+                    }
+                    Spacer(Modifier.height(32.dp))
+                    Text(
+                        stringResource(stepTitle(shown)),
+                        color = Dash.Text,
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(stepBody(shown)), color = Dash.Secondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(24.dp))
+                }
+              }
+            }
+            StepDots(page)
+            // Room for two actions on every page, so the main button never moves under the thumb.
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 132.dp).padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                when (page) {
+                    1 -> PrimaryButton(stringResource(R.string.setup_perm_button), onAllow)
+                    2 -> {
+                        PrimaryButton(stringResource(R.string.open_aa), onOpenAa)
+                        DashLink(stringResource(R.string.setup_dev_done), onClick = onDevDone)
+                    }
+                    3 -> PrimaryButton(stringResource(R.string.open_aa), onOpenAa)
+                    else -> PrimaryButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
+                }
+            }
+            Byline(Modifier.fillMaxWidth().padding(bottom = 8.dp))
         }
     }
 }
 
-/** One checklist row: ticked when [number] < [current], highlighted with its action when it is [current]. */
+private fun stepTitle(step: Int) = when (step) {
+    1 -> R.string.setup_perm_title
+    2 -> R.string.setup_dev_title
+    3 -> R.string.setup_server_title
+    else -> R.string.setup_car_title
+}
+
+private fun stepBody(step: Int) = when (step) {
+    1 -> R.string.setup_perm_body
+    2 -> R.string.setup_dev_body
+    3 -> R.string.setup_server_body
+    else -> R.string.setup_car_body
+}
+
+/** Where the driver is in the guide; the step line above says the same in words. */
 @Composable
-private fun StepCard(number: Int, current: Int, title: Int, body: Int, action: (@Composable () -> Unit)?) {
-    val colors = MaterialTheme.colorScheme
-    val done = number < current
-    val active = number == current
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        colors = CardDefaults.cardColors(containerColor = if (active) colors.surfaceContainerHigh else colors.surfaceContainerLow),
-        border = if (active) BorderStroke(1.5.dp, colors.primary) else null,
+private fun StepDots(current: Int) {
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        for (n in 1..STEPS) {
             Box(
-                Modifier.size(32.dp).background(
-                    when {
-                        done -> colors.primary
-                        active -> colors.primaryContainer
-                        else -> colors.surfaceVariant
-                    },
-                    CircleShape,
-                ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (done) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(20.dp))
-                } else {
-                    Text(
-                        number.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    )
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (done || active) colors.onSurface else colors.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                if (active && action != null) {
-                    Spacer(Modifier.height(12.dp))
-                    action()
-                }
-            }
+                Modifier
+                    .height(6.dp)
+                    .width(if (n == current) 20.dp else 6.dp)
+                    .background(if (n <= current) Dash.Text else Dash.Dim, CircleShape),
+            )
         }
     }
 }

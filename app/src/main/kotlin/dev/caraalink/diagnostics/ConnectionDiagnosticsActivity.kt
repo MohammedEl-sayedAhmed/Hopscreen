@@ -1,7 +1,7 @@
 package dev.caraalink.diagnostics
 
+import dev.caraalink.R
 import android.app.Activity
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,7 +28,7 @@ class ConnectionDiagnosticsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         statusView = TextView(this).apply {
-            setTextColor(Color.parseColor("#F2F5F7"))
+            setTextColor(getColor(R.color.caraalink_text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setLineSpacing(dp(6).toFloat(), 1f)
         }
@@ -36,10 +36,10 @@ class ConnectionDiagnosticsActivity : Activity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(Color.parseColor("#0E1116"))
+            setBackgroundColor(getColor(R.color.caraalink_background))
             addView(TextView(this@ConnectionDiagnosticsActivity).apply {
                 text = "Connection diagnostics"
-                setTextColor(Color.parseColor("#F2F5F7"))
+                setTextColor(getColor(R.color.caraalink_text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
                 setPadding(0, 0, 0, dp(20))
             })

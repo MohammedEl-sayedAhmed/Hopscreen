@@ -49,7 +49,6 @@
     <string name="settings">Settings</string>
     <string name="help">Help</string>
     <string name="setup_title">Let\'s set it up</string>
-    <string name="setup_subtitle">One time, about 2 minutes.</string>
     <string name="setup_perm_title">Allow notifications, location and microphone</string>
     <string name="setup_perm_body">Notifications tell you when Android Auto needs a tap. Location sets night mode. The microphone is for voice.</string>
     <string name="setup_perm_button">Allow</string>
@@ -90,16 +89,20 @@
     <string name="fgs_connected_wireless">Connected wirelessly to %1$s</string>
     <string name="fgs_reconnecting_wireless">Reconnecting to %1$s…</string>
     <string name="wireless_open_to_reconnect">Open Hopscreen to reconnect to %1$s</string>
-    <string name="ring_ready">Ready</string>
     <string name="ring_searching">Searching</string>
     <string name="ring_connecting">Connecting</string>
-    <string name="ring_connected">Connected</string>
-    <string name="ring_needs_tap">Needs a tap</string>
-    <string name="ring_not_found">Not found</string>
     <string name="ring_wifi_off">Wi-Fi off</string>
     <string name="tile_server">Server</string>
     <string name="tile_car">Car</string>
     <string name="tile_link">Link</string>
     <string name="link_wireless_short">Wireless</string>
     <string name="link_cable_short">Cable</string>
+    <string name="car_screen_aa" translatable="false">Android Auto</string>
+    <string name="home_car_caption">What your car shows now</string>
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="settings_group_app">App</string>
+    <string name="settings_group_experts">For experts</string>
+    <string name="settings_advanced_body">Video, audio, connection and logs</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="back">Back</string>
 </resources>

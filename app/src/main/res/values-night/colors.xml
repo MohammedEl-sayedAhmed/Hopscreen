@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The mono palette of ui/theme/Theme.kt, for the screens built from XML. -->
+    <color name="caraalink_background">#111214</color>
+    <color name="caraalink_primary">#F4F4F5</color>
+    <color name="caraalink_primary_dark">#111214</color>
+    <color name="caraalink_text_primary">#F4F4F5</color>
+    <color name="caraalink_text_secondary">#A4A5AA</color>
+    <color name="caraalink_surface">#18191C</color>
+    <color name="caraalink_line">#2E2F33</color>
+    <color name="caraalink_ripple">#29F4F4F5</color>
+    <bool name="light_system_bars">false</bool>
+</resources>

@@ -19,6 +19,17 @@ class AppStateTest {
     }
 
     @Test
+    fun carScreenFollowsTheLink() {
+        // The car shows Android Auto only when connected, and the search only while the phone searches.
+        assertEquals(CarView.LINKED, carView(HomeState.CONNECTED))
+        assertEquals(CarView.SEARCHING, carView(HomeState.SEARCHING))
+        assertEquals(CarView.SEARCHING, carView(HomeState.CONNECTING))
+        for (state in listOf(HomeState.READY, HomeState.NEEDS_TAP, HomeState.NOT_FOUND, HomeState.WIFI_OFF)) {
+            assertEquals(state.name, CarView.OFF, carView(state))
+        }
+    }
+
+    @Test
     fun setupSteps() {
         assertEquals(1, SetupProgress(false, false, false, false).currentStep())
         assertEquals(2, SetupProgress(true, false, false, false).currentStep())

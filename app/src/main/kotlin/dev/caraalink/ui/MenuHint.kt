@@ -43,7 +43,7 @@ fun MenuHint(highlight: String, modifier: Modifier = Modifier) {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             color = colors.onPrimaryContainer,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
         )
     }
 }
