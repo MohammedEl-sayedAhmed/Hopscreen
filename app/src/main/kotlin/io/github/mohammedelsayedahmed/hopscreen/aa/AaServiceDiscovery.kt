@@ -366,16 +366,17 @@ object AaServiceDiscovery {
 
         // SensorSourceService.sensors (field 1, repeated Sensor{sensor_type=1
         // required}). openauto's SensorService::fillFeatures() advertises
-        // exactly these three (driving status, location, night mode); matched
-        // byte-for-byte rather than left empty, since it's cheap and this is a
-        // known-good reference.
+        // driving status, location and night mode. Hopscreen leaves location
+        // out (#60): the phone's own GPS is the only GPS here, and the app
+        // never sends a car position. With location in the list, Android Auto
+        // asked for car positions that never came; the map arrow lagged while
+        // driving (2026-12-05). A drive test confirms whether this was the cause.
         val sensorService = AaProtobuf.Writer()
             .int(1, CHANNEL_SENSOR)
             .message(
                 2,
                 AaProtobuf.Writer()
                     .message(1, AaProtobuf.Writer().int(1, SENSOR_DRIVING_STATUS_DATA).build())
-                    .message(1, AaProtobuf.Writer().int(1, SENSOR_LOCATION).build())
                     .message(1, AaProtobuf.Writer().int(1, SENSOR_NIGHT_MODE).build())
                     .build(),
             )
