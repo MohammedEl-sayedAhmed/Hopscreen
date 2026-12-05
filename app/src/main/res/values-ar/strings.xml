@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="car_waiting_title">شغّل Android Auto على هاتفك</string>
-    <string name="car_starting">جارٍ تشغيل Android Auto…</string>
-    <string name="car_not_responding_title">Android Auto لا يستجيب</string>
-    <string name="car_closed_title">تم إغلاق Android Auto</string>
-    <string name="car_open_aa">افتح Android Auto</string>
-    <string name="car_lead">افتح Android Auto،&#8207; ثم اضغط</string>
+    <string name="car_waiting_title">شغّل Android&#160;Auto على هاتفك</string>
+    <string name="car_starting">جارٍ تشغيل Android&#160;Auto…</string>
+    <string name="car_not_responding_title">Android&#160;Auto لا&#160;يستجيب</string>
+    <string name="car_closed_title">تم إغلاق Android&#160;Auto</string>
+    <string name="car_open_aa">افتح Android&#160;Auto</string>
+    <string name="car_lead">افتح Android&#160;Auto،&#8207; ثم اضغط</string>
     <string name="notif_needs_tap_title">Android Auto يحتاج لضغطة منك</string>
     <string name="notif_needs_tap_text">سيارتك متصلة. اضغط هنا، ثم ⋮ ← Start head unit server.</string>
     <string name="notif_not_responding_title">Android Auto لا يستجيب</string>

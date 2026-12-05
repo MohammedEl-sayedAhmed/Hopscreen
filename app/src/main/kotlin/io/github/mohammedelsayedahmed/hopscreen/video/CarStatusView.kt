@@ -115,7 +115,7 @@ class CarStatusView(
         val chipPadH = 26f
         val arrow = if (portrait) 26f else 30f
         val buttonHeight = if (portrait) 112f else 104f
-        val buttonPadH = 80f
+        val buttonPadH = if (portrait) 24f else 80f
         val buttonText = if (portrait) 36f else 38f
         val buttonGap = if (portrait) 34f else 30f
         val wordmarkBottom = if (portrait) 34f else 30f
@@ -214,7 +214,14 @@ class CarStatusView(
 
     private fun openButton(s: Sizes) = TextView(context).apply {
         setText(R.string.car_open_aa)
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(s.buttonText))
+        val full = textPx(s.buttonText).toInt()
+        if (s.portrait) {
+            // The button is as wide as the screen allows, so the text is never cut: it shrinks,
+            // down to 60 percent, to fit. The wide button wraps its text instead and needs no shrink.
+            setAutoSizeTextTypeUniformWithConfiguration(full * 6 / 10, full, 1, TypedValue.COMPLEX_UNIT_PX)
+        } else {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, full.toFloat())
+        }
         typeface = medium()
         setTextColor(DarkHop.background.toArgb())
         gravity = Gravity.CENTER
