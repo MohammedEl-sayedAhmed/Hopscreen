@@ -34,6 +34,17 @@
     <string name="home_needs_tap_body">خادمه متوقف. ضغطة واحدة تكفي.</string>
     <string name="home_connected_title">متصل</string>
     <string name="home_connected_body">Android Auto يعمل الآن على شاشة سيارتك.</string>
+    <string name="home_connecting_to">جارٍ الاتصال بـ %1$s…</string>
+    <string name="car_confirm_question">هل هذه سيارتك؟</string>
+    <string name="car_confirm_yes">نعم</string>
+    <string name="car_confirm_change">تغيير</string>
+    <string name="car_name_change">تغيير اسم السيارة</string>
+    <string name="car_name_add">سمِّ هذه السيارة</string>
+    <string name="car_name_title">اسم السيارة</string>
+    <string name="car_name_label">الاسم</string>
+    <string name="car_name_save">حفظ</string>
+    <string name="car_name_cancel">إلغاء</string>
+    <string name="car_name_use_car">استخدم الاسم من السيارة</string>
     <string name="row_server">خادم Android Auto</string>
     <string name="row_car">السيارة</string>
     <string name="state_running">يعمل</string>
@@ -83,6 +94,8 @@
     <string name="fgs_stop">إيقاف</string>
     <string name="fgs_connected_wireless">متصل لاسلكيًا بـ %1$s</string>
     <string name="fgs_reconnecting_wireless">جارٍ إعادة الاتصال بـ %1$s…</string>
+    <string name="fgs_connecting_named">جارٍ الاتصال بـ %1$s…</string>
+    <string name="fgs_connected_named">متصل بـ %1$s</string>
     <string name="wireless_open_to_reconnect">افتح Hopscreen لإعادة الاتصال بـ %1$s</string>
     <string name="ring_searching">جارٍ البحث</string>
     <string name="ring_connecting">جارٍ الاتصال</string>

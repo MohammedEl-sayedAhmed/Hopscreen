@@ -5,7 +5,6 @@ import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
@@ -74,16 +73,15 @@ class AaPreviewActivity : Activity() {
         // which one triggered this particular down/up/move.
         var lastMoveAt = 0L
         surfaceView.setOnTouchListener { view, event ->
-            val action = when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> 0
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> 1
-                MotionEvent.ACTION_MOVE -> {
+            val action = when (val code = AaTouchAction.of(event.actionMasked)) {
+                null -> return@setOnTouchListener false
+                AaTouchAction.MOVED -> {
                     val now = System.currentTimeMillis()
                     if (now - lastMoveAt < 30) return@setOnTouchListener true
                     lastMoveAt = now
-                    2
+                    code
                 }
-                else -> return@setOnTouchListener false
+                else -> code
             }
             val pointers = (0 until event.pointerCount).map { i ->
                 val x = (event.getX(i) / view.width * config.resolution.width).toInt().coerceIn(0, config.resolution.width - 1)

@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
@@ -85,16 +84,16 @@ class AaCarPresentation(
         // which one triggered this particular down/up/move.
         var lastMoveAt = 0L
         texture.setOnTouchListener { v, ev ->
-            val action = when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> 0
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> 1
-                MotionEvent.ACTION_MOVE -> {
+            // A second finger needs its own codes (5 and 6), or Android Auto starts no pinch.
+            val action = when (val code = dev.caraalink.aa.AaTouchAction.of(ev.actionMasked)) {
+                null -> return@setOnTouchListener true
+                dev.caraalink.aa.AaTouchAction.MOVED -> {
                     val now = android.os.SystemClock.uptimeMillis()
                     if (now - lastMoveAt < 30) return@setOnTouchListener true
                     lastMoveAt = now
-                    2
+                    code
                 }
-                else -> return@setOnTouchListener true
+                else -> code
             }
             // AA expects touch already remapped into the CONTENT region's
             // own coordinate space (0..contentWidth, 0..contentHeight), not
@@ -123,10 +122,13 @@ class AaCarPresentation(
             // coords, view size, and the resulting video-pixel coords. Next
             // capture, compare the logged (x,y) for a tap on a known AA
             // button against that button's real on-screen position.
-            if (action == 0) {
+            if (action == dev.caraalink.aa.AaTouchAction.DOWN) {
                 touchLogger.log("DOWN rawX=${ev.getX(0)} rawY=${ev.getY(0)} viewW=${v.width} viewH=${v.height} " +
                     "videoW=$videoWidth videoH=$videoHeight widthMargin=$widthMargin heightMargin=$heightMargin " +
                     "-> mappedX=${pointers[0].first} mappedY=${pointers[0].second}")
+            } else if (action == dev.caraalink.aa.AaTouchAction.POINTER_DOWN || action == dev.caraalink.aa.AaTouchAction.POINTER_UP) {
+                touchLogger.log("${dev.caraalink.aa.AaTouchAction.name(action)} index=${ev.actionIndex} fingers=${pointers.size} -> " +
+                    pointers.joinToString(" ") { (x, y, id) -> "id=$id x=$x y=$y" })
             }
             onTouch(pointers, ev.actionIndex, action)
             true

@@ -36,12 +36,19 @@ object ConnectionLog {
         field("link", old.link, new.link)
         field("wireless", old.wireless, new.wireless)
         field("error", old.lastError, new.lastError)
-        field("car", old.carName, new.carName)
+        field("car", car(old), car(new))
+        field("car name confirmed", old.carIdentity?.confirmed, new.carIdentity?.confirmed)
         field("accessory", accessory(old), accessory(new))
         field("reconnects", old.reconnectAttempts, new.reconnectAttempts)
         field("target", old.target?.name, new.target?.name)
         field("suggestion", old.suggestion?.name, new.suggestion?.name)
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")
+    }
+
+    /** The car's name; a name the driver typed is personal, so only its length goes to the log. */
+    private fun car(s: ConnectionSnapshot): String? {
+        val name = s.carName ?: return null
+        return if (s.carIdentity?.fromUser == true) "(name set by user, ${name.length} chars)" else name
     }
 
     private fun accessory(s: ConnectionSnapshot) =

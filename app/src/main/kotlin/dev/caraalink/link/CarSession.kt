@@ -64,9 +64,11 @@ class CarSession(
             return false
         }
         logger.log("Opened accessory ${accessory.manufacturer}/${accessory.model}")
+        // Until the car says who it is, show the last car's name; the car's first message replaces it.
         ConnectionStateHolder.update {
             it.copy(phase = ConnectionPhase.ATTACHED, accessoryManufacturer = accessory.manufacturer,
-                accessoryModel = accessory.model, lastError = null)
+                accessoryModel = accessory.model, lastError = null,
+                carName = dev.caraalink.car.CarNameStore.last(context), carIdentity = null)
         }
         features.start()
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
@@ -131,8 +133,15 @@ class CarSession(
             "mirror=${info.optBoolean("supportScreenMirroring")} touch=${info.optBoolean("supportScreenTouch")}")
         ConnectionStateHolder.update {
             val attached = if (it.phase == ConnectionPhase.DISCONNECTED || it.phase == ConnectionPhase.ERROR) ConnectionPhase.ATTACHED else it.phase
-            it.copy(carName = info.optString("carBrand").ifBlank { null }, phase = attached, lastError = null)
+            it.copy(phase = attached, lastError = null)
         }
+        // CarbitLink cars send their make and model as words, and no codes.
+        val ownName = listOf(info.optString("carBrand"), info.optString("carModel")).filter { it.isNotBlank() }.joinToString(" ")
+        onCarCodes(dev.caraalink.car.CarCodes.of(null, null, null, ownName, info.optString("HUID")))
+    }
+
+    override fun onCarCodes(codes: dev.caraalink.car.CarCodes) {
+        dev.caraalink.car.CarIdentityFinder.onCar(context, codes, logger)
     }
 
     // --- car home screen actions ---
@@ -438,13 +447,13 @@ class CarSession(
         return encoder != null
     }
 
-    override fun onTouch(action: Int, x: Int, y: Int) {
+    override fun onTouch(touch: CarTouch) {
         val c = config ?: return
         val enc = encoder ?: return
         // Car coordinates are in its own screen size; the encoder may be a few pixels smaller.
-        val fx = x * enc.width.toFloat() / c.width
-        val fy = y * enc.height.toFloat() / c.height
-        display.touch(action, fx, fy)
+        val sx = enc.width.toFloat() / c.width
+        val sy = enc.height.toFloat() / c.height
+        display.touch(touch.action, touch.points.map { it.copy(x = it.x * sx, y = it.y * sy) })
     }
 
     override fun onKey(key: Int) {
