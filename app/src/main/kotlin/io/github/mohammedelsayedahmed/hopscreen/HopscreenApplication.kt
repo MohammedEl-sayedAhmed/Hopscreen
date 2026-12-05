@@ -36,7 +36,10 @@ class HopscreenApplication : Application() {
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
-        ActivityLog.withSettingSource("one-time move") { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this) }
+        ActivityLog.withSettingSource("one-time move") {
+            io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
+            io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
+        }
         // Carry a previous crash's full trace into THIS launch's own log
         // file (a new file per launch -- see DiagnosticLogger.currentFile())
         // rather than leaving it stuck in whatever old file was open when it
@@ -52,12 +55,9 @@ class HopscreenApplication : Application() {
      * install took), the phone, Android and Android Auto, and why Android ended the last runs.
      */
     private fun writeSessionHeader() {
-        logger.log("Hopscreen session start s=${DiagnosticLogger.sessionId} build=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA} " +
-            "version=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_NAME} (${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_CODE}) " +
-            "debug=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.DEBUG} package=$packageName")
-        val androidAuto = runCatching {
-            packageManager.getPackageInfo("com.google.android.projection.gearhead", 0).let { "${it.versionName} (${it.longVersionCode})" }
-        }.getOrDefault("not installed")
+        logger.log("Hopscreen session start s=${DiagnosticLogger.sessionId} " +
+            "${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()} package=$packageName")
+        val androidAuto = io.github.mohammedelsayedahmed.hopscreen.diagnostics.DeviceFacts.androidAuto(this)
         val system = DiagnosticLogger(this, "system")
         system.log("phone=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} " +
             "sdk=${android.os.Build.VERSION.SDK_INT} androidAuto=$androidAuto locale=${java.util.Locale.getDefault().toLanguageTag()} " +
@@ -104,29 +104,18 @@ class HopscreenApplication : Application() {
     }
 
     /**
-     * Beyond logging the crash (which was already happening), this now also
-     * leaves a one-shot marker so the *next* launch can tell the user it
-     * crashed last time instead of that only being visible by digging
-     * through an exported log (see [io.github.mohammedelsayedahmed.hopscreen.diagnostics.CrashMarker]).
-     * Purely local -- no network upload, there's no backend to send it to.
+     * Logs the crash and marks the session as crashed (see [DiagnosticLogger.crash]), and leaves a
+     * one-shot marker so the *next* launch can tell the user it crashed last time (see
+     * [io.github.mohammedelsayedahmed.hopscreen.diagnostics.CrashMarker]). The log stays in the
+     * app's own storage; "Send logs" is the one way it leaves the phone. Purely local -- no
+     * network upload, there's no backend to send it to.
      */
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
-                logger.error("FATAL on ${thread.name}: ${Log.getStackTraceString(throwable)}")
-            }
+            // Waits until the lines are on disk: the default handler below ends the process.
+            runCatching { logger.crash(thread.name, throwable) }
             runCatching { io.github.mohammedelsayedahmed.hopscreen.diagnostics.CrashMarker.recordCrash(this, thread.name, throwable) }
-            // Owner asked for this directly: a crash log saved automatically,
-            // not something to go dig out of Developer tools after the fact.
-            // Runs synchronously here, before the default handler terminates
-            // the process -- a single small file copy comfortably finishes
-            // in that window.
-            runCatching {
-                if (io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.autoSaveCrashLog(this)) {
-                    logger.saveToDownloads(logger.latestLogFile())
-                }
-            }
             previous?.uncaughtException(thread, throwable)
         }
     }

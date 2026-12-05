@@ -57,9 +57,14 @@ class CarSession(
     private var pendingRequests = 0
     private var waitingForKey = true
 
+    /** The build line at the start of each car connection, so a part cut from a long log still names its build. */
+    private fun logBuild() =
+        logger.log("car connection start ${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()}")
+
     fun start(): Boolean {
         val accessory = accessory ?: return false
-        val conn = UsbAccessoryConnection.open(context, accessory) ?: run {
+        logBuild()
+        val conn =UsbAccessoryConnection.open(context, accessory) ?: run {
             logger.log("openAccessory() returned null")
             return false
         }
@@ -81,12 +86,16 @@ class CarSession(
 
     /** The same channels over the car's Wi-Fi Direct TCP connections; the car shows up on its first CLIENT_INFO. */
     fun startWireless() {
+        logBuild()
         features.start()
         transport = SocketTransport(logger, channels(), ::onTransportClosed).also { it.start() }
     }
 
     private fun channels(): (String) -> AdbTransport.StreamHandler? {
-        val pxc = PxcChannel(logger, { info -> onClientInfo(info) }, features::replyBody).also { this.pxc = it }
+        val pxc = PxcChannel(
+            logger, { info -> onClientInfo(info) }, features::replyBody,
+            verbose = { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.verboseLogging(context) },
+        ).also { this.pxc = it }
         val ctrl = MirrorControlChannel(logger, this, context)
         val data = MirrorDataChannel(logger, this)
         return { service ->

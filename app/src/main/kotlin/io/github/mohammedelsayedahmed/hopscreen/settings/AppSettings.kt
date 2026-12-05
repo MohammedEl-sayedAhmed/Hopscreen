@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 /**
@@ -115,9 +116,6 @@ object AppSettings {
     fun debugOverlay(context: Context): Boolean =
         prefs(context).getBoolean("debug_overlay", false)
 
-    fun autoSaveCrashLog(context: Context): Boolean =
-        prefs(context).getBoolean("auto_save_crash_log", true)
-
     /**
      * When on (default), `AaServiceDiscovery.configFromSettings()` computes
      * `width_margin`/`height_margin` automatically from the car's real
@@ -132,6 +130,13 @@ object AppSettings {
 
     /** Picture size Android Auto draws at, when no Custom resolution is set. */
     enum class AaSize { AUTO, P720, P1080 }
+
+    /** Removes the saved value of a setting the app no longer has, so the settings log does not list it. */
+    fun dropRemovedSettings(context: Context) {
+        val p = prefs(context)
+        // The setting that copied a crash log to a public folder (removed in the change that keeps logs in the app).
+        if (p.contains("auto_save_crash_log")) p.edit { remove("auto_save_crash_log") }
+    }
 
     /**
      * AUTO (default) draws at 1080p on a car screen wider than 1280 px, and at 720p on

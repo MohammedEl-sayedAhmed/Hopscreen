@@ -73,8 +73,6 @@ class UsbSnifferDiagnostic(private val context: Context) {
         logger.log("Sniffer stopped")
     }
 
-    fun shareLogIntent() = logger.shareLatestIntent()
-
     private fun readLoop(conn: UsbAccessoryConnection) {
         Log.i(TAG, "readLoop: entering blocking read on conn.input")
         val buffer = ByteArray(16 * 1024)

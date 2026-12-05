@@ -7,9 +7,32 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="License: GPL-3.0" /></a>
 </p>
 
+Website, in English and Arabic: <https://mohammedel-sayedahmed.github.io/Hopscreen/>
+
 Hopscreen brings Android Auto to cars whose screen only supports CarbitLink (also called EasyConnection) or QDLink phone mirroring.
 
 The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly over Wi-Fi Direct. Touches on the car screen go back to Android Auto.
+
+## Screenshots
+
+The app on your phone, in light and dark (the picture follows your GitHub theme):
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup1-en-dark.webp"><img src="site/shots/setup1-en-light.webp" alt="Setup screen: allow notifications, location and the microphone, with an Allow button." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup2-en-dark.webp"><img src="site/shots/setup2-en-light.webp" alt="Setup screen: turn on Android Auto developer mode by tapping Version ten times." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup3-en-dark.webp"><img src="site/shots/setup3-en-light.webp" alt="Setup screen: start Android Auto&#x27;s server from the three-dot menu with Start head unit server." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup4-en-dark.webp"><img src="site/shots/setup4-en-light.webp" alt="Setup screen: connect to your car, plugged in or without a cable." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/home-en-dark.webp"><img src="site/shots/home-en-light.webp" alt="Home screen: Ready to drive, with what your car shows now." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/settings-en-dark.webp"><img src="site/shots/settings-en-light.webp" alt="Settings screen: check for updates, Help, About and Advanced." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/help-en-dark.webp"><img src="site/shots/help-en-light.webp" alt="Help screen: fixes for a car screen that shows nothing, Android Auto needing a tap, and the phone asking which app to open." width="150" height="333" /></picture>
+</p>
+
+The two pages the car screen shows:
+
+<p align="center">
+  <img src="site/shots/car-waiting-en-dark.webp" alt="Car screen: Start Android Auto on your phone. Open Android Auto, then tap the three-dot menu and Start head unit server." width="400" height="180" />
+  <img src="site/shots/car-closed-en-dark.webp" alt="Car screen: Android Auto is closed, with an Open Android Auto button." width="400" height="180" />
+</p>
 
 ## Download
 
@@ -19,9 +42,9 @@ If Hopscreen works in your car, star this repo. It helps other owners find it.
 
 ## Will it work in my car?
 
-Hopscreen has no car results of its own yet. Owners have reported its car link working on these cars:
+Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have reported its car link working on the other cars in this list:
 
-- **Reported working:** 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
+- **Reported working:** 2027 Geely Emgrand (QDLink over cable; tested with Hopscreen, December 2026), 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
 - **Likely to work:** cars from Geely, Chery, Jetour, BAIC, JAC, GAC and Proton whose screen has CarbitLink, EasyConnection or a "phone link" app. This list comes from adapter listings and owner guides, not from our own tests.
 - **Tried it in your car?** Open an [issue](../../issues) with the car model and year, the name of the phone-link app on the car screen, cable or wireless, and whether it worked.
 
@@ -33,7 +56,12 @@ Hopscreen has no car results of its own yet. Owners have reported its car link w
 
 ## Setup
 
-The app walks you through this the first time:
+Install the APK first:
+
+- Open the downloaded APK. If Android asks, allow "Install unknown apps" for the app you opened it from (your browser or Files app), then tap Install.
+- Have an earlier test build of Hopscreen on your phone? Uninstall it first. The first release is signed with a different key than test builds, so Android refuses to install it over them. Later updates install normally.
+
+The app then walks you through the rest the first time:
 
 1. Allow notifications, location and the microphone.
 2. Turn on Android Auto developer mode: open Android Auto settings and tap Version 10 times.

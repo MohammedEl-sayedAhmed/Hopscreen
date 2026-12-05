@@ -2,9 +2,10 @@ buildscript {
     dependencies {
         constraints {
             // AGP 9.5.3, the newest release, still brings these versions with
-            // high or critical advisories onto the build classpath. They do not
-            // ship in the APK. Each constraint raises one to its first patched
-            // version. Remove a line when AGP brings that version or later.
+            // known advisories onto the build classpath. They do not ship in
+            // the APK. Each constraint raises one to a patched version (the
+            // first one, or the version the build already resolves). Remove a
+            // line when AGP brings that version or later.
             classpath("com.google.guava:guava:33.7.2-jre") // GHSA-xxph-c9ww-hj94
             classpath("org.bitbucket.b_c:jose4j:0.9.6") // GHSA-3677-xxcr-wjqv
             // bcprov: GHSA-9pwp-9qqc-pr26, GHSA-qp49-qgx5-5m26. The three
@@ -13,6 +14,8 @@ buildscript {
             classpath("org.bouncycastle:bcpkix-jdk18on:1.85")
             classpath("org.bouncycastle:bcutil-jdk18on:1.85")
             classpath("org.jdom:jdom2:2.0.6.1") // GHSA-2363-cqg2-863c
+            classpath("org.apache.commons:commons-lang3:3.18.0") // GHSA-j288-q9x7-2f5v
+            classpath("org.apache.httpcomponents:httpclient:4.5.14") // GHSA-7r82-7xv7-xcpj
         }
     }
 }
@@ -38,6 +41,8 @@ subprojects {
                 "org.bouncycastle:bcpkix-jdk18on:1.85",
                 "org.bouncycastle:bcutil-jdk18on:1.85",
                 "org.jdom:jdom2:2.0.6.1",
+                "org.apache.commons:commons-lang3:3.18.0",
+                "org.apache.httpcomponents:httpclient:4.5.14",
             ).map { this@subprojects.dependencies.constraints.create(it) },
         )
     }
