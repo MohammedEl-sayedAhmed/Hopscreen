@@ -74,6 +74,8 @@ class AaSessionProbe(
     }
 
     private val logger = DiagnosticLogger(context, "aa-session")
+    /** Video and audio frames, their acks and pings as one line per second. */
+    private val meter = dev.caraalink.diagnostics.TrafficMeter({ logger.log(it) })
     private val running = AtomicBoolean(false)
     /** Called each time the phone reaches service discovery, i.e. a session is up. */
     @Volatile
@@ -197,6 +199,7 @@ class AaSessionProbe(
         // Field 2 is how many frames this ack covers, not a running total. AA drops the session above 4096.
         val ack = AaProtobuf.Writer().int(1, session).int(2, 1).build()
         runCatching { channel.sendChannelSpecific(channelId, AaFraming.MSG_AV_MEDIA_ACK, ack) }
+            .onSuccess { meter.add("ack-tx", ack.size) }
             .onFailure { logger.log("AV_MEDIA_ACK send failed on ch$channelId: $it") }
     }
 
@@ -279,6 +282,7 @@ class AaSessionProbe(
     private fun sendPing(channel: AaTlsChannel) {
         val ping = AaProtobuf.Writer().varint(1, System.currentTimeMillis() * 1000).int(2, 0).build()
         runCatching { channel.sendControlEncrypted(AaFraming.MSG_PING_REQUEST, ping) }
+            .onSuccess { meter.add("ping-tx", ping.size) }
             .onFailure { logger.log("proactive PING_REQUEST send failed: $it") }
     }
 
@@ -534,13 +538,14 @@ class AaSessionProbe(
                 if (message.channelId != AaFraming.CHANNEL_CONTROL) {
                     val chId = AaFraming.controlMessageId(message.payload)
                     val chBody = if (message.payload.size >= 2) message.payload.copyOfRange(2, message.payload.size) else ByteArray(0)
-                    // MEDIA_DATA fires once per video/audio frame -- DiagnosticLogger
-                    // does a synchronous file write per call, so logging every one of
-                    // those unconditionally was quietly throttling the decode loop.
-                    // Only log those when the sniffer toggle is on; everything else
-                    // (open/setup/focus messages) is rare enough to always log.
+                    // MEDIA_DATA fires once per video/audio frame: one line each would bury
+                    // everything else, so they go to the per-second traffic line unless the
+                    // sniffer toggle is on. Everything else (open/setup/focus) is rare and
+                    // always gets its own line.
                     val sniffing = dev.caraalink.settings.AppSettings.verboseLogging(context)
-                    if (chId != AaFraming.MSG_MEDIA_DATA || sniffing) {
+                    if (chId == AaFraming.MSG_MEDIA_DATA && !sniffing) {
+                        meter.add("${AaFraming.channelName(message.channelId)}-rx", chBody.size)
+                    } else {
                         val hex = if (sniffing) " " + dev.caraalink.diagnostics.ProtocolSniffer.hexPreview(chBody) else ""
                         logger.log(
                             "MESSAGE on ${AaFraming.channelName(message.channelId)} " +
@@ -743,8 +748,12 @@ class AaSessionProbe(
                 }
                 val id = AaFraming.controlMessageId(message.payload)
                 val body = message.payload.copyOfRange(2, message.payload.size)
-                logger.log("MESSAGE ${AaFraming.controlMessageName(id ?: -1)} (${body.size}B, ${message.frames} frame(s))")
-                logger.logBytes("RXBODY", body, minOf(body.size, 256))
+                if (id == AaFraming.MSG_PING_REQUEST || id == AaFraming.MSG_PING_RESPONSE) {
+                    meter.add(if (id == AaFraming.MSG_PING_REQUEST) "ping-request-rx" else "ping-response-rx", body.size)
+                } else {
+                    logger.log("MESSAGE ${AaFraming.controlMessageName(id ?: -1)} (${body.size}B, ${message.frames} frame(s))")
+                    logger.logBytes("RXBODY", body, minOf(body.size, 256))
+                }
                 when (id) {
                     AaFraming.MSG_SERVICE_DISCOVERY_REQUEST -> {
                         decodeDiscoveryRequest(body)
@@ -803,10 +812,11 @@ class AaSessionProbe(
             }
             true
         } catch (e: Exception) {
-            logger.log("failed: ${e.javaClass.simpleName}: ${e.message}")
+            logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
             Log.w(TAG, "session failed", e)
             false
         } finally {
+            meter.flush()
             isConnectionActive = false
             activeChannel = null
             cachedCodecConfig = null

@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.Process
 import android.util.Log
 import dev.caraalink.diagnostics.ActivityLog
+import dev.caraalink.diagnostics.ConnectionLog
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.diagnostics.SettingsLog
+import dev.caraalink.diagnostics.SystemEventsLog
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -29,6 +31,8 @@ class CarAALinkApplication : Application() {
         writeSessionHeader()
         ActivityLog.init(this)
         trackActivities()
+        SystemEventsLog.start(this)
+        ConnectionLog.start(this)
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)

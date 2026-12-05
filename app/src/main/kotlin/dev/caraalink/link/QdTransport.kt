@@ -220,6 +220,8 @@ class QdTransport(
     private val queue = LinkedBlockingQueue<Queued>()
     private val backlog = AtomicInteger()
     private val closed = AtomicBoolean()
+    /** Video, heartbeats, repeated messages and touch moves as one line per second. */
+    private val meter = dev.caraalink.diagnostics.TrafficMeter({ logger.log(it) })
     private var writer: Thread? = null
     private var timer: Thread? = null
     private val startedAt = System.currentTimeMillis()
@@ -246,7 +248,6 @@ class QdTransport(
     @Volatile private var binScreen: ByteArray? = null
     private var binHeartbeats = 0
     private var binOther = 0
-    private var touches = 0
     @Volatile private var framesSent = 0L
     @Volatile private var videoBytes = 0L
     private val video = VideoStream()
@@ -270,6 +271,7 @@ class QdTransport(
 
     override fun stop(reason: String) {
         if (!closed.compareAndSet(false, true)) return
+        meter.flush()
         logger.log("QD session closed: $reason (reads=$reads videoFrames=$framesSent)")
         writer?.interrupt()
         timer?.interrupt()
@@ -284,8 +286,9 @@ class QdTransport(
     }
 
     private fun sendJson(msgType: Int, text: String, log: Boolean = true) {
-        if (log) logger.log("QD TX: $text")
-        send(QdFrames.json(msgType, text))
+        val frame = QdFrames.json(msgType, text)
+        if (log) logger.log("QD TX: $text") else meter.add(if ("HEARTBEAT" in text) "heartbeat-tx" else "repeat-tx", frame.size)
+        send(frame)
     }
 
     private fun sendCmd(name: String, para: JSONObject? = null) =
@@ -347,6 +350,7 @@ class QdTransport(
                     silent = false
                     logger.log("QD: the car is sending again")
                 }
+                meter.flushIfDue()
                 if (tick % 10 == 0) logger.log("QD stats: reads=$reads videoFrames=$framesSent videoBytes=$videoBytes backlog=${backlog.get()}")
                 watchdog(System.currentTimeMillis(), startedAt, lastReadAt, reads > 0, carInfo, writeSince)?.let {
                     stop(it)
@@ -362,7 +366,7 @@ class QdTransport(
         when {
             payloadFormat == QdFrames.FORMAT_JSON -> {
                 val text = String(payload)
-                logger.log("QD RX type=$msgType: $text")
+                if ("\"HEARTBEAT\"" in text) meter.add("heartbeat-rx", payload.size) else logger.log("QD RX type=$msgType: $text")
                 if (msgType == QdFrames.TYPE_CMD) {
                     runCatching { onCommand(JSONObject(text)) }.onFailure { logger.log("QD command failed: $it") }
                 }
@@ -527,7 +531,7 @@ class QdTransport(
 
     private fun onHuMsg(p: ByteArray) {
         val logic = QdBin.logicId(p)
-        if (logic != "heartbeat") logger.log("QD RX A6A6: ${String(p)}")
+        if (logic != "heartbeat") logger.log("QD RX A6A6: ${String(p)}") else meter.add("heartbeat-rx", p.size)
         when (logic) {
             "HUINFO" -> {
                 Thread.sleep(500)
@@ -547,7 +551,8 @@ class QdTransport(
         val event = bb.getShort(66).toInt() and 0xFFFF
         val x = bb.getShort(68).toInt()
         val y = bb.getShort(70).toInt()
-        if (touches++ < TOUCHES_LOGGED) logger.log("QD touch event=0x${event.toString(16)} count=${bb.getShort(64)} x=$x y=$y")
+        if (event == 0x8001) meter.add("touch-move-rx", bb.capacity())
+        else logger.log("QD touch event=0x${event.toString(16)} count=${bb.getShort(64)} x=$x y=$y")
         val ev = when (event) {
             0x8000 -> MotionEvent.ACTION_DOWN
             0x8001 -> MotionEvent.ACTION_MOVE
@@ -557,8 +562,9 @@ class QdTransport(
     }
 
     private fun sendHu(logic: String, vararg args: String, log: Boolean = true) {
-        if (log) logger.log("QD TX A6A6: $logic ${args.joinToString()}")
-        send(QdBin.huMsg(QdBin.a6a6(logic, *args)))
+        val frame = QdBin.huMsg(QdBin.a6a6(logic, *args))
+        if (log) logger.log("QD TX A6A6: $logic ${args.joinToString()}") else meter.add("repeat-tx", frame.size)
+        send(frame)
     }
 
     /** The car is alive but missed our AppStatus: send it again, a few times at most. */
@@ -613,7 +619,9 @@ class QdTransport(
         val fingerAction = p[6].toInt()
         val x = bb.getFloat(7)
         val y = bb.getFloat(11)
-        if (touches++ < TOUCHES_LOGGED) logger.log("QD touch action=$action fingers=${p[4]} id=${p[5]} fingerAction=$fingerAction x=$x y=$y")
+        // Down and up on their own line; moves only as a count per second.
+        if (fingerAction == 3 || action == MotionEvent.ACTION_MOVE) meter.add("touch-move-rx", p.size)
+        else logger.log("QD touch action=$action fingers=${p[4]} id=${p[5]} fingerAction=$fingerAction x=$x y=$y")
         // 1.9.8 reads the per-finger action (1 down, 2 up, 3 move); 1.4.4 passed the int as an Android action.
         val ev = when (fingerAction) {
             1 -> MotionEvent.ACTION_DOWN
@@ -653,6 +661,7 @@ class QdTransport(
                 }
                 framesSent++
                 videoBytes += n
+                meter.add("video-tx", n)
                 if (framesSent <= 3) logger.log("QD video frame #$framesSent ($n bytes, nal ${QdFrames.nalType(au)})")
             }
         }
@@ -692,7 +701,6 @@ class QdTransport(
         const val MANUFACTURER = "Neusoft"
         private const val QDLINK_VERSION = "1.9.8"
         private const val RAW_READS_LOGGED = 12
-        private const val TOUCHES_LOGGED = 200
         private const val SILENCE_MS = 5_000L
         private const val WHITELIST_ON = """{"AppID":"Mirror","FunctionID":"WhitelistAppOn","Para":{"WhitelistAppOn":1}}"""
 
