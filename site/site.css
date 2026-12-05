@@ -285,8 +285,8 @@ html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%
 .likely h3 { font-size: var(--fs-statement); letter-spacing: -0.015em; }
 .likely > p { max-width: 44rem; margin-top: 12px; }
 .makes { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--text); }
-.makes li { display: flex; align-items: center; min-height: 96px; padding-inline: 20px; border-inline-start: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.makes li:first-child { border-inline-start: 0; padding-inline-start: 0; }
+.makes li { display: flex; align-items: center; justify-content: center; min-height: 96px; padding-inline: 20px; border-inline-start: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.makes li:first-child { border-inline-start: 0; }
 .tried { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px var(--gutter); }
 .tried :is(h2, h3) { grid-column: 1 / span 5; font-size: var(--fs-statement); letter-spacing: -0.015em; }
 .tried p { grid-column: 6 / span 5; }
@@ -295,13 +295,13 @@ html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%
   .car-row { grid-template-columns: minmax(0, 1fr); }
   .more { grid-template-columns: minmax(0, 1fr); }
   .makes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .makes li:nth-child(4n + 1) { border-inline-start: 0; padding-inline-start: 0; }
+  .makes li:nth-child(4n + 1) { border-inline-start: 0; }
   .tried :is(h2, h3), .tried p, .tried .textlink { grid-column: 1 / -1; justify-self: start; }
 }
 @media (max-width: 699px) {
   .makes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .makes li:nth-child(4n + 1) { border-inline-start: 1px solid var(--line); padding-inline-start: 20px; }
-  .makes li:nth-child(2n + 1) { border-inline-start: 0; padding-inline-start: 0; }
+  .makes li:nth-child(4n + 1) { border-inline-start: 1px solid var(--line); }
+  .makes li:nth-child(2n + 1) { border-inline-start: 0; }
   .makes li { min-height: 76px; }
 }
 
