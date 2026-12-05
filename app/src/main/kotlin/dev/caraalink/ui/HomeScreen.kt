@@ -1,5 +1,6 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.tracked
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -179,7 +180,7 @@ fun HomeContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HomeActions(state, connection, onOpenNearby)
-            SendLogsLink()
+            SendLogsLink("home.send_logs")
             Byline(Modifier.padding(top = 4.dp))
         }
     }
@@ -280,31 +281,34 @@ private fun StatusCard(
 private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpenNearby: () -> Unit) {
     val context = LocalContext.current
     when (state) {
-        HomeState.READY -> PrimaryButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
-        HomeState.SEARCHING, HomeState.CONNECTING -> DashLink(stringResource(R.string.home_use_another_car), onClick = onOpenNearby)
-        HomeState.CONNECTED -> if (connection.link == CarLink.WIRELESS) DashLink(stringResource(R.string.home_disconnect)) { stopLink(context) }
-        HomeState.NEEDS_TAP -> PrimaryButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
+        HomeState.READY -> PrimaryButton(stringResource(R.string.home_connect_wireless), "home.connect_wireless", onOpenNearby)
+        HomeState.SEARCHING, HomeState.CONNECTING -> DashLink(stringResource(R.string.home_use_another_car), "home.use_another_car", onClick = onOpenNearby)
+        HomeState.CONNECTED -> if (connection.link == CarLink.WIRELESS) DashLink(stringResource(R.string.home_disconnect), "home.disconnect") { stopLink(context) }
+        HomeState.NEEDS_TAP -> PrimaryButton(stringResource(R.string.open_aa), "home.open_android_auto", { AndroidAutoServer.openSettings(context) })
         HomeState.NOT_FOUND -> {
-            PrimaryButton(stringResource(R.string.home_try_again), { retryWireless(context, connection) })
-            DashLink(stringResource(R.string.home_choose_car), onClick = onOpenNearby)
+            PrimaryButton(stringResource(R.string.home_try_again), "home.try_again", { retryWireless(context, connection) })
+            DashLink(stringResource(R.string.home_choose_car), "home.choose_car", onClick = onOpenNearby)
         }
         HomeState.WIFI_OFF -> {
-            PrimaryButton(stringResource(R.string.home_wifi_settings), { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) })
-            DashLink(stringResource(R.string.home_try_again)) { retryWireless(context, connection) }
+            PrimaryButton(stringResource(R.string.home_wifi_settings), "home.wifi_settings", { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) })
+            DashLink(stringResource(R.string.home_try_again), "home.try_again_link") { retryWireless(context, connection) }
         }
     }
 }
 
 /** Zips the logs and opens the share sheet, so a tester far away can send them over any chat app. */
 @Composable
-fun SendLogsLink(modifier: Modifier = Modifier) {
+fun SendLogsLink(log: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    DashLink(stringResource(R.string.home_send_logs), modifier) {
+    DashLink(stringResource(R.string.home_send_logs), log, modifier) {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { DiagnosticLogger(context, "app").shareAllLogsIntent() } }
                 .onSuccess { context.startActivity(Intent.createChooser(it, null)) }
-                .onFailure { Toast.makeText(context, it.toString(), Toast.LENGTH_LONG).show() }
+                .onFailure {
+                    DiagnosticLogger(context, "app").error("export failed: $it")
+                    Toast.makeText(context, it.toString(), Toast.LENGTH_LONG).show()
+                }
         }
     }
 }
@@ -319,7 +323,7 @@ private fun SuggestionTile(name: String, onClick: () -> Unit) {
             .heightIn(min = 56.dp)
             .clip(shape)
             .background(Dash.Raised)
-            .clickable(onClick = onClick)
+            .clickable(onClick = tracked("home.suggested_car", action = onClick))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

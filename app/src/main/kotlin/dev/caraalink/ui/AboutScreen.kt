@@ -1,5 +1,6 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.tracked
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +39,7 @@ private const val SOURCE_URL = "https://github.com/MohammedEl-sayedAhmed/Hopscre
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    SubScreen(stringResource(R.string.settings_about), onBack) {
+    SubScreen(stringResource(R.string.settings_about), "about", onBack) {
         Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // The app icon as it is on the home screen: the white mark on its near-black tile in both modes.
             Box(
@@ -56,24 +57,24 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         DashGroup {
-            LinkRow(stringResource(R.string.made_by), AUTHOR_URL)
+            LinkRow(stringResource(R.string.made_by), AUTHOR_URL, "about.author")
             RowDivider(start = 20.dp)
-            LinkRow(stringResource(R.string.about_license), LICENSE_URL)
+            LinkRow(stringResource(R.string.about_license), LICENSE_URL, "about.license")
             RowDivider(start = 20.dp)
-            LinkRow(stringResource(R.string.about_source), SOURCE_URL)
+            LinkRow(stringResource(R.string.about_source), SOURCE_URL, "about.source")
         }
     }
 }
 
 /** A row that opens [url] in the browser. */
 @Composable
-private fun LinkRow(label: String, url: String) {
+private fun LinkRow(label: String, url: String, log: String) {
     val uriHandler = LocalUriHandler.current
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(role = Role.Button) { runCatching { uriHandler.openUri(url) } }
+            .clickable(role = Role.Button, onClick = tracked(log) { runCatching { uriHandler.openUri(url) } })
             .padding(start = 20.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

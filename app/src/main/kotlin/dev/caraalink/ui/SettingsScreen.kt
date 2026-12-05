@@ -1,5 +1,6 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.tracked
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,11 +60,11 @@ import dev.caraalink.update.UpdateChecker
 
 /** Page with a back arrow and a large title, as in the phone's own settings; Settings, Help, About and Nearby cars share it. */
 @Composable
-fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SubScreen(title: String, name: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxSize().background(Dash.Background), color = Color.Transparent, contentColor = Dash.Text) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = tracked("$name.back", action = onBack)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back), tint = Dash.Text)
                 }
             }
@@ -85,23 +86,24 @@ fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScop
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
-    SubScreen(stringResource(R.string.settings), onBack) {
+    SubScreen(stringResource(R.string.settings), "settings", onBack) {
         WirelessCarGroup()
         GroupLabel(stringResource(R.string.settings_group_app))
         DashGroup {
             SettingsRow(
+                "settings.check_updates",
                 rememberVectorPainter(Icons.Rounded.Refresh),
                 stringResource(R.string.settings_updates),
                 stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
             ) { UpdateChecker.checkNow(context, manual = true) }
             RowDivider()
-            SettingsRow(painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
+            SettingsRow("settings.help", painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
             RowDivider()
-            SettingsRow(rememberVectorPainter(Icons.Outlined.Info), stringResource(R.string.settings_about), onClick = onAbout)
+            SettingsRow("settings.about", rememberVectorPainter(Icons.Outlined.Info), stringResource(R.string.settings_about), onClick = onAbout)
         }
         GroupLabel(stringResource(R.string.settings_group_experts))
         DashGroup {
-            SettingsRow(painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), stringResource(R.string.settings_advanced_body)) {
+            SettingsRow("settings.advanced", painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), stringResource(R.string.settings_advanced_body)) {
                 context.startActivity(Intent(context, SettingsActivity::class.java))
             }
         }
@@ -123,7 +125,7 @@ private fun WirelessCarGroup() {
             supportingContent = { Text(stringResource(R.string.settings_wireless_car), color = Dash.Muted) },
             leadingContent = { Icon(painterResource(R.drawable.ic_car), contentDescription = null, tint = Dash.Secondary) },
             trailingContent = {
-                TextButton(onClick = {
+                TextButton(onClick = tracked("settings.forget_car") {
                     AppSettings.setWirelessCar(context, null)
                     car = null
                 }) { Text(stringResource(R.string.settings_forget), color = Dash.Text, fontWeight = FontWeight.Medium) }
@@ -133,7 +135,7 @@ private fun WirelessCarGroup() {
 }
 
 @Composable
-private fun SettingsRow(icon: Painter, label: String, supporting: String? = null, onClick: () -> Unit) {
+private fun SettingsRow(log: String, icon: Painter, label: String, supporting: String? = null, onClick: () -> Unit) {
     // Each label reads in its own script's direction but stays on the list's side.
     val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) TextAlign.Left else TextAlign.Right
     val own = TextStyle(textDirection = TextDirection.Content, textAlign = side)
@@ -142,6 +144,6 @@ private fun SettingsRow(icon: Painter, label: String, supporting: String? = null
         supportingContent = supporting?.let { { Text(it, color = Dash.Muted, fontSize = 13.sp, style = LocalTextStyle.current.merge(own)) } },
         leadingContent = { Icon(icon, contentDescription = null, tint = Dash.Secondary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.heightIn(min = 56.dp).clickable(onClick = onClick),
+        modifier = Modifier.heightIn(min = 56.dp).clickable(onClick = tracked(log, action = onClick)),
     )
 }
