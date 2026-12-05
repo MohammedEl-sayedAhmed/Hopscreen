@@ -37,7 +37,7 @@ class HopscreenApplication : Application() {
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
         ActivityLog.withSettingSource("one-time move") {
-            io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyFastVideoDefaults(this)
+            io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
         }
         // Carry a previous crash's full trace into THIS launch's own log

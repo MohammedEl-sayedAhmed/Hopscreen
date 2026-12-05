@@ -40,6 +40,16 @@
         <item>48000</item>
     </string-array>
 
+    <string-array name="aa_picture_size_entries">
+        <item>Auto (match the car screen)</item>
+        <item>720p (lighter for slow phones)</item>
+        <item>1080p (sharper)</item>
+    </string-array>
+    <string-array name="aa_picture_size_values">
+        <item>auto</item>
+        <item>720</item>
+        <item>1080</item>
+    </string-array>
     <string-array name="aa_fill_mode_entries">
         <item>Fit (show everything, black bars)</item>
         <item>Fill (edge to edge, crops a little)</item>

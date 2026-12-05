@@ -48,6 +48,7 @@ class AaVideoDecoder(private val width: Int, private val height: Int) {
 
             override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
                 runCatching { codec.releaseOutputBuffer(index, true) }
+                    .onSuccess { io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.recordAaDecodedAt() }
             }
 
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
@@ -56,6 +57,11 @@ class AaVideoDecoder(private val width: Int, private val height: Int) {
 
             override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {}
         }, Handler(t.looper))
+        // Counts the frames the compositor really showed. A frame it drops is not reported (#41).
+        c.setOnFrameRenderedListener(
+            { _, _, _ -> io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.recordAaShown() },
+            Handler(t.looper),
+        )
         c.configure(format, surface, null, 0)
         c.start()
         codec = c

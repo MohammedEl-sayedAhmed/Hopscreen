@@ -4,13 +4,15 @@ import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Color
-import android.graphics.SurfaceTexture
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.Surface
-import android.view.TextureView
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -45,7 +47,6 @@ class AaCarPresentation(
     private val onTouch: (pointers: List<Triple<Int, Int, Int>>, actionIndex: Int, action: Int) -> Unit,
 ) : Presentation(context, display) {
 
-    private var surface: Surface? = null
     private val touchLogger = io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger(context, "aa-touch")
 
     @SuppressLint("ClickableViewAccessibility")
@@ -53,7 +54,11 @@ class AaCarPresentation(
         super.onCreate(savedInstanceState)
         val root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
         val area = FrameLayout(context)
-        val texture = TextureView(context)
+        // A SurfaceView, not a TextureView (#41). A TextureView draws on the UI thread and keeps only the
+        // newest frame, so two decoded frames that land before one draw cost one frame. A SurfaceView hands
+        // every frame to the compositor, which shows one per refresh and keeps the rest queued.
+        val video = SurfaceView(context)
+        video.holder.setFixedSize(videoWidth, videoHeight)
         // The handshake can take a while; say so until the first frame lands instead of showing black.
         val starting = TextView(context).apply {
             setText(io.github.mohammedelsayedahmed.hopscreen.R.string.car_starting)
@@ -61,29 +66,38 @@ class AaCarPresentation(
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                st.setDefaultBufferSize(videoWidth, videoHeight)
-                surface = Surface(st).also(onSurface)
+        video.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                onSurface(holder.surface)
             }
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
                 onSurface(null)
-                surface?.release()
-                surface = null
-                return true
             }
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
-                if (starting.visibility != View.GONE) starting.visibility = View.GONE
+        })
+        // A SurfaceView has no per-frame callback. Hide the text when the first new frame is decoded.
+        val firstFrameBase = io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.aaDecodedTotal()
+        val main = Handler(Looper.getMainLooper())
+        val watchFirstFrame = object : Runnable {
+            override fun run() {
+                if (io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.aaDecodedTotal() > firstFrameBase) {
+                    starting.visibility = View.GONE
+                } else {
+                    main.postDelayed(this, 100)
+                }
             }
         }
+        starting.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { watchFirstFrame.run() }
+            override fun onViewDetachedFromWindow(v: View) { main.removeCallbacks(watchFirstFrame) }
+        })
         // Multi-touch (pinch/rotate): AA's TouchEvent.touch_location is a
         // repeated field (confirmed from mrmees/open-android-auto's
         // docs/protocol-reference.md, GPL-3.0, field numbers only) -- every
         // currently-down finger goes in one message, with actionIndex saying
         // which one triggered this particular down/up/move.
         var lastMoveAt = 0L
-        texture.setOnTouchListener { v, ev ->
+        video.setOnTouchListener { v, ev ->
             // A second finger needs its own codes (5 and 6), or Android Auto starts no pinch.
             val action = when (val code = io.github.mohammedelsayedahmed.hopscreen.aa.AaTouchAction.of(ev.actionMasked)) {
                 null -> return@setOnTouchListener true
@@ -134,7 +148,7 @@ class AaCarPresentation(
             true
         }
         area.clipChildren = true
-        area.addView(texture, FrameLayout.LayoutParams(0, 0, Gravity.CENTER))
+        area.addView(video, FrameLayout.LayoutParams(0, 0, Gravity.CENTER))
         area.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
             val aw = r - l
             val ah = b - t
@@ -159,11 +173,11 @@ class AaCarPresentation(
             }
             val w = (videoWidth * scale).toInt()
             val h = (videoHeight * scale).toInt()
-            val lp = texture.layoutParams as FrameLayout.LayoutParams
+            val lp = video.layoutParams as FrameLayout.LayoutParams
             if (lp.width != w || lp.height != h) {
                 lp.width = w
                 lp.height = h
-                texture.post { texture.layoutParams = lp }
+                video.post { video.layoutParams = lp }
             }
         }
         root.addView(area, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
