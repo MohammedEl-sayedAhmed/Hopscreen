@@ -116,15 +116,18 @@ object UpdateChecker {
         notify(context, info)
         val activity = context as? android.app.Activity ?: return
         if (activity.isFinishing || activity.isDestroyed) return
+        dev.caraalink.diagnostics.ActivityLog.dialog("update_available", null)
         MaterialAlertDialogBuilder(activity)
             .setTitle(info.title)
             .setMessage(
                 if (info.apkUrl != null) "Download and install now?" else "No APK attached to this release -- opening its GitHub page instead.",
             )
             .setPositiveButton("Download") { _, _ ->
+                dev.caraalink.diagnostics.ActivityLog.dialog("update_available", "download")
                 if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, info.title) else openPage(context, info.htmlUrl)
             }
-            .setNegativeButton("Later", null)
+            .setNegativeButton("Later") { _, _ -> dev.caraalink.diagnostics.ActivityLog.dialog("update_available", "later") }
+            .setOnCancelListener { dev.caraalink.diagnostics.ActivityLog.dialog("update_available", "cancel") }
             .show()
     }
 

@@ -1,5 +1,6 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.ActivityLog
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -116,9 +117,11 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
         }
     }
     // The resume after the dialog re-runs the check above; this only marks that we asked.
-    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        ActivityLog.dialog("permissions", answers.entries.joinToString { "${it.key.substringAfterLast('.')}=${it.value}" })
         requested = true
     }
+    LaunchedEffect(step) { ActivityLog.screen("setup.step${step.coerceIn(1, STEPS)}") }
     SetupContent(
         page = step.coerceIn(1, STEPS),
         onAllow = {
@@ -128,6 +131,7 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             } else {
+                ActivityLog.dialog("permissions")
                 askPermissions.launch(SETUP_PERMISSIONS)
             }
         },
@@ -156,7 +160,7 @@ fun SetupContent(page: Int, onAllow: () -> Unit, onOpenAa: () -> Unit, onDevDone
                     Text(stringResource(R.string.setup_title), color = Dash.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(stringResource(R.string.setup_step, page, STEPS), color = Dash.Muted, fontSize = 13.sp)
                 }
-                SendLogsLink()
+                SendLogsLink("setup.send_logs")
             }
             AnimatedContent(
                 targetState = page,
@@ -201,13 +205,13 @@ fun SetupContent(page: Int, onAllow: () -> Unit, onOpenAa: () -> Unit, onDevDone
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (page) {
-                    1 -> PrimaryButton(stringResource(R.string.setup_perm_button), onAllow)
+                    1 -> PrimaryButton(stringResource(R.string.setup_perm_button), "setup.allow_permissions", onAllow)
                     2 -> {
-                        PrimaryButton(stringResource(R.string.open_aa), onOpenAa)
-                        DashLink(stringResource(R.string.setup_dev_done), onClick = onDevDone)
+                        PrimaryButton(stringResource(R.string.open_aa), "setup.open_android_auto", onOpenAa)
+                        DashLink(stringResource(R.string.setup_dev_done), "setup.developer_options_done", onClick = onDevDone)
                     }
-                    3 -> PrimaryButton(stringResource(R.string.open_aa), onOpenAa)
-                    else -> PrimaryButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
+                    3 -> PrimaryButton(stringResource(R.string.open_aa), "setup.open_android_auto", onOpenAa)
+                    else -> PrimaryButton(stringResource(R.string.home_connect_wireless), "setup.connect_wireless", onOpenNearby)
                 }
             }
             Byline(Modifier.fillMaxWidth().padding(bottom = 8.dp))

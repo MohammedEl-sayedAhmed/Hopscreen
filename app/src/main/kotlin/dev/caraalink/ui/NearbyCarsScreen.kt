@@ -1,5 +1,7 @@
 package dev.caraalink.ui
 
+import dev.caraalink.diagnostics.tracked
+import dev.caraalink.diagnostics.ActivityLog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -70,6 +72,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     var peers by remember { mutableStateOf(emptyList<NearbyDevice>()) }
     var connecting by remember { mutableStateOf<String?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        ActivityLog.dialog("nearby_permission", "granted=$it")
         granted = it
         asks++
     }
@@ -102,13 +105,14 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
         }
     }
 
-    SubScreen(stringResource(R.string.nearby_title), onBack) {
+    SubScreen(stringResource(R.string.nearby_title), "nearby", onBack) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             when {
                 !granted -> NoticeCard(
                     title = stringResource(R.string.nearby_permission_title),
                     body = stringResource(R.string.nearby_permission_body),
                     button = stringResource(R.string.setup_perm_button),
+                    log = "nearby.allow_permission",
                 ) {
                     // After "Don't allow" with no rationale left, Android shows no dialog; only app settings can grant it.
                     if (asks > 0 && activity?.shouldShowRequestPermissionRationale(NEARBY_PERMISSION) == false) {
@@ -117,6 +121,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     } else {
+                        ActivityLog.dialog("nearby_permission")
                         ask.launch(NEARBY_PERMISSION)
                     }
                 }
@@ -124,6 +129,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                     title = stringResource(R.string.home_wifi_off_title),
                     body = stringResource(R.string.home_wifi_off_body),
                     button = stringResource(R.string.home_wifi_settings),
+                    log = "nearby.wifi_settings",
                 ) { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
                 else -> {
                     Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -167,7 +173,7 @@ private fun NearbyRow(device: NearbyDevice, note: String, remembered: Boolean, e
             .clip(shape)
             .background(Dash.Tile)
             .border(1.dp, if (remembered) Dash.Text.copy(alpha = 0.5f) else Dash.TileBorder, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, onClick = tracked("nearby.device", "car=${device.isCar} remembered=$remembered", onClick))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -190,7 +196,7 @@ private fun NearbyRow(device: NearbyDevice, note: String, remembered: Boolean, e
 }
 
 @Composable
-private fun NoticeCard(title: String, body: String, button: String, onClick: () -> Unit) {
+private fun NoticeCard(title: String, body: String, button: String, log: String, onClick: () -> Unit) {
     val shape = CardShape
     Column(
         Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape).background(Dash.Tile).border(1.dp, Dash.TileBorder, shape).padding(20.dp),
@@ -199,6 +205,6 @@ private fun NoticeCard(title: String, body: String, button: String, onClick: () 
         Spacer(Modifier.height(6.dp))
         Text(body, color = Dash.Secondary, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        PrimaryButton(button, onClick)
+        PrimaryButton(button, log, onClick)
     }
 }

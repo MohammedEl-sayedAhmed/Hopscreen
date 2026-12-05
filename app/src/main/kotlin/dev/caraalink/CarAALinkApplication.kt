@@ -3,7 +3,11 @@ package dev.caraalink
 import android.app.Application
 import android.os.Process
 import android.util.Log
+import dev.caraalink.diagnostics.ActivityLog
+import dev.caraalink.diagnostics.ConnectionLog
 import dev.caraalink.diagnostics.DiagnosticLogger
+import dev.caraalink.diagnostics.SettingsLog
+import dev.caraalink.diagnostics.SystemEventsLog
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -24,27 +28,79 @@ class CarAALinkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         installCrashLogger()
+        writeSessionHeader()
+        ActivityLog.init(this)
+        trackActivities()
+        SystemEventsLog.start(this)
+        ConnectionLog.start(this)
         startSelfLogcatCapture()
-        dev.caraalink.settings.AppSettings.applyVideoDefaults(this)
+        // The listener starts first, so the one-time moves below are logged as changes too.
+        SettingsLog.start(this)
+        ActivityLog.withSettingSource("one-time move") { dev.caraalink.settings.AppSettings.applyVideoDefaults(this) }
         // Carry a previous crash's full trace into THIS launch's own log
         // file (a new file per launch -- see DiagnosticLogger.currentFile())
         // rather than leaving it stuck in whatever old file was open when it
         // happened. Doesn't clear the marker -- MainActivity's
         // consumeLastCrash() still does that for the one-time Toast.
         dev.caraalink.diagnostics.CrashMarker.peekLastCrashTrace(this)?.let { trace ->
-            logger.log("Previous run crashed -- carried forward from the crash marker:\n$trace")
+            logger.error("Previous run crashed -- carried forward from the crash marker:\n$trace")
         }
-        // Confirmed necessary live: a log once showed behavior that didn't
-        // match the current source at all, with no way to tell from the log
-        // itself whether that was a real regression or just an install that
-        // silently didn't take (older APK still running). Stamping the
-        // exact build identity at startup removes that ambiguity for good.
-        logger.log("CarAALinkApplication.onCreate build=${dev.caraalink.BuildConfig.GIT_SHA} versionName=${dev.caraalink.BuildConfig.VERSION_NAME}")
+    }
+
+    /**
+     * The first lines of every session: the exact build (so a log never leaves open whether an
+     * install took), the phone, Android and Android Auto, and why Android ended the last runs.
+     */
+    private fun writeSessionHeader() {
+        logger.log("session start s=${DiagnosticLogger.sessionId} build=${dev.caraalink.BuildConfig.GIT_SHA} " +
+            "version=${dev.caraalink.BuildConfig.VERSION_NAME} (${dev.caraalink.BuildConfig.VERSION_CODE}) " +
+            "debug=${dev.caraalink.BuildConfig.DEBUG} package=$packageName")
         val androidAuto = runCatching {
             packageManager.getPackageInfo("com.google.android.projection.gearhead", 0).let { "${it.versionName} (${it.longVersionCode})" }
         }.getOrDefault("not installed")
-        logger.log("phone=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} " +
-            "sdk=${android.os.Build.VERSION.SDK_INT} androidAuto=$androidAuto")
+        val system = DiagnosticLogger(this, "system")
+        system.log("phone=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} " +
+            "sdk=${android.os.Build.VERSION.SDK_INT} androidAuto=$androidAuto locale=${java.util.Locale.getDefault().toLanguageTag()} " +
+            "timezone=${java.util.TimeZone.getDefault().id}")
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching {
+                val am = getSystemService(android.app.ActivityManager::class.java)
+                am.getHistoricalProcessExitReasons(packageName, 0, 3).forEach { e ->
+                    system.log("earlier run ended: reason=${exitReason(e.reason)} status=${e.status} importance=${e.importance} " +
+                        "at=${java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).format(java.util.Date(e.timestamp))} " +
+                        "description=${e.description}")
+                }
+            }
+        }
+    }
+
+    /** The name of an [android.app.ApplicationExitInfo] reason, so the log needs no lookup table. */
+    private fun exitReason(code: Int): String = listOf(
+        "unknown", "exit_self", "signaled", "low_memory", "crash", "crash_native", "anr", "initialization_failure",
+        "permission_change", "excessive_resource_usage", "user_requested", "user_stopped", "dependency_died", "other",
+        "freezer", "package_state_change", "package_updated",
+    ).getOrElse(code) { "code$code" }
+
+    /** Logs every activity that opens and closes, and when the whole app goes to the background. */
+    private fun trackActivities() {
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityCreated(a: android.app.Activity, saved: android.os.Bundle?) {
+                ActivityLog.activityCreated(a.javaClass.simpleName, restored = saved != null)
+            }
+            override fun onActivityStarted(a: android.app.Activity) {
+                if (started++ == 0) ActivityLog.appVisible(true)
+            }
+            override fun onActivityResumed(a: android.app.Activity) =
+                ActivityLog.activityResumed(a.javaClass.simpleName, editsSettings = a is dev.caraalink.settings.SettingsActivity)
+            override fun onActivityPaused(a: android.app.Activity) =
+                ActivityLog.activityPaused(a.javaClass.simpleName, editsSettings = a is dev.caraalink.settings.SettingsActivity)
+            override fun onActivityStopped(a: android.app.Activity) {
+                if (--started == 0) ActivityLog.appVisible(false)
+            }
+            override fun onActivitySaveInstanceState(a: android.app.Activity, out: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
     }
 
     /**
@@ -58,7 +114,7 @@ class CarAALinkApplication : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching {
-                logger.log("FATAL on ${thread.name}: ${Log.getStackTraceString(throwable)}")
+                logger.error("FATAL on ${thread.name}: ${Log.getStackTraceString(throwable)}")
             }
             runCatching { dev.caraalink.diagnostics.CrashMarker.recordCrash(this, thread.name, throwable) }
             // Owner asked for this directly: a crash log saved automatically,

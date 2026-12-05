@@ -18,17 +18,22 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Writes timestamped lines to ONE shared, app-wide log file (no more
- * separate `aa-session-*.log` / `car-session-*.log` / `usb-sniff-*.log`
- * files that needed merging to read side by side) -- every subsystem's
- * [DiagnosticLogger] instance, whatever [tag] it's constructed with, writes
- * into the same rotating current file, each line prefixed with that tag.
- * Purely a diagnostic tool -- nothing it writes is consumed by the app
- * itself.
+ * Writes the app's timeline: one shared log file per app session (rolled over at
+ * [MAX_BYTES_PER_FILE]), where every subsystem's logger writes lines with the wall time, the time
+ * since the session started, the session id, a [LogCategory] and its own [tag]
+ * (format: [LogFormat.line]). Old files are deleted once the folder passes [MAX_BYTES_TOTAL].
+ * Nothing the app does depends on these files.
  */
-class DiagnosticLogger(private val context: Context, private val tag: String) {
+class DiagnosticLogger(
+    private val context: Context,
+    private val tag: String,
+    private val category: LogCategory = LogFormat.categoryFor(tag),
+) {
 
-    fun log(line: String) = write(context, System.currentTimeMillis(), "[$tag] $line")
+    fun log(line: String) = write(context, category, tag, line)
+
+    /** A line in the [LogCategory.ERROR] category, whatever this logger's own category is. */
+    fun error(line: String) = write(context, LogCategory.ERROR, tag, line)
 
     /** Logs [bytes] as a classic hex+ASCII dump, [direction] e.g. "RX"/"TX". */
     fun logBytes(direction: String, bytes: ByteArray, length: Int) {
@@ -60,19 +65,25 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
         }
     }
 
-    /** Zips every log file and builds a share-sheet [Intent], so a tester can send them from any chat app. */
+    /**
+     * Zips every kept log file and builds a share-sheet [Intent], so a tester can send them from any
+     * chat app. Personal data and unique IDs are masked in the copy (see [LogMasker]); the files on
+     * the phone stay as they are. Every kept session goes in, not only the ones since the last
+     * export, so a cancelled share loses nothing.
+     */
     fun shareAllLogsIntent(): Intent {
-        latestLogFile()
+        val kept = logDir(context).listFiles().orEmpty()
+        log("export: ${kept.size} files, ${kept.sumOf { it.length() }} bytes")
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val zip = File(dir, "Hopscreen-logs-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip")
-        ZipOutputStream(zip.outputStream()).use { out ->
-            logDir(context).listFiles()?.sortedBy { it.name }?.forEach { f ->
-                out.putNextEntry(ZipEntry(f.name))
-                f.inputStream().use { it.copyTo(out) }
-                out.closeEntry()
-            }
-        }
+        // On the writer thread: no line is added while the two masking passes read the files,
+        // so pass 2 never meets a value that pass 1 did not see. Other threads only queue meanwhile.
+        val masked = writer.submit<Int> {
+            out?.flush()
+            writeMaskedZip(logDir(context).listFiles()?.sortedBy { it.name }.orEmpty(), zip)
+        }.get(EXPORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        log("export: zip ${zip.length()} bytes, $masked values masked")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", zip)
         return Intent(Intent.ACTION_SEND).apply {
             type = "application/zip"
@@ -105,7 +116,33 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
 
     companion object {
         private const val MAX_BYTES_PER_FILE = 4L * 1024 * 1024 // 4 MiB, then roll over
+        private const val MAX_BYTES_TOTAL = 64L * 1024 * 1024 // then the oldest files go
+        private const val EXPORT_TIMEOUT_SECONDS = 60L
         private val TIMESTAMP_FORMAT = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+
+        /** A short random id for this app session; every line carries it. */
+        val sessionId: String = String.format(Locale.US, "%06x", java.util.Random().nextInt(0x1000000))
+        private val sessionStartNanos = System.nanoTime()
+
+        /** Writes [files] into [zip], masked with one [LogMasker] across all of them; returns how many values it masked. */
+        internal fun writeMaskedZip(files: List<File>, zip: File): Int {
+            val masker = LogMasker()
+            files.forEach { f -> f.useLines { lines -> lines.forEach(masker::collect) } }
+            ZipOutputStream(zip.outputStream()).use { out ->
+                files.forEach { f ->
+                    out.putNextEntry(ZipEntry(f.name))
+                    val w = out.bufferedWriter()
+                    f.useLines { lines -> lines.forEach { w.write(masker.mask(it)); w.write("\n") } }
+                    w.flush()
+                    out.closeEntry()
+                }
+                out.putNextEntry(ZipEntry("README.txt"))
+                out.write(("Hopscreen logs. ${masker.size} personal values or unique IDs are masked as <id-N>; " +
+                    "the same value has the same N in every file.\n").toByteArray())
+                out.closeEntry()
+            }
+            return masker.size
+        }
 
         // One thread owns the file and callers only enqueue, so the AA receive loop
         // never waits on disk. The fields below are touched on that thread only.
@@ -126,16 +163,33 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
             if (existing != null && out != null && bytesWritten <= MAX_BYTES_PER_FILE) return existing
             out?.close()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-            val file = File(logDir(context), "caraalink-$stamp.log")
+            val dir = logDir(context)
+            var file = File(dir, "hopscreen-$stamp-$sessionId.log")
+            var n = 2
+            while (file.exists()) file = File(dir, "hopscreen-$stamp-$sessionId-${n++}.log")
             out = BufferedWriter(FileWriter(file, true))
             bytesWritten = file.length()
+            trim(dir, keep = file.name)
             return file.also { currentFileRef = it }
         }
 
-        private fun write(context: Context, timeMs: Long, line: String) = writer.execute {
+        /** Deletes the oldest files once the folder passes [MAX_BYTES_TOTAL]. */
+        private fun trim(dir: File, keep: String) {
+            val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+            val infos = files.map { LogFileInfo(it.name, it.length(), it.lastModified()) }
+            LogRetention.toDelete(infos, keep, MAX_BYTES_TOTAL).forEach { File(dir, it).delete() }
+        }
+
+        private fun write(context: Context, category: LogCategory, tag: String, message: String) {
+            val timeMs = System.currentTimeMillis()
+            val sinceStartMs = (System.nanoTime() - sessionStartNanos) / 1_000_000
+            writer.execute { writeNow(context, timeMs, sinceStartMs, category, tag, message) }
+        }
+
+        private fun writeNow(context: Context, timeMs: Long, sinceStartMs: Long, category: LogCategory, tag: String, message: String) {
             runCatching {
                 currentFile(context)
-                val text = "${TIMESTAMP_FORMAT.format(Date(timeMs))}  $line\n"
+                val text = LogFormat.line(TIMESTAMP_FORMAT.format(Date(timeMs)), sinceStartMs, sessionId, category, tag, message) + "\n"
                 out?.write(text)
                 bytesWritten += text.length
                 if (writer.queue.isEmpty()) out?.flush()
@@ -144,7 +198,7 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
 
         private fun flushedCurrentFile(context: Context): File =
             runCatching { writer.submit<File> { currentFile(context).also { out?.flush() } }.get(2, TimeUnit.SECONDS) }
-                .getOrElse { currentFileRef ?: File(logDir(context), "caraalink.log") }
+                .getOrElse { currentFileRef ?: File(logDir(context), "hopscreen.log") }
 
         /** Deletes every rolled-over log file and starts fresh on the next write. */
         fun clearAll(context: Context) {

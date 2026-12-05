@@ -46,17 +46,17 @@ class DeveloperToolsActivity : Activity() {
             setPadding(0, 0, 0, dp(20))
         })
 
-        root.addView(button("Export latest log") { exportLatestLog() })
-        root.addView(button("Save log to Downloads") { saveLogToDownloads() })
-        root.addView(button("Clear logs") { clearLogs() })
+        root.addView(button("Export latest log", "devtools.export_latest_log") { exportLatestLog() })
+        root.addView(button("Save log to Downloads", "devtools.save_to_downloads") { saveLogToDownloads() })
+        root.addView(button("Clear logs", "devtools.clear_logs") { clearLogs() })
 
         root.addView(section("Car Preview: starts (or attaches to) a real Android Auto session on this " +
             "phone, with decoded video and touch, for testing without the car."))
 
-        root.addView(button("Car Preview") {
+        root.addView(button("Car Preview", "devtools.car_preview") {
             startActivity(Intent(this@DeveloperToolsActivity, dev.caraalink.aa.AaPreviewActivity::class.java))
         })
-        root.addView(button("Connection diagnostics") {
+        root.addView(button("Connection diagnostics", "devtools.connection_diagnostics") {
             startActivity(Intent(this@DeveloperToolsActivity, ConnectionDiagnosticsActivity::class.java))
         })
 
@@ -74,7 +74,7 @@ class DeveloperToolsActivity : Activity() {
         setPadding(0, dp(16), 0, dp(8))
     }
 
-    private fun button(label: String, onClick: () -> Unit) = MaterialButton(
+    private fun button(label: String, log: String, onClick: () -> Unit) = MaterialButton(
         this,
         null,
         com.google.android.material.R.attr.materialButtonOutlinedStyle,
@@ -82,7 +82,7 @@ class DeveloperToolsActivity : Activity() {
         text = label
         isAllCaps = false
         textSize = 15f
-        setOnClickListener { onClick() }
+        setOnClickListener { ActivityLog.tap(log); onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply {
             topMargin = dp(6)
         }

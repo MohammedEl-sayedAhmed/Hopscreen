@@ -127,6 +127,7 @@ class AaPreviewActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        dev.caraalink.diagnostics.ActivityLog.tap("back", "from=car_preview")
         finish()
     }
 }

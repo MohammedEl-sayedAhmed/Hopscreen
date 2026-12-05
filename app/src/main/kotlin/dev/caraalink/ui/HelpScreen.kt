@@ -25,14 +25,14 @@ import dev.caraalink.ui.theme.Dash
 @Composable
 fun HelpScreen(onBack: () -> Unit, onRunSetup: () -> Unit) {
     val context = LocalContext.current
-    SubScreen(stringResource(R.string.help), onBack) {
+    SubScreen(stringResource(R.string.help), "help", onBack) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(8.dp))
             HelpCard(R.string.help_blank_q, R.string.help_blank_a, showMenu = true)
             HelpCard(R.string.help_tap_q, R.string.help_tap_a, showMenu = true)
             HelpCard(R.string.help_ask_q, R.string.help_ask_a, showMenu = false)
             Spacer(Modifier.height(12.dp))
-            SecondaryButton(stringResource(R.string.help_setup_again), {
+            SecondaryButton(stringResource(R.string.help_setup_again), "help.run_setup_again", {
                 AppSettings.setSetupComplete(context, false)
                 AppSettings.setDevModeConfirmed(context, false)
                 onRunSetup()
