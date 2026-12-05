@@ -53,6 +53,20 @@ class AaServiceDiscoveryTest {
     }
 
     @Test
+    fun `the sensor list has driving status and night mode but no location, so Android Auto uses the phone's GPS`() {
+        val response = AaProtobuf.parse(AaServiceDiscovery.build())
+        val services = response.filter { it.number == 1 }.map { AaProtobuf.parse(it.bytes!!) }
+        val sensorService = services.first { s -> s.any { it.number == 1 && it.varint == AaServiceDiscovery.CHANNEL_SENSOR.toLong() } }
+        val sensors = AaProtobuf.parse(sensorService.first { it.number == 2 }.bytes!!)
+            .filter { it.number == 1 }
+            .map { AaProtobuf.parse(it.bytes!!).first { f -> f.number == 1 }.varint }
+        assertEquals(
+            listOf(AaServiceDiscovery.SENSOR_DRIVING_STATUS_DATA.toLong(), AaServiceDiscovery.SENSOR_NIGHT_MODE.toLong()),
+            sensors,
+        )
+    }
+
+    @Test
     fun `unknown car dimensions (no car connected yet) means no crop`() {
         val (widthMargin, heightMargin) = AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, carWidth = 0, carHeight = 0)
 
