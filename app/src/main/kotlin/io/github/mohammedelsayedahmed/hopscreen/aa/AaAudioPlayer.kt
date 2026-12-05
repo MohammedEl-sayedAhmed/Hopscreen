@@ -110,9 +110,9 @@ class AaAudioPlayer(
                 ?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             if (speaker != null) {
                 runCatching { t.preferredDevice = speaker }
-                logger.log("AA audio (preview) -> built-in speaker (forced)")
+                logger.log("Android Auto audio (preview) -> built-in speaker (forced)")
             } else {
-                logger.log("AA audio (preview) -> default routing (no built-in speaker device found)")
+                logger.log("Android Auto audio (preview) -> default routing (no built-in speaker device found)")
             }
         } else {
             // Unconstrained ("default") routing is the risky case: this app
@@ -134,15 +134,15 @@ class AaAudioPlayer(
             when {
                 a2dp != null -> {
                     runCatching { t.preferredDevice = a2dp }
-                    logger.log("AA audio -> Bluetooth A2DP (${a2dp.productName})")
+                    logger.log("Android Auto audio -> Bluetooth A2DP (${a2dp.productName})")
                 }
                 else -> {
                     val speaker = devices?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
                     if (speaker != null) {
                         runCatching { t.preferredDevice = speaker }
-                        logger.log("AA audio -> built-in speaker (no A2DP device found/wanted)")
+                        logger.log("Android Auto audio -> built-in speaker (no A2DP device found/wanted)")
                     } else {
-                        logger.log("AA audio -> default routing (no built-in speaker device found)")
+                        logger.log("Android Auto audio -> default routing (no built-in speaker device found)")
                     }
                 }
             }
@@ -156,7 +156,7 @@ class AaAudioPlayer(
             val am = context.getSystemService(AudioManager::class.java)
             val vol = am?.getStreamVolume(AudioManager.STREAM_MUSIC)
             val max = am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            logger.log("AA audio: STREAM_MUSIC volume = $vol/$max")
+            logger.log("Android Auto audio: STREAM_MUSIC volume = $vol/$max")
         }
         // NOT t.play() here -- see feed(). Starting it now, before any real
         // PCM exists to write, was confirmed from a real exported log: the

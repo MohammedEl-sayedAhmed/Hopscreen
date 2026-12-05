@@ -98,14 +98,14 @@ class AaTlsReceiver(
             AaIdentity.load(context)
         } catch (e: Exception) {
             running.set(false)
-            Log.e(TAG, "start: no AA identity", e)
+            Log.e(TAG, "start: no Android Auto identity", e)
             logger.log("ERROR identity unavailable: ${e.message}")
             return
         }
 
         Log.i(TAG, "start mode=${config.mode} role=${config.tlsRole} ${config.host}:${config.port}")
-        logger.log("=== AA TLS receiver: mode=${config.mode} role=${config.tlsRole} ${config.host}:${config.port}")
-        statusSink?.invoke("AA: connecting to ${config.host}:${config.port}")
+        logger.log("=== Android Auto TLS receiver: mode=${config.mode} role=${config.tlsRole} ${config.host}:${config.port}")
+        statusSink?.invoke("Android Auto: connecting to ${config.host}:${config.port}")
         logger.log(identity.describe())
 
         val t = Thread({ run(config, identity) }, "AaTlsReceiver").apply { isDaemon = true }
@@ -169,7 +169,7 @@ class AaTlsReceiver(
             if (attemptDial(cfg, identity, role)) return
         }
         logger.log("ERROR no TLS role completed a handshake against ${cfg.host}:${cfg.port}")
-        statusSink?.invoke("AA: no handshake with ${cfg.host}:${cfg.port}")
+        statusSink?.invoke("Android Auto: no handshake with ${cfg.host}:${cfg.port}")
         Log.e(TAG, "dial: every role failed")
     }
 
@@ -259,7 +259,7 @@ class AaTlsReceiver(
     private fun logSession(ssl: SSLSocket, role: TlsRole) {
         val session = ssl.session
         logger.log("TLS ESTABLISHED role=${role.name} protocol=${session.protocol} cipher=${session.cipherSuite}")
-        statusSink?.invoke("AA: TLS ${session.protocol} up")
+        statusSink?.invoke("Android Auto: TLS ${session.protocol} up")
 
         val peer = runCatching { session.peerCertificates }.getOrNull()
         if (peer.isNullOrEmpty()) {

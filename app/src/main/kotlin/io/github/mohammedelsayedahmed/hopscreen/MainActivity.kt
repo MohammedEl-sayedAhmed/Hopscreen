@@ -132,13 +132,13 @@ class MainActivity : ComponentActivity() {
         if (op == "stop") {
             Log.i(TAG, "aa_tls: stopping receiver")
             AaTlsReceiver.active?.stop()
-            Toast.makeText(this, "AA TLS receiver stopped", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.dev_tls_stopped, Toast.LENGTH_SHORT).show()
             return
         }
 
         if (AaTlsReceiver.active != null) {
             Log.w(TAG, "aa_tls: receiver already running, ignoring '$op'")
-            Toast.makeText(this, "AA TLS receiver already running", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.dev_tls_running, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
         )
         Log.i(TAG, "aa_tls: starting receiver $config")
         AaTlsReceiver(this, config).start()
-        Toast.makeText(this, "AA TLS receiver: ${mode.name}/${role.name}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.dev_tls_started, mode.name, role.name), Toast.LENGTH_SHORT).show()
     }
 
     private fun maybeAutoStartOnAttach(intent: Intent?, recreated: Boolean = false) {

@@ -56,7 +56,7 @@ class AaVersionProbe(
             Log.w(TAG, "start: already running")
             return
         }
-        logger.log("=== AA version probe ${config.host}:${config.port}")
+        logger.log("=== Android Auto version probe ${config.host}:${config.port}")
         Log.i(TAG, "start ${config.host}:${config.port}")
         worker = Thread({ run() }, "AaVersionProbe").apply { isDaemon = true }
         active = this
@@ -98,10 +98,10 @@ class AaVersionProbe(
                     val id = AaFraming.controlMessageId(frame.payload)
                     if (id == AaFraming.MSG_VERSION_RESPONSE) {
                         val (major, minor) = versionFrom(frame.payload)
-                        logger.log("VERSION_RESPONSE major=$major minor=$minor -- rung 1 reached")
+                        logger.log("VERSION_RESPONSE major=$major minor=$minor -- version exchange done")
                         Log.i(TAG, "VERSION_RESPONSE $major.$minor")
                     } else if (id == AaFraming.MSG_ENCAPSULATED_SSL) {
-                        logger.log("ENCAPSULATED_SSL (${frame.payload.size - 2}B of TLS record) -- rung 2 is this")
+                        logger.log("ENCAPSULATED_SSL (${frame.payload.size - 2}B of TLS record) -- the TLS handshake starts here")
                     }
                 }
             }

@@ -196,14 +196,14 @@ class CarSession(
                 openingAa = false
                 return@Thread
             }
-            logger.log("openAndroidAuto: starting AA session probe")
+            logger.log("openAndroidAuto: starting the Android Auto session probe")
             val probe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe(context)
             probe.onEstablished = { AndroidAutoServer.cancelNeedsTap(context) }
             probe.onGaveUp = { main.post { onAaNotResponding() } }
             probe.start()
             openingAa = false
             main.post { if (!released) showAaSurface() }
-        }, "AA-server-check").start()
+        }, "AndroidAuto-server-check").start()
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -212,7 +212,7 @@ class CarSession(
     /** Server listening but every handshake failed: tell the driver, keep retrying. */
     private fun onAaNotResponding() {
         if (!mayAutoOpenAa(released, display.screen)) return
-        logger.log("AA handshake retries used up -- server not responding")
+        logger.log("Android Auto handshake retries used up -- server not responding")
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
         startServerPoll(NOT_RESPONDING_RETRY_MS)
@@ -239,7 +239,7 @@ class CarSession(
                 }
             } catch (_: InterruptedException) {
             }
-        }, "AA-server-poll").also { it.isDaemon = true; it.start() }
+        }, "AndroidAuto-server-poll").also { it.isDaemon = true; it.start() }
     }
 
     /**
@@ -282,7 +282,7 @@ class CarSession(
             if (display.mode == CarDisplay.Mode.AA) {
                 if (probe == null) {
                     // Session ended on its own (AA's Exit sends SHUTDOWN_REQUEST); don't leave a frozen frame up.
-                    logger.log("AA watchdog: session ended on its own -- showing Closed")
+                    logger.log("Android Auto watchdog: session ended on its own -- showing Closed")
                     watchdogRestartStreak = 0
                     display.showStatus(CarScreen.CLOSED)
                 } else {
@@ -294,7 +294,7 @@ class CarSession(
                         val now = System.currentTimeMillis()
                         if (inactiveSince == 0L) inactiveSince = now
                         if (lostServer(connectionActive = false, inactiveForMs = now - inactiveSince)) {
-                            logger.log("AA watchdog: no connection for ${now - inactiveSince}ms -- server lost")
+                            logger.log("Android Auto watchdog: no connection for ${now - inactiveSince}ms -- server lost")
                             inactiveSince = 0L
                             probe.stop()
                             if (mayAutoOpenAa(released, display.screen)) openAndroidAuto()
@@ -307,7 +307,7 @@ class CarSession(
                         val startupMs = staleMs
                         if (startupMs > AA_WATCHDOG_STARTUP_MS) {
                             // The server accepts but never answers ("goes deaf"); say so instead of a black screen.
-                            logger.log("AA watchdog: no video after ${startupMs}ms startup grace -- not responding")
+                            logger.log("Android Auto watchdog: no video after ${startupMs}ms startup grace -- not responding")
                             io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.aaReconnects++
                             probe.stop()
                             onAaNotResponding()
@@ -322,7 +322,7 @@ class CarSession(
                     val silentMs = System.currentTimeMillis() - probe.lastMessageAt
                     if (staleMs >= AA_WATCHDOG_CHECK_MS) probe.ping()
                     if (aaStalled(silentMs, staleMs, stallThreshold)) {
-                        logger.log("AA watchdog: no video frame in ${staleMs}ms, silent for ${silentMs}ms (threshold ${stallThreshold}ms, " +
+                        logger.log("Android Auto watchdog: no video frame in ${staleMs}ms, silent for ${silentMs}ms (threshold ${stallThreshold}ms, " +
                             "streak $watchdogRestartStreak) -- restarting session")
                         io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.aaReconnects++
                         watchdogRestartStreak++
@@ -347,7 +347,7 @@ class CarSession(
         // see roadmap.md) -- the only way to apply a changed video setting is
         // a full reconnect, so arm the bus SettingsActivity signals through.
         io.github.mohammedelsayedahmed.hopscreen.aa.AaReconnectBus.onVideoSettingsChanged = {
-            logger.log("AA video settings changed -- reconnecting session")
+            logger.log("Android Auto video settings changed -- reconnecting session")
             // A tick before the reopen would take the stopped session for an exit and stay on Closed.
             aaWatchdog.removeCallbacks(aaWatchdogTick)
             io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active?.stop()
@@ -357,7 +357,7 @@ class CarSession(
         val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context)
         val fillMode = io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context)
         logger.log(
-            "AA config: resolution=${config.resolution.width}x${config.resolution.height} " +
+            "Android Auto config: resolution=${config.resolution.width}x${config.resolution.height} " +
                 "fps=${config.frameRate} density=${config.density} " +
                 "widthMargin=${config.widthMargin} heightMargin=${config.heightMargin} " +
                 "autoCrop=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaAutoCrop(context)} fillMode=$fillMode " +

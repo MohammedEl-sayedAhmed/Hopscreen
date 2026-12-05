@@ -52,7 +52,7 @@ class HopscreenApplication : Application() {
      * install took), the phone, Android and Android Auto, and why Android ended the last runs.
      */
     private fun writeSessionHeader() {
-        logger.log("session start s=${DiagnosticLogger.sessionId} build=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA} " +
+        logger.log("Hopscreen session start s=${DiagnosticLogger.sessionId} build=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA} " +
             "version=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_NAME} (${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_CODE}) " +
             "debug=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.DEBUG} package=$packageName")
         val androidAuto = runCatching {

@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
+import io.github.mohammedelsayedahmed.hopscreen.R
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -146,7 +147,7 @@ class SettingsActivity : AppCompatActivity() {
                     ActivityLog.dialog("profile_actions", if (which == 0) "load" else "delete")
                     if (which == 0) {
                         ActivityLog.withSettingSource("car profile") { CarProfiles.loadProfile(context, name) }
-                        Toast.makeText(context, "Loaded \"$name\" -- reconnecting if AA is active", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.settings_profile_loaded, name), Toast.LENGTH_SHORT).show()
                     } else {
                         CarProfiles.deleteProfile(context, name)
                         Toast.makeText(context, "Deleted \"$name\"", Toast.LENGTH_SHORT).show()

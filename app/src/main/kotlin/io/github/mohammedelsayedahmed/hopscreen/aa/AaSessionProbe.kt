@@ -291,7 +291,7 @@ class AaSessionProbe(
             Log.w(TAG, "start: already running")
             return
         }
-        logger.log("=== AA session probe ${config.host}:${config.port}")
+        logger.log("=== Android Auto session probe ${config.host}:${config.port}")
         Log.i(TAG, "start")
         // CarSession's watchdog starts polling this within milliseconds of
         // start() returning, but lastVideoFrameAt otherwise stays at its 0L
@@ -757,7 +757,7 @@ class AaSessionProbe(
                 when (id) {
                     AaFraming.MSG_SERVICE_DISCOVERY_REQUEST -> {
                         decodeDiscoveryRequest(body)
-                        logger.log("rung 3 reached -- phone asked for service discovery")
+                        logger.log("the phone asked for service discovery")
                         everEstablished = true
                         runCatching { onEstablished?.invoke() }
                         val discoveryConfig = AaServiceDiscovery.configFromSettings(context, preview = config.preview)
@@ -962,7 +962,7 @@ class AaSessionProbe(
         }
         val displayName = fields.firstOrNull { it.number == 14 }?.let { AaProtobuf.utf8(it) }
         if (!displayName.isNullOrBlank()) logger.log("  display_name=$displayName")
-        logger.log("rung 3 reached -- channel list above")
+        logger.log("channel list above")
         Log.i(TAG, "service discovery decoded")
     }
 
