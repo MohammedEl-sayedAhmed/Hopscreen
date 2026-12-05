@@ -26,10 +26,12 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.LogoTile
 
@@ -54,6 +56,14 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.app_name), color = Dash.Text, fontSize = 24.sp)
             Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), color = Dash.Muted, fontSize = 14.sp)
+            val build = BuildIdentity.current
+            val label = build.aboutLabel()
+            Text(
+                if (label == null) stringResource(R.string.about_build, build.aboutCommit())
+                else stringResource(R.string.about_build_label, build.aboutCommit(), label),
+                color = Dash.Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
         }
         Spacer(Modifier.height(8.dp))
         DashGroup {

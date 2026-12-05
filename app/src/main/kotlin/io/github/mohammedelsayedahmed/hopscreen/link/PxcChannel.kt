@@ -19,6 +19,8 @@ class PxcChannel(
     private val onClientInfo: (JSONObject) -> Unit,
     /** Body for the reply to a car request, or null for an empty ack. */
     private val replyBody: (cmd: Int) -> ByteArray? = { null },
+    /** True while Verbose logging is on: request bodies are then logged raw instead of masked. */
+    private val verbose: () -> Boolean = { false },
 ) : AdbTransport.StreamHandler {
 
     private val buffers = HashMap<Int, ByteArray>()
@@ -135,15 +137,7 @@ class PxcChannel(
     private fun needsReply(cmd: Int) = !(cmd == 0x40010 || cmd == 0x30030 || cmd == 0x30020 ||
         cmd == 0x30040 || cmd == 0x102B0 || (cmd and 0xFF000000.toInt()) == 0x60000000)
 
-    private fun preview(body: ByteArray): String {
-        if (body.isEmpty()) return ""
-        val text = String(body, Charsets.UTF_8)
-        return if (text.all { it == '\n' || it == '\r' || it == '\t' || it.code in 32..126 }) {
-            " " + text.replace(Regex("\\s+"), " ").take(300)
-        } else {
-            " hex=" + body.take(48).joinToString("") { "%02X".format(it) }
-        }
-    }
+    private fun preview(body: ByteArray): String = PxcLogText.preview(body, verbose())
 
     private fun hex(v: Int) = "%08X".format(v)
 

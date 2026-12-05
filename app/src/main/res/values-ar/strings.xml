@@ -110,6 +110,8 @@
     <string name="settings_group_experts">للخبراء</string>
     <string name="settings_advanced_body">الفيديو والصوت والاتصال والسجلات</string>
     <string name="settings_version">الإصدار %1$s</string>
+    <string name="about_build">الـ commit:‏ %1$s</string>
+    <string name="about_build_label">الـ commit:‏ %1$s · %2$s</string>
     <string name="back">رجوع</string>
     <string name="settings_profile_loaded">تم تحميل «%1$s». ستتم إعادة الاتصال إذا كان Android Auto يعمل.</string>
     <string name="dev_tls_stopped">تم إيقاف مستقبل TLS الخاص بـ Android Auto</string>
