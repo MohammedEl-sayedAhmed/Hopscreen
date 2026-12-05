@@ -191,7 +191,7 @@ class AdbHandshakeProbe(private val context: Context) {
         if (bb.getInt(0) != PXC_CLIENT_INFO || bb.getInt(0) xor bb.getInt(4) != bb.getInt(8)) return false
         val json = org.json.JSONObject()
             .put("pxcVersion", "1.0.2")
-            .put("phoneUUID", "caraalink-" + android.os.Build.MODEL.replace(' ', '_'))
+            .put("phoneUUID", "hopscreen-" + android.os.Build.MODEL.replace(' ', '_'))
             .put("phoneBrand", android.os.Build.BRAND)
             .put("phoneModel", android.os.Build.MODEL)
             .put("phoneOsVersion", android.os.Build.VERSION.SDK_INT.toString())

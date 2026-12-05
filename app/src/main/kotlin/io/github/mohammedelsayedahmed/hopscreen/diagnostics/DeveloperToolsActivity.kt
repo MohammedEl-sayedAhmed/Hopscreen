@@ -36,12 +36,12 @@ class DeveloperToolsActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(getColor(R.color.caraalink_background))
+            setBackgroundColor(getColor(R.color.hopscreen_background))
         }
 
         root.addView(TextView(this).apply {
             text = "Developer tools"
-            setTextColor(getColor(R.color.caraalink_text_primary))
+            setTextColor(getColor(R.color.hopscreen_text_primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             setPadding(0, 0, 0, dp(20))
         })
@@ -69,7 +69,7 @@ class DeveloperToolsActivity : Activity() {
 
     private fun section(text: String) = TextView(this).apply {
         this.text = text
-        setTextColor(getColor(R.color.caraalink_text_secondary))
+        setTextColor(getColor(R.color.hopscreen_text_secondary))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setPadding(0, dp(16), 0, dp(8))
     }
@@ -87,10 +87,10 @@ class DeveloperToolsActivity : Activity() {
             topMargin = dp(6)
         }
         cornerRadius = dp(26)
-        setTextColor(getColor(R.color.caraalink_text_primary))
-        strokeColor = ColorStateList.valueOf(getColor(R.color.caraalink_line))
+        setTextColor(getColor(R.color.hopscreen_text_primary))
+        strokeColor = ColorStateList.valueOf(getColor(R.color.hopscreen_line))
         strokeWidth = dp(1)
-        rippleColor = ColorStateList.valueOf(getColor(R.color.caraalink_ripple))
+        rippleColor = ColorStateList.valueOf(getColor(R.color.hopscreen_ripple))
     }
 
     private fun dp(value: Int): Int =

@@ -45,7 +45,6 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   update/                  self-update from GitHub Releases
 app/src/main/assets/aa/    Android Auto head-unit certificate and key (see PROVENANCE.md)
 app/src/test/kotlin/       unit tests
-protocol/                  empty placeholder module
 docs/CarbitLink-Protocol.md  protocol notes
 ```
 

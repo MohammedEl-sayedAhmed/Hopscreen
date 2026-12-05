@@ -7,7 +7,7 @@ import android.util.Log
  * One-shot "did we crash last run" flag, purely local (a SharedPreferences
  * entry, not a network upload -- there's no telemetry backend). The full
  * stack trace already lands in the unified log via
- * [CarAALinkApplication]'s crash handler; this just makes the *fact* of a
+ * [HopscreenApplication]'s crash handler; this just makes the *fact* of a
  * crash visible on the next launch without having to go dig through an
  * exported log file to notice one happened.
  */
@@ -26,7 +26,7 @@ object CrashMarker {
     }
 
     /**
-     * Non-clearing read of the full trace, so [CarAALinkApplication] can
+     * Non-clearing read of the full trace, so [HopscreenApplication] can
      * carry a previous crash into the *new* log file the next launch
      * starts -- without this, the crash trace only ever lived in whatever
      * (now old, already-rolled-over) file was open at the moment it

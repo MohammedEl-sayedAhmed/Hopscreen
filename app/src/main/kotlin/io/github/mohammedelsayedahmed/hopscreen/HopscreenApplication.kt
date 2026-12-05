@@ -21,7 +21,7 @@ import java.io.InputStreamReader
  * logging (both land in the same logs/ directory) rather than being fully
  * separate -- that's deliberate for now, not a final design.
  */
-class CarAALinkApplication : Application() {
+class HopscreenApplication : Application() {
 
     private val logger by lazy { DiagnosticLogger(this, "app") }
 
@@ -156,6 +156,6 @@ class CarAALinkApplication : Application() {
     }
 
     companion object {
-        private const val TAG = "CarAALinkApplication"
+        private const val TAG = "HopscreenApplication"
     }
 }

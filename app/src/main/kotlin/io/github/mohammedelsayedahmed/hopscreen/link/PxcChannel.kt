@@ -117,7 +117,7 @@ class PxcChannel(
     /** Key names from CarbitLink's CLIENT_INFO reply builder; RSA fields omitted. */
     private fun clientInfoReply(): ByteArray = JSONObject()
         .put("pxcVersion", "1.0.2")
-        .put("phoneUUID", "caraalink-" + Build.MODEL.replace(' ', '_'))
+        .put("phoneUUID", "hopscreen-" + Build.MODEL.replace(' ', '_'))
         .put("phoneBrand", Build.BRAND)
         .put("phoneModel", Build.MODEL)
         .put("phoneOsVersion", Build.VERSION.SDK_INT.toString())

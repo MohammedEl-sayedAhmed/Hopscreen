@@ -30,16 +30,16 @@ class AaProtobufTest {
     @Test
     fun `discovery request round trips`() {
         val bytes = AaProtobuf.Writer()
-            .string(4, "CarAALink") // label_text
-            .string(5, "CarAALink") // device_name
+            .string(4, "Hopscreen") // label_text
+            .string(5, "Hopscreen") // device_name
             .build()
 
         val fields = AaProtobuf.parse(bytes)
         assertEquals(2, fields.size)
         assertEquals(4, fields[0].number)
-        assertEquals("CarAALink", AaProtobuf.utf8(fields[0]))
+        assertEquals("Hopscreen", AaProtobuf.utf8(fields[0]))
         assertEquals(5, fields[1].number)
-        assertEquals("CarAALink", AaProtobuf.utf8(fields[1]))
+        assertEquals("Hopscreen", AaProtobuf.utf8(fields[1]))
     }
 
     @Test

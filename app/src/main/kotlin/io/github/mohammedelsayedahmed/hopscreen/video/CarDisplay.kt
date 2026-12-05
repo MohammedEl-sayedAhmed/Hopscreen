@@ -41,7 +41,7 @@ class CarDisplay(
         val existing = carDisplay
         if (existing == null) {
             val dm = context.getSystemService(DisplayManager::class.java)
-            carDisplay = dm.createVirtualDisplay("CarAALink", w, h, dpi, surface, 0)
+            carDisplay = dm.createVirtualDisplay("Hopscreen", w, h, dpi, surface, 0)
             if (carDisplay == null) logger.log("createVirtualDisplay returned null -- the car gets no picture")
         } else {
             existing.resize(w, h, dpi)

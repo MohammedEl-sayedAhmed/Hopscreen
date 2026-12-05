@@ -589,7 +589,7 @@ class UsbLinkForegroundService : Service() {
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "caraalink:usb-link").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hopscreen:usb-link").apply {
             setReferenceCounted(false)
             acquire(/* no timeout — released explicitly on stop/destroy */)
         }

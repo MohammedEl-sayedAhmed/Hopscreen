@@ -357,7 +357,7 @@ object AaServiceDiscovery {
             .string(1, "Hopscreen")   // make
             .string(2, "Universal")   // model
             .string(3, "2026")        // year
-            .string(4, "caraalink")   // vehicle_id
+            .string(4, "hopscreen")   // vehicle_id
             .string(5, "Hopscreen")   // head_unit_make
             .string(6, "Hopscreen")   // head_unit_model
             .string(7, "1")           // head_unit_software_build
