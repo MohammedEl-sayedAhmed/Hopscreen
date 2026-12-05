@@ -22,7 +22,7 @@ colors:
 typography:
   display:
     fontFamily: "IBM Plex Sans, IBM Plex Sans Arabic, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, sans-serif"
-    fontSize: "96px"
+    fontSize: "80px"
     fontWeight: 700
     lineHeight: 1.0
     letterSpacing: "-0.04em"
@@ -40,7 +40,7 @@ typography:
     letterSpacing: "-0.04em"
   display-ar:
     fontFamily: "IBM Plex Sans Arabic, IBM Plex Sans, system-ui, -apple-system, Segoe UI, Noto Sans Arabic, sans-serif"
-    fontSize: "80px"
+    fontSize: "64px"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "0"
@@ -197,7 +197,11 @@ IBM Plex Sans (Latin), IBM Plex Sans Arabic and IBM Plex Mono (one weight, for t
 
 ## Shape and space
 
-Radii: 8px for small controls and focus rings, 16px for small panels, 26px and 30px for the car screen and the phone in the drawing, 999px for buttons. All layout uses logical properties, so the Arabic page mirrors by itself. A 12-column grid, a 24px gutter (20px on phones) and sections 104px tall (72px on tablets).
+Radii: 8px for small controls and focus rings, 16px for small panels, 26px and 30px for the car screen and the phone in the drawing, 999px for buttons. All layout uses logical properties, so the Arabic page mirrors by itself. A 12-column grid with a 24px gutter (20px on phones) and sections 104px tall (72px on tablets). Two lines start every row: column 1 and column 6. The headline sits in columns 1 to 5, the lede, lists, steps and the car screen start at column 6.
+
+## Brand in the light sections
+
+The logo's dash (48px by 6px, rounded) opens each section's headline, and the step numbers sit in a ring. Both are the text colour.
 
 ## Motion
 

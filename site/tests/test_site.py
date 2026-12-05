@@ -1066,6 +1066,62 @@ class SiteTest(unittest.TestCase):
         self.assertNotRegex(step, r"gh release download|curl|wget")
         self.assertIn("--release", workflow)
 
+    def test_the_install_steps_are_on_the_page_in_both_languages_and_in_the_readme(self):
+        """Install first (Install unknown apps, then Install), then the one uninstall the first release needs, before the
+        app's own steps; the README says the same two things."""
+        for lang in LANGS:
+            text = squash(visible_text(self.home[lang]))
+            for key in ("setup.s0", "setup.s0_text", "setup.s0_old"):
+                with self.subTest(lang=lang, key=key):
+                    self.assertIn(squash(re.sub(r"<[^>]+>", "", self.copy[lang][key])), text)
+            self.assertLess(text.index(squash(self.copy[lang]["setup.s0"])), text.index(squash(self.copy[lang]["setup.s1"])))
+        self.assertIn("Install unknown apps", self.copy["en"]["setup.s0_text"])
+        self.assertIn("Install unknown apps", self.copy["ar"]["setup.s0_text"])
+        self.assertIn("browser or Files app", self.copy["en"]["setup.s0_text"])
+        self.assertIn("signed with a different key", self.copy["en"]["setup.s0_old"])
+        readme = squash((ROOT / "README.md").read_text(encoding="utf-8").replace('"', "\u201c", 1))
+        for fact in ("Install unknown apps", "browser or Files app", "tap Install", "Uninstall it first",
+                     "signed with a different key than test builds", "Later updates install normally"):
+            with self.subTest(fact=fact):
+                self.assertIn(fact, readme)
+                self.assertIn(fact, squash(re.sub(r"<[^>]+>", "", " ".join(self.copy["en"][k] for k in ("setup.s0_text", "setup.s0_old")))).replace("\u201c", "").replace("\u201d", ""))
+
+    def test_every_car_the_readme_reports_working_is_on_both_pages(self):
+        """The README's "Reported working" cars are the site's: each one, as the site names it (model, then year), is on the
+        English and the Arabic home page."""
+        line = next(l for l in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if "**Reported working:**" in l)
+        entries, depth, current = [], 0, ""
+        for ch in line.split("**Reported working:**", 1)[1].strip().rstrip("."):
+            depth += (ch == "(") - (ch == ")")
+            if ch == "," and depth == 0:
+                entries.append(current.strip())
+                current = ""
+            else:
+                current += ch
+        entries.append(current.strip())
+        cars = []
+        for entry in entries:
+            if entry.startswith("and one other"):
+                continue
+            name = re.sub(r"\s*\(.*\)\s*$", "", entry)
+            year = re.match(r"(\d{4}) (.+)", name)
+            cars.append(f"{year.group(2)} {year.group(1)}" if year else name)
+        self.assertGreaterEqual(len(cars), 7)
+        self.assertEqual(cars[0], "Geely Emgrand 2027")
+        for lang in LANGS:
+            text = squash(visible_text(self.home[lang]))
+            for car in cars:
+                with self.subTest(lang=lang, car=car):
+                    self.assertIn(car, text)
+        # the 2027 car: QDLink over cable, tested in December 2026, and nothing more (no head unit, no wireless)
+        self.assertIn("2027 Geely Emgrand (QDLink over cable; tested with Hopscreen, December 2026)", line)
+        for lang in LANGS:
+            row = next(n for n in self.home[lang].find(lambda n: "car-row" in n.classes() and "2027" in n.text()))
+            self.assertEqual(len(row.find(lambda n: n.tag == "dt")), 1)
+            self.assertIn("QDLink", row.text())
+            self.assertNotIn("CarbitLink", row.text())
+            self.assertNotRegex(row.text(), r"EC-KY|لاسلكي|wireless", "a claim the logs do not support")
+
     def test_readme_links_the_site_near_the_top(self):
         top = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[:25]
         self.assertTrue(any(build.URL in line for line in top))

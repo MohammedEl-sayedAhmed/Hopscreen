@@ -6,7 +6,12 @@
 </div></section>
 
 <section class="sec" id="how"><div class="wrap">
-<div class="sec-head"><h2>{{how.title}}</h2><p>{{how.one}} {{how.two}} {{how.three}}</p></div>
+<div class="sec-head"><h2>{{how.title}}</h2></div>
+<ol class="how">
+<li><h3>{{how.l1}}</h3><p>{{how.one}}</p></li>
+<li><h3>{{how.l2}}</h3><p>{{how.two}}</p></li>
+<li><h3>{{how.l3}}</h3><p>{{how.three}}</p></li>
+</ol>
 <ul class="rows">
 <li><span class="what">{{logo.carbitlink}}<small>{{how.also}}</small></span><span>{{how.carbitlink_row}}</span></li>
 <li><span class="what">{{logo.qdlink}}</span><span>{{how.qdlink_row}}</span></li>
@@ -16,9 +21,11 @@
 <section class="sec" id="cars"><div class="wrap">
 <div class="sec-head"><h2>{{cars.title}}</h2><p>{{cars.intro}}</p></div>
 <ul class="carlist">
-<li class="car-row"><div><h3><bdi>{{cars.emgrand}}</bdi></h3><p class="where">{{cars.emgrand_where}}</p></div>
+<li class="car-row"><div>{{logo.geely}}<h3><bdi>{{cars.emgrand27}}</bdi></h3><p class="where">{{cars.emgrand27_where}}</p></div>
+<dl class="facts"><div><dt>{{cars.qdlink}}</dt><dd>{{cars.emgrand_qdlink}}</dd></div></dl></li>
+<li class="car-row"><div>{{logo.geely}}<h3><bdi>{{cars.emgrand}}</bdi></h3><p class="where">{{cars.emgrand_where}}</p></div>
 <dl class="facts"><div><dt>{{cars.carbitlink}}</dt><dd>{{cars.emgrand_carbitlink}}</dd></div><div><dt>{{cars.qdlink}}</dt><dd>{{cars.emgrand_qdlink}}</dd></div></dl></li>
-<li class="car-row"><div><h3><bdi>{{cars.atlas}}</bdi></h3></div>
+<li class="car-row"><div>{{logo.geely}}<h3><bdi>{{cars.atlas}}</bdi></h3></div>
 <dl class="facts"><div><dt>{{cars.carbitlink}}</dt><dd>{{cars.atlas_carbitlink}}</dd></div></dl></li>
 </ul>
 <div class="more"><ul class="brands"><li>{{logo.livan}}</li><li>{{logo.chery}}</li><li>{{logo.baic}}</li><li>{{logo.changan}}</li></ul><p>{{cars.more}}</p></div>
@@ -45,6 +52,7 @@
 <li><span>{{dl.need3}}</span></li>
 </ul></div>
 <ol class="steps">
+<li><h3>{{setup.s0}}</h3><p>{{setup.s0_text}}</p><p class="aside">{{setup.s0_old}}</p></li>
 <li><h3>{{setup.s1}}</h3><p>{{setup.s1_text}}</p></li>
 <li><h3>{{setup.s2}}</h3><p>{{setup.s2_text}}</p></li>
 <li><h3>{{setup.s3}}</h3><p>{{setup.s3_text}}</p></li>
