@@ -90,7 +90,9 @@ object QdlinkCarTable {
             ).use { c ->
                 buildList {
                     while (c.moveToNext()) {
-                        add(CarTableRow(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5)))
+                        // An empty (NULL) column is read as "", so one odd row does not stop the whole read.
+                        fun text(i: Int) = c.getString(i).orEmpty()
+                        add(CarTableRow(text(0), text(1), text(2), text(3), text(4), c.getString(5)))
                     }
                 }
             }

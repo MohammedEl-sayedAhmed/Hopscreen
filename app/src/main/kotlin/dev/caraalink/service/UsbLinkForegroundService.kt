@@ -355,8 +355,9 @@ class UsbLinkForegroundService : Service() {
         wirelessTarget = target
         wirelessStreamed = false
         ConnectionStateHolder.update {
+            // A new search must not show the name of the car from the last link.
             it.copy(link = CarLink.WIRELESS, wireless = WirelessPhase.SEARCHING, suggestion = null,
-                phase = ConnectionPhase.DISCONNECTED, target = target)
+                phase = ConnectionPhase.DISCONNECTED, target = target, carName = null, carIdentity = null)
         }
         startWirelessSession(fresh = true)
         wirelessLink = WirelessLink(this, wirelessLog, wirelessListener).also { it.scan() }
@@ -574,7 +575,8 @@ class UsbLinkForegroundService : Service() {
         // Searching phases end with the service; NOT_FOUND, FAILED and WIFI_OFF stay for Home.
         ConnectionStateHolder.update {
             val active = it.wireless == WirelessPhase.SEARCHING || it.wireless == WirelessPhase.CONNECTING || it.wireless == WirelessPhase.RECONNECTING
-            it.copy(link = CarLink.NONE, wireless = if (active) WirelessPhase.IDLE else it.wireless)
+            it.copy(link = CarLink.NONE, wireless = if (active) WirelessPhase.IDLE else it.wireless,
+                carName = null, carIdentity = null)
         }
         sniffer?.stop()
         adbProbe?.stop()

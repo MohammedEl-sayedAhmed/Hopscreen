@@ -100,6 +100,16 @@ class CarNamesTest {
     }
 
     @Test
+    fun `a table row with empty make and project falls back to Hopscreen's list`() {
+        // The table read turns an empty (NULL) column into "".
+        val blank = emgrandRow.copy(make = "", project = "")
+        assertTrue(CarNames.isSane(blank))
+        val name = CarNames.resolve(emgrand, null, blank)!!
+        assertEquals("Geely Emgrand", name.name)
+        assertEquals("SS11", name.project)
+    }
+
+    @Test
     fun `a car name that is too long or has control characters is ignored`() {
         assertNull(CarCodes.of("003", "2CC", "107", "x".repeat(41), null).ownName)
         assertNull(CarCodes.of("003", "2CC", "107", "Emgrand\u0000", null).ownName)
