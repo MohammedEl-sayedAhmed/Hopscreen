@@ -7,6 +7,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="License: GPL-3.0" /></a>
 </p>
 
+Website, in English and Arabic: <https://mohammedel-sayedahmed.github.io/Hopscreen/>
+
 Hopscreen brings Android Auto to cars whose screen only supports CarbitLink (also called EasyConnection) or QDLink phone mirroring.
 
 The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly over Wi-Fi Direct. Touches on the car screen go back to Android Auto.
@@ -19,9 +21,9 @@ If Hopscreen works in your car, star this repo. It helps other owners find it.
 
 ## Will it work in my car?
 
-Hopscreen has no car results of its own yet. Owners have reported its car link working on these cars:
+Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have reported its car link working on the other cars in this list:
 
-- **Reported working:** 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
+- **Reported working:** 2027 Geely Emgrand (QDLink over cable; tested with Hopscreen, December 2026), 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
 - **Likely to work:** cars from Geely, Chery, Jetour, BAIC, JAC, GAC and Proton whose screen has CarbitLink, EasyConnection or a "phone link" app. This list comes from adapter listings and owner guides, not from our own tests.
 - **Tried it in your car?** Open an [issue](../../issues) with the car model and year, the name of the phone-link app on the car screen, cable or wireless, and whether it worked.
 
@@ -33,7 +35,12 @@ Hopscreen has no car results of its own yet. Owners have reported its car link w
 
 ## Setup
 
-The app walks you through this the first time:
+Install the APK first:
+
+- Open the downloaded APK. If Android asks, allow "Install unknown apps" for the app you opened it from (your browser or Files app), then tap Install.
+- Have an earlier test build of Hopscreen on your phone? Uninstall it first. The first release is signed with a different key than test builds, so Android refuses to install it over them. Later updates install normally.
+
+The app then walks you through the rest the first time:
 
 1. Allow notifications, location and the microphone.
 2. Turn on Android Auto developer mode: open Android Auto settings and tap Version 10 times.
