@@ -1,0 +1,34 @@
+package io.github.mohammedelsayedahmed.hopscreen.diagnostics
+
+/** What part of the app a log line comes from. Every line in the timeline has one. */
+enum class LogCategory { UI, SETTING, APP, SYSTEM, SERVICE, LINK, CAR, AA, VIDEO, AUDIO, TOUCH, ERROR }
+
+/** The timeline line format, kept free of Android calls so it can be unit-tested. */
+internal object LogFormat {
+
+    /** The category of a logger tag that was in use before the timeline existed. */
+    fun categoryFor(tag: String): LogCategory = when {
+        tag == "ui" -> LogCategory.UI
+        tag == "settings" || tag == "car-profiles" -> LogCategory.SETTING
+        tag == "aa-audio" || tag == "aa-mic" -> LogCategory.AUDIO
+        tag == "aa-touch" -> LogCategory.TOUCH
+        tag.startsWith("aa-") -> LogCategory.AA
+        tag == "car-session" -> LogCategory.CAR
+        tag == "car-display" -> LogCategory.VIDEO
+        tag == "wireless" || tag == "link" || tag == "usb-sniff" || tag == "adb-probe" -> LogCategory.LINK
+        tag == "phone" || tag == "system" -> LogCategory.SYSTEM
+        tag == "service" -> LogCategory.SERVICE
+        else -> LogCategory.APP
+    }
+
+    /**
+     * `<wall time> +<seconds since the session started> s=<session> <CATEGORY> [<tag>] <message>`.
+     * Lines after the first one of a multi-line message are indented, so every line that starts
+     * at column 0 is one event.
+     */
+    fun line(wallTime: String, sinceStartMs: Long, session: String, category: LogCategory, tag: String, message: String): String {
+        val seconds = String.format(java.util.Locale.US, "%d.%03d", sinceStartMs / 1000, sinceStartMs % 1000)
+        val body = message.replace("\n", "\n    ")
+        return "$wallTime +$seconds s=$session ${category.name.padEnd(7)} [$tag] $body"
+    }
+}

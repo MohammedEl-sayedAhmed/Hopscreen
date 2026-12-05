@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
         <!-- Plays a car's CAR_INFO codes from adb (see CarInfoReplayReceiver). DUMP keeps
              every sender out except adb shell and the system. -->
         <receiver
-            android:name="dev.caraalink.car.CarInfoReplayReceiver"
+            android:name="io.github.mohammedelsayedahmed.hopscreen.car.CarInfoReplayReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Opens one car page from adb (see CarStatusPreviewActivity). The page is the string extra
+             "page": WAITING, STARTING, NOT_RESPONDING or CLOSED. DUMP keeps every sender out
+             except adb shell. -->
+        <activity
+            android:name="io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            tools:replace="android:exported" />
     </application>
 </manifest>

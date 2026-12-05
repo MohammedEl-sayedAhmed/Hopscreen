@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="car_waiting_title">شغّل Android Auto على هاتفك</string>
-    <string name="car_waiting_body">افتح Android Auto، واضغط ⋮، ثم Start head unit server.</string>
-    <string name="car_starting">جارٍ تشغيل Android Auto…</string>
-    <string name="car_not_responding_title">Android Auto لا يستجيب</string>
-    <string name="car_not_responding_body">على هاتفك، افتح Android Auto، واضغط ⋮، ثم Stop head unit server، ثم Start head unit server.</string>
-    <string name="car_closed_title">تم إغلاق Android Auto</string>
-    <string name="car_open_aa">افتح Android Auto</string>
+    <string name="car_waiting_title">شغّل Android&#160;Auto على هاتفك</string>
+    <string name="car_starting">جارٍ تشغيل Android&#160;Auto…</string>
+    <string name="car_not_responding_title">Android&#160;Auto لا&#160;يستجيب</string>
+    <string name="car_closed_title">تم إغلاق Android&#160;Auto</string>
+    <string name="car_open_aa">افتح Android&#160;Auto</string>
+    <string name="car_lead">افتح Android&#160;Auto،&#8207; ثم اضغط</string>
     <string name="notif_needs_tap_title">Android Auto يحتاج لضغطة منك</string>
     <string name="notif_needs_tap_text">سيارتك متصلة. اضغط هنا، ثم ⋮ ← Start head unit server.</string>
     <string name="notif_not_responding_title">Android Auto لا يستجيب</string>
@@ -112,4 +111,8 @@
     <string name="settings_advanced_body">الفيديو والصوت والاتصال والسجلات</string>
     <string name="settings_version">الإصدار %1$s</string>
     <string name="back">رجوع</string>
+    <string name="settings_profile_loaded">تم تحميل «%1$s». ستتم إعادة الاتصال إذا كان Android Auto يعمل.</string>
+    <string name="dev_tls_stopped">تم إيقاف مستقبل TLS الخاص بـ Android Auto</string>
+    <string name="dev_tls_running">مستقبل TLS الخاص بـ Android Auto يعمل بالفعل</string>
+    <string name="dev_tls_started">مستقبل TLS الخاص بـ Android Auto:‏ %1$s/%2$s</string>
 </resources>

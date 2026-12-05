@@ -1,7 +1,7 @@
 # CarbitLink Protocol Notes
 
 Consolidated, evidence-sourced notes on how a CarbitLink dongle (and the
-real `net.easyconn` head-unit app) talk to a phone. CarAALink impersonates
+real `net.easyconn` head-unit app) talk to a phone. Hopscreen impersonates
 the **head unit** side of this protocol so a phone plugs straight into the
 dongle (and eventually the car's own head unit) without the dongle's own
 phone-side software.
@@ -12,13 +12,13 @@ that rule exists.
 
 ## Sources
 
-- **Our own code / real captures**: CarAALink's own `AdbTransport.kt`,
+- **Our own code / real captures**: Hopscreen's own `AdbTransport.kt`,
   `CarSession.kt`, and real logcat captures taken from a phone running
-  CarAALink talking to a real CarbitLink dongle (`CarbitDriverOversea`).
+  Hopscreen talking to a real CarbitLink dongle (`CarbitDriverOversea`).
 - **`net.easyconn` decompile**: `EasyConnection.apk`, pulled directly off
   a real Jancar/AutoChips head unit (2026-11-04/05), decompiled with
   `jadx`. This is CarbitLink's *own* real head-unit app -- the thing
-  CarAALink is reimplementing. Package `net.easyconn.ecsdk` holds its
+  Hopscreen is reimplementing. Package `net.easyconn.ecsdk` holds its
   public SDK type system (`ECTypes.java`); these are the IVI app's own
   internal API enums, not necessarily the literal over-the-wire byte
   values (those are confirmed separately, from real captures).
@@ -32,7 +32,7 @@ that rule exists.
 ## Layer 1: USB transport (AOA)
 
 The dongle enumerates as an Android Open Accessory device
-(`manufacturer=Carbit`, `model=CarbitDriverOversea`). CarAALink talks to
+(`manufacturer=Carbit`, `model=CarbitDriverOversea`). Hopscreen talks to
 it the same way a real phone would:
 
 - Standard AOA handshake, then a **zero-kick**: the host writes an empty
@@ -42,7 +42,7 @@ it the same way a real phone would:
 - After `CNXN`, this is the standard ADB stream protocol: `OPEN`/`OKAY`/
   `WRTE`/`CLSE`, 24-byte headers (`command/arg0/arg1/data_length/
   data_check/magic`), `maxData` negotiated from the `CNXN` payload.
-  CarAALink's own implementation already matches BLECarbitlink's
+  Hopscreen's own implementation already matches BLECarbitlink's
   documented header/checksum facts -- no mismatch found when compared
   directly.
 - Real capture: `CNXN from head unit v=0x1000000 maxdata=16384
@@ -68,7 +68,7 @@ others in other configurations -- not verified beyond what we've seen.)
 
 ## Layer 3: PXC control channel (JSON)
 
-Over the `tcp:10922` streams, CarbitLink (dongle) and CarAALink (acting
+Over the `tcp:10922` streams, CarbitLink (dongle) and Hopscreen (acting
 as head unit) exchange small framed JSON payloads. Real examples from a
 capture, each prefixed with a message code (`0xXXXXXXXX`) we have not
 fully enumerated:
@@ -116,7 +116,7 @@ CaptureConfig(width=1920, height=720, wantFps=0, wantEncoder=2,
 
 - `wantFps=0` means **pull mode**: the car blocks on a frame-request
   call instead of us pushing frames on a timer. (`wantFps>0` would be
-  push mode -- CarAALink supports both; real captures so far are all
+  push mode -- Hopscreen supports both; real captures so far are all
   pull mode.)
 - `wantEncoder` is presumably `ECVideoType` from the decompile
   (`H264=0, MPEG4=1, JPEG=2, MAX=3`) but **`wantEncoder=2` doesn't match
@@ -126,10 +126,10 @@ CaptureConfig(width=1920, height=720, wantFps=0, wantEncoder=2,
   **UNKNOWN**, not confirmed.
 - `CONFIG_CAPTURE` can be resent mid-session with no actual change
   (confirmed from a real log, ~9s apart, nothing touched on either end)
-  -- CarAALink must not rebuild the encoder/surface on a no-op repeat of
+  -- Hopscreen must not rebuild the encoder/surface on a no-op repeat of
   this message, or it stomps the live buffer queue and looks like a
   glitch (this was a real, fixed bug).
-- CarAALink replies by opening the Mirror data stream and sending codec
+- Hopscreen replies by opening the Mirror data stream and sending codec
   config (SPS/PPS) immediately before the first real frame.
 
 ### Pull-mode frame delivery
@@ -154,7 +154,7 @@ of the real phone app's own encode cadence to compare against.
 
 ### Starvation fallback
 
-If the encoder has nothing queued when a request comes in, CarAALink
+If the encoder has nothing queued when a request comes in, Hopscreen
 waits up to 80ms before falling back to resending the most recently sent
 frame, so the car never times out waiting (`CarSession.kt`,
 `scheduleStarvationCheck`). This is **our own design**, not a documented
@@ -172,7 +172,7 @@ ECTouchMode:      EC_TOUCH_MODE_SINGLE_TOUCH(0), EC_TOUCH_MODE_MULTI_TOUCH(1),
 ECTouchEventData: { pointX, pointY, slot }
 ```
 
-CarAALink's own Mirror touch handling exists (see `CarSession.kt`) but
+Hopscreen's own Mirror touch handling exists (see `CarSession.kt`) but
 has **not** been cross-checked against these decompiled shapes in this
 pass -- flagged as a follow-up, not done here.
 
@@ -185,11 +185,11 @@ ECTransportType: EC_TRANSPORT_ANDROID_USB_ADB(0), EC_TRANSPORT_ANDORID_USB_AOA(1
                  EC_TRANSPORT_IOS_WIFI_APP(6), EC_TRANSPORT_IOS_WIFI_AIRPLAY(7)
 ```
 
-CarAALink only implements the Android USB-AOA path (value `1`). A real
+Hopscreen only implements the Android USB-AOA path (value `1`). A real
 head-unit capture over `EC_TRANSPORT_ANDROID_WIFI` (value `2`) was also
 observed (`Logcat car carbitlink wireless.txt`) -- a completely separate
 transport (mDNS/`_EasyConn._tcp.local.` discovery, TCP sockets), **not**
-relevant to CarAALink's USB-AOA implementation and not analyzed further.
+relevant to Hopscreen's USB-AOA implementation and not analyzed further.
 
 ## What's still genuinely unknown
 
