@@ -74,6 +74,7 @@ class AaCarPresentation(
                 return true
             }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                dev.caraalink.diagnostics.PerfStats.recordAaShown()
                 if (starting.visibility != View.GONE) starting.visibility = View.GONE
             }
         }
