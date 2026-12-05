@@ -10,8 +10,9 @@ Fresh critic each time, screenshots only, the same prompt (`critic-prompt.md`). 
 | 4 | yes | 6/10 | Light page under a dark hero; stub arrows on mobile; dense Arabic lede; three patterns for car facts. |
 | 5 | yes | 6/10 | Always-ink header and hero, no stage frame, one ruled car list, plain mono-free labels, supplied logos in. Remaining gaps below. |
 | 6 | no | none | Final shots after the round-5 fixes (How it works folded into one paragraph, smaller step numerals, tighter hero, kebab spacing, footer links wrap). Not scored. |
+| 7 | yes | 6/10 | Same build as round 6 plus the kebab and footer-link fixes, with the supplied logos in. |
 
-Scores stalled at 6/10 for three scored rounds, so the loop stopped. The target of 9/10 was not reached.
+Scores stalled at 6/10 for four scored rounds, so the loop stopped. The target of 9/10 was not reached.
 
 ## Gaps left from round 5, and why
 
@@ -21,6 +22,17 @@ Scores stalled at 6/10 for three scored rounds, so the loop stopped. The target 
 4. Logos sit at one height, so wide ones (GAC) look larger than round ones (Proton, JAC, Geely). Not changed.
 5. The Install steps leave the right of each row empty; the critic wants small drawings per step. No drawings exist yet. Not changed.
 6. The phone in the hero is a plain outline. Not changed.
+
+## New gaps from round 7
+
+- No shared column grid: the second column starts at about ten different lines across the page.
+- The light sections carry no brand element and read like generic documentation.
+- "How it works" repeats the hero diagram; the critic wants it removed and its facts moved onto the diagram.
+- The no-release download band is too loud; the critic wants a compact status row.
+- Mobile diagram: the arrows do not touch the phone or the car screen.
+- Arabic body text is small; the critic wants about 12% more.
+
+None of these were changed after round 7. They are the work for a next pass.
 
 ## Owner picks that overrode the critic
 
