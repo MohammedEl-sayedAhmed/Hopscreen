@@ -82,6 +82,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".video.CarStatusPreviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <activity
             android:name=".aa.AaPreviewActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
