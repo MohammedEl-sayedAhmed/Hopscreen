@@ -165,4 +165,86 @@ class LogMaskerTest {
         val out = masked("""{"ProjectID":"FD5BF72C0000D488992351820082000C","CarType":"2CC"}""")[0]
         assertTrue(out, out.contains("FD5BF72C0000D488992351820082000C"))
     }
+
+    // Value types and shapes that a quoted-string rule alone misses. Every value here is made up.
+
+    @Test
+    fun `a number under a sensitive key is masked, long by value and short in place`() {
+        val out = masked("""{"pin":123456,"HUName":"Android_6f01"}""", """{"pin":42}""", "later 123456 again")
+        assertEquals("""{"pin":"<id-1>","HUName":"Android_6f01"}""", out[0])
+        assertEquals("""{"pin":"<masked>"}""", out[1])
+        assertEquals("later <id-1> again", out[2])
+    }
+
+    @Test
+    fun `a boolean or null under a sensitive key is masked in place, the same words elsewhere stay`() {
+        val out = masked("""{"pwd":true,"music":true,"token":null,"tts":false}""")[0]
+        assertEquals("""{"pwd":"<masked>","music":true,"token":"<masked>","tts":false}""", out)
+    }
+
+    @Test
+    fun `everything inside an object or array under a sensitive key is masked, other keys stay`() {
+        val out = masked("""{"auth":{"x":1},"pwd":{"user":"carlos-99","list":["alpha-secret",5,false,{"deep":"inner-value"}]},"carBrand":"Geely"}""")[0]
+        listOf("carlos-99", "alpha-secret", "inner-value").forEach { assertFalse(it, out.contains(it)) }
+        assertEquals(
+            """{"auth":{"x":1},"pwd":{"user":"<id-1>","list":["<id-2>","<masked>","<masked>",{"deep":"<id-3>"}]},"carBrand":"Geely"}""",
+            out,
+        )
+    }
+
+    @Test
+    fun `a string value with an escaped quote is masked whole`() {
+        val line = """{"pwd":"a\"bcd-77","HUName":"Android_6f01"}"""
+        val out = masked(line, """plain text with a"bcd-77 in it""")
+        assertFalse(out[0], out[0].contains("bcd-77"))
+        assertEquals("""{"pwd":"<id-1>","HUName":"Android_6f01"}""", out[0])
+        // The plain form of the same value has the same placeholder.
+        assertEquals("plain text with <id-1> in it", out[1])
+    }
+
+    @Test
+    fun `a long token in an array inside other objects is masked`() {
+        val token = "t.0.k.e.n." + "ab.cd.".repeat(10)
+        val out = masked("""{"sessions":[{"id":7,"info":{"token":"$token","name":"x"}}]}""")[0]
+        assertFalse(out, out.contains("ab.cd."))
+        assertTrue(out, out.contains("\"id\":7") && out.contains("\"name\":\"x\""))
+    }
+
+    @Test
+    fun `the car fields that stay clear stay clear next to masked ones`() {
+        val out = masked("""{"CarType":"2CC","CarFactory":"003","HUFactory":"107","ProjectID":"FD5BF72C0000D488992351820082000C","CarName":"Family car","CarWidth":1760,"VIN":"LVVDB11B0AD000001","CarUUID":98765432101}""")[0]
+        listOf(
+            "\"CarType\":\"2CC\"", "\"CarFactory\":\"003\"", "\"HUFactory\":\"107\"", "\"ProjectID\":\"FD5BF72C0000D488992351820082000C\"",
+            "\"CarName\":\"Family car\"", "\"CarWidth\":1760",
+        ).forEach { assertTrue(it, out.contains(it)) }
+        assertFalse(out.contains("LVVDB11B0AD000001"))
+        assertFalse(out.contains("98765432101"))
+    }
+
+    @Test
+    fun `text that is not valid json still gets its numbers, booleans and escaped strings masked`() {
+        // A body cut in the middle: the end of the object is missing.
+        val out = masked("""QD RX {"pin":1234567,"pwd":true,"password":"x\"yz-12","CarType":"2CC","next":""")[0]
+        assertFalse(out, out.contains("1234567"))
+        assertFalse(out, out.contains("yz-12"))
+        assertTrue(out, out.contains("\"pwd\":\"<masked>\""))
+        assertTrue(out, out.contains("\"CarType\":\"2CC\""))
+    }
+
+    @Test
+    fun `a line that is already masked is not masked again`() {
+        val first = LogMasker("pxc-a1b2c3").collectAndMask("""{"pin":123456,"pwd":true,"HUID":"HU-7F3A9C21D4E5"}""")
+        val export = LogMasker()
+        export.collect(first)
+        assertEquals(0, export.size)
+        assertEquals(first, export.mask(first))
+    }
+
+    @Test
+    fun `a very long string value does not overflow the regex`() {
+        val long = "a b ".repeat(50_000)
+        val out = masked("""{"note":"$long","pin":"9035"}""")[0]
+        assertFalse(out.contains("9035"))
+    }
 }
+

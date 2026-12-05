@@ -72,4 +72,13 @@ class PxcLogTextTest {
         assertFalse(text, text.contains("ftp-secret-77"))
         assertTrue(text, Regex("<pxc-[0-9a-f]{6}-\\d+>").containsMatchIn(text))
     }
+
+    @Test
+    fun `numbers, booleans and nested values under a sensitive key are masked in a body`() {
+        val body = """{"btPin":4821,"pwd":false,"extra":{"token":["tok-5566778899"]},"HUName":"Android_6f01"}"""
+        val text = PxcLogText.preview(body.toByteArray(), verbose = false, mask = masker()::mask)
+        listOf("4821", "false", "tok-5566778899").forEach { assertFalse(it, text.contains(it)) }
+        assertTrue(text, text.contains("\"HUName\":\"Android_6f01\""))
+    }
 }
+

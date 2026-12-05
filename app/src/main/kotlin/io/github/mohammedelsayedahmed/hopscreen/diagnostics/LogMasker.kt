@@ -13,6 +13,13 @@ package io.github.mohammedelsayedahmed.hopscreen.diagnostics
  * everywhere: as text with a placeholder (`<id-1>`, the same value gives the same placeholder),
  * and inside hex dumps with `2A` bytes, so raw protocol dumps do not leak it.
  *
+ * A value under a sensitive key is masked whatever its type: a string (also with escaped quotes), a
+ * number, `true`, `false`, `null`, or an object or array with everything inside it ([JsonLeaves] reads
+ * valid JSON at any depth). A number, boolean or null is replaced in place by `"<masked>"` (or by the
+ * placeholder of a long number), because replacing `true` or `1` by value would hit the rest of the log.
+ * Text that is not valid JSON, for example a body that was cut, is covered by a regex for the
+ * values that sit right after a key.
+ *
  * Secrets and personal values (passwords, Wi-Fi names, names, e-mail addresses, phone numbers) are
  * masked at any length. Only for ID keys are short numbers skipped, because they are counters and
  * also show up in times. A value shorter than [WHOLE_TOKEN_BELOW] is replaced only as a whole
@@ -33,16 +40,25 @@ class LogMasker(
     }
 
     private val placeholders = LinkedHashMap<String, String>()
+    private var count = 0
     private var ordered: List<Masked>? = null
 
     fun collect(line: String) {
+        // Values under a key, at the top of the text: a string (with escapes), a number, true, false or null.
         JSON_FIELD.findAll(line).forEach {
-            val key = it.groupValues[1]
-            val value = it.groupValues[2]
+            val cls = keyClass(it.groupValues[1])
+            val string = it.groups[2]?.value
+            val scalar = it.groups[3]?.value
             when {
-                SECRET_KEY.matches(key) || OPAQUE_BLOB.matches(value) -> addSecret(value)
-                PIN_KEY.matches(key) -> if (value.length >= MIN_LENGTH) add(value)
-                PERSONAL_KEY.matches(key) -> addId(value, MIN_LENGTH)
+                string != null -> if (OPAQUE_BLOB.matches(string)) addSecret(string) else if (cls != null) collectString(cls, string)
+                scalar != null && cls != null -> collectScalar(cls, scalar)
+            }
+        }
+        // Values at any depth under a sensitive key, of any type: valid JSON only.
+        if ('{' in line || '[' in line) {
+            JsonLeaves.find(line, ::keyClass).forEach {
+                val text = line.substring(it.start, it.end)
+                if (it.isString) collectString(it.keyClass, text.substring(1, text.length - 1)) else collectScalar(it.keyClass, text)
             }
         }
         KEY_VALUE.findAll(line).forEach {
@@ -52,13 +68,61 @@ class LogMasker(
     }
 
     fun mask(line: String): String {
-        if (placeholders.isEmpty()) return line
-        var out = line
+        var out = maskScalars(line)
+        if (placeholders.isEmpty()) return out
         for (m in maskedValues()) {
             if (m.value in out) out = m.wholeToken?.replace(out, Regex.escapeReplacement(m.placeholder)) ?: out.replace(m.value, m.placeholder)
             if (m.hex in out) out = m.hexRegex.replace(out, m.hexMask)
         }
         return out
+    }
+
+    /**
+     * A number, `true`, `false` or `null` under a sensitive key is replaced where it stands, as a
+     * string (`"<id-3>"` when the number is a known value, else `"<masked>"`), so the line stays valid
+     * JSON. A boolean or a short number must not be replaced by value: that would hit every other
+     * `true` or `1` in the log.
+     */
+    private fun maskScalars(line: String): String {
+        if (':' !in line) return line
+        var out = line
+        if ('{' in out || '[' in out) {
+            JsonLeaves.find(out, ::keyClass).filter { !it.isString }.sortedByDescending { it.start }.forEach {
+                out = out.replaceRange(it.start, it.end, scalarPlaceholder(out.substring(it.start, it.end)))
+            }
+        }
+        // Text that is not valid JSON, for example a body cut in the middle.
+        return SCALAR_FIELD.replace(out) {
+            if (keyClass(it.groupValues[2]) == null) it.value else it.groupValues[1] + scalarPlaceholder(it.groupValues[3])
+        }
+    }
+
+    private fun scalarPlaceholder(text: String) = "\"" + (placeholders[text] ?: MASKED) + "\""
+
+    private fun keyClass(key: String): KeyClass? = when {
+        SECRET_KEY.matches(key) -> KeyClass.SECRET
+        PIN_KEY.matches(key) -> KeyClass.PIN
+        PERSONAL_KEY.matches(key) -> KeyClass.PERSONAL
+        else -> null
+    }
+
+    /** A string value under a key of [cls]. [raw] is the text as the line has it, with JSON escapes. */
+    private fun collectString(cls: KeyClass, raw: String) {
+        val plain = JsonLeaves.unescape(raw)
+        val forms = listOf(raw, plain).distinct()
+        when (cls) {
+            KeyClass.SECRET -> add(forms)
+            KeyClass.PIN -> if (plain.length >= MIN_LENGTH) add(forms)
+            KeyClass.PERSONAL -> if (plain.length >= MIN_LENGTH && !(plain.all { it.isDigit() } && plain.length < MIN_LENGTH_NUMBER)) add(forms)
+        }
+    }
+
+    /** A number, `true`, `false` or `null` under a key of [cls]: by value only when it is long enough to be an ID. */
+    private fun collectScalar(cls: KeyClass, text: String) {
+        if (text[0] != '-' && !text[0].isDigit()) return
+        val digits = text.count { it.isDigit() }
+        val min = if (cls == KeyClass.PERSONAL) MIN_LENGTH_NUMBER else MIN_LENGTH
+        if (digits >= min) add(listOf(text))
     }
 
     /** Collects the values in [line], then masks it: for a line that is written once and never seen again. */
@@ -68,20 +132,26 @@ class LogMasker(
     }
 
     /** How many different values are masked. */
-    val size: Int get() = placeholders.size
+    val size: Int get() = count
 
     /** A unique ID: a short number is a counter, not an ID, and it also shows up in times. */
     private fun addId(value: String, minLength: Int) {
         if (value.length < minLength || (value.all { it.isDigit() } && value.length < MIN_LENGTH_NUMBER)) return
-        add(value)
+        add(listOf(value))
     }
 
     /** A secret or a personal value: masked at any length. */
-    private fun addSecret(value: String) = add(value)
+    private fun addSecret(value: String) = add(listOf(value))
 
-    private fun add(value: String) {
-        if (value.isEmpty() || value in IGNORED || value in placeholders || PLACEHOLDER.matches(value)) return
-        placeholders[value] = "<$prefix-${placeholders.size + 1}>"
+    /** One value, written in one or more forms (with and without JSON escapes): all forms share one placeholder. */
+    private fun add(forms: List<String>) {
+        val known = forms.firstNotNullOfOrNull { placeholders[it] }
+        val placeholder = known ?: run {
+            val first = forms[0]
+            if (first.isEmpty() || first in IGNORED || PLACEHOLDER.matches(first)) return
+            "<$prefix-${++count}>"
+        }
+        forms.forEach { if (it.isNotEmpty() && it !in placeholders) placeholders[it] = placeholder }
         ordered = null
     }
 
@@ -101,7 +171,15 @@ class LogMasker(
         /** `serial=0x1b` in a protocol dump is a counter, not an ID; real serials are long. */
         const val MIN_LENGTH_KEY_VALUE = 6
         const val MIN_LENGTH_NUMBER = 6
-        val JSON_FIELD = Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]+)\"")
+        /**
+         * `"key": value` with a string value (escaped quotes allowed, group 2) or an unquoted one
+         * (a number, `true`, `false` or `null`, group 3). The string part is an unrolled loop, so a
+         * long value cannot overflow the regex stack.
+         */
+        val JSON_FIELD = Regex("\"(\\w+)\"\\s*:\\s*(?:\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"|(true|false|null|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?![\\w.]))")
+        /** An unquoted value under a key, for replacing in place (group 1 is the key and the colon, 2 the key, 3 the value). */
+        val SCALAR_FIELD = Regex("(\"(\\w+)\"\\s*:\\s*)(true|false|null|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?![\\w.])")
+        const val MASKED = "<masked>"
         /** JSON keys whose value is personal or identifies one unit. Model and type keys are not here on purpose. */
         val PERSONAL_KEY = Regex(
             "(?i)\\w*uuid|vin|\\w*chassis\\w*|\\w*serial\\w*|sn|\\w*imei\\w*|\\w*(mobile|phone)(num|number)\\w*|" +
@@ -133,6 +211,6 @@ class LogMasker(
                 "(?![0-9A-Fa-f])(?!:[0-9A-Fa-f]{2}(?![0-9A-Za-z]))",
         )
         // Android's placeholder addresses carry nothing personal.
-        val IGNORED = setOf("00:00:00:00:00:00", "02:00:00:00:00:00", "null", "unknown", "<unknown ssid>")
+        val IGNORED = setOf("00:00:00:00:00:00", "02:00:00:00:00:00", "null", "unknown", "<unknown ssid>", MASKED)
     }
 }

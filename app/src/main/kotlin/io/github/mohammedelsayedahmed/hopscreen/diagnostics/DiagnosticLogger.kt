@@ -2,7 +2,6 @@ package io.github.mohammedelsayedahmed.hopscreen.diagnostics
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.BufferedWriter
 import java.io.File
@@ -59,22 +58,6 @@ class DiagnosticLogger(
         error("FATAL on $threadName: ${throwable.stackTraceToString()}")
         write(context, LogCategory.ERROR, LogFormat.CRASH_TAG, "${LogFormat.CRASH_MARK}: ${throwable.javaClass.name} on $threadName")
         flushedCurrentFile(context)
-    }
-
-    /** Builds a share-sheet [Intent] for the current log file. */
-    fun shareLatestIntent(): Intent = shareFileIntent(latestLogFile())
-
-    fun shareFileIntent(file: File): Intent {
-        val uri: Uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file,
-        )
-        return Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
     }
 
     /**
