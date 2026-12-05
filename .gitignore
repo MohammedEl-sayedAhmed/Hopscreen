@@ -30,3 +30,7 @@ usbmon-*.log
 
 # raw device logcat dumps (contain car/device IDs)
 cl*.txt
+
+# the website build and the design review screenshots
+_site/
+.design/shots/
