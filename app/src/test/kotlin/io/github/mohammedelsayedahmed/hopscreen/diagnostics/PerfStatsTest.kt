@@ -30,4 +30,42 @@ class PerfStatsTest {
         assertEquals("AA 30fps/5200kbps", PerfStats.aaPart(30f, 5200f, 0f, 0f))
         assertEquals("AA 6fps/93kbps decoded 6fps", PerfStats.aaPart(6f, 93f, 6f, 0f))
     }
+
+    @Test
+    fun `the AA part ends with the totals, so one line gives decoded versus shown`() {
+        assertEquals(
+            "AA 30fps/5200kbps decoded 30fps shown 30fps | total decoded 5200 shown 5190 bunched 40",
+            PerfStats.aaPart(30f, 5200f, 30f, 30f, decodedTotal = 5200, shownTotal = 5190, bunchedTotal = 40),
+        )
+        // A device that reports no shown frames keeps the rest.
+        assertEquals(
+            "AA 30fps/5200kbps decoded 30fps | total decoded 5200 bunched 0",
+            PerfStats.aaPart(30f, 5200f, 30f, 0f, decodedTotal = 5200, shownTotal = 0, bunchedTotal = 0),
+        )
+    }
+
+    @Test
+    fun `the counter keeps a running total across windows`() {
+        val counter = FrameRateCounter()
+        for (i in 0..60) counter.record(100, now = 1_000L + i * 34L)
+        assertEquals(61L, counter.total)
+    }
+
+    @Test
+    fun `a decoder output less than 8 ms after the last one counts as bunched`() {
+        val counter = BunchCounter()
+        counter.record(100_000_000L)
+        counter.record(133_000_000L) // 33 ms later: normal
+        counter.record(134_000_000L) // 1 ms later: bunched
+        counter.record(141_999_999L) // 7.999 ms later: bunched
+        counter.record(150_000_000L) // exactly 8 ms later: not bunched
+        assertEquals(2L, counter.total)
+    }
+
+    @Test
+    fun `the first decoder output is never bunched`() {
+        val counter = BunchCounter()
+        counter.record(1L)
+        assertEquals(0L, counter.total)
+    }
 }
