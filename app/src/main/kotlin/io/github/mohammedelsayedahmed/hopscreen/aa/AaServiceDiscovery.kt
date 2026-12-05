@@ -271,7 +271,7 @@ object AaServiceDiscovery {
 
     /**
      * Serialized `ServiceDiscoveryResponse`. Deliberately minimal: a video
-     * sink and an input source, which is what the CarAALink path needs. Audio
+     * sink and an input source, which is what Hopscreen needs. Audio
      * and sensor channels are omitted rather than guessed at — add them from
      * the protos when there is evidence they are needed.
      */
