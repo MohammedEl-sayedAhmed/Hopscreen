@@ -77,6 +77,8 @@ interface MirrorHost {
     fun onDataStreamOpen(stream: MirrorStream)
     fun onDataStreamClosed(stream: MirrorStream)
     fun onFrameRequested(stream: MirrorStream)
+    /** The car said who it is (QDLink `CAR_INFO`). */
+    fun onCarCodes(codes: dev.caraalink.car.CarCodes) {}
 }
 
 private fun req(type: Int, body: ByteArray?): ByteArray {

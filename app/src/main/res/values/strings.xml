@@ -39,6 +39,17 @@
     <string name="home_needs_tap_body">Its server is off. One tap fixes it.</string>
     <string name="home_connected_title">Connected</string>
     <string name="home_connected_body">Android Auto is on your car screen.</string>
+    <string name="home_connecting_to">Connecting to %1$s…</string>
+    <string name="car_confirm_question">Is this your car?</string>
+    <string name="car_confirm_yes">Yes</string>
+    <string name="car_confirm_change">Change</string>
+    <string name="car_name_change">Change car name</string>
+    <string name="car_name_add">Name this car</string>
+    <string name="car_name_title">Car name</string>
+    <string name="car_name_label">Name</string>
+    <string name="car_name_save">Save</string>
+    <string name="car_name_cancel">Cancel</string>
+    <string name="car_name_use_car">Use the name from the car</string>
     <string name="row_server">Android Auto server</string>
     <string name="row_car">Car</string>
     <string name="state_running">Running</string>
@@ -88,6 +99,8 @@
     <string name="fgs_stop">Stop</string>
     <string name="fgs_connected_wireless">Connected wirelessly to %1$s</string>
     <string name="fgs_reconnecting_wireless">Reconnecting to %1$s…</string>
+    <string name="fgs_connecting_named">Connecting to %1$s…</string>
+    <string name="fgs_connected_named">Connected to %1$s</string>
     <string name="wireless_open_to_reconnect">Open Hopscreen to reconnect to %1$s</string>
     <string name="ring_searching">Searching</string>
     <string name="ring_connecting">Connecting</string>

@@ -1,6 +1,17 @@
 package dev.caraalink.ui
 
 import dev.caraalink.diagnostics.tracked
+import dev.caraalink.diagnostics.ActivityLog
+import dev.caraalink.car.CarIdentityFinder
+import dev.caraalink.connection.CarIdentity
+import dev.caraalink.connection.ConnectionPhase
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -140,6 +151,11 @@ fun HomeContent(
     val carConnected = connection.phase.isCarConnected()
     val state = homeState(serverRunning, carConnected, connection.wireless)
     val carName = connection.carName ?: searchName ?: stringResource(R.string.state_connected)
+    var editingName by remember { mutableStateOf(false) }
+    val identity = connection.carIdentity
+    if (editingName && identity != null) {
+        CarNameDialog(connection.carName, identity) { editingName = false }
+    }
 
     Column(
         Modifier
@@ -171,7 +187,7 @@ fun HomeContent(
                 modifier = Modifier.semantics { contentDescription = "$caption: $shown" },
             )
             Spacer(Modifier.height(20.dp))
-            StatusCard(state, connection, carName, searchName, serverRunning, carConnected)
+            StatusCard(state, connection, carName, searchName, serverRunning, carConnected) { editingName = true }
             Spacer(Modifier.height(16.dp))
         }
         }
@@ -179,7 +195,7 @@ fun HomeContent(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HomeActions(state, connection, onOpenNearby)
+            HomeActions(state, connection, onOpenNearby) { editingName = true }
             SendLogsLink("home.send_logs")
             Byline(Modifier.padding(top = 4.dp))
         }
@@ -196,12 +212,15 @@ private fun StatusCard(
     searchName: String?,
     serverRunning: Boolean,
     carConnected: Boolean,
+    onChangeName: () -> Unit,
 ) {
     val context = LocalContext.current
+    // On a cable the car counts as connected from the first message, before Android Auto shows.
+    val starting = state == HomeState.CONNECTED && connection.phase == ConnectionPhase.ATTACHED
     val title = when (state) {
         HomeState.READY -> stringResource(R.string.home_ready_title)
         HomeState.NEEDS_TAP -> stringResource(R.string.home_needs_tap_title)
-        HomeState.CONNECTED -> carName
+        HomeState.CONNECTED -> connection.carName?.takeIf { starting }?.let { stringResource(R.string.home_connecting_to, it) } ?: carName
         HomeState.SEARCHING, HomeState.CONNECTING -> searchName ?: stringResource(R.string.nearby_your_car)
         HomeState.NOT_FOUND -> if (connection.wireless == WirelessPhase.FAILED) {
             stringResource(R.string.home_failed_title, searchName ?: "")
@@ -213,7 +232,7 @@ private fun StatusCard(
     val body = when (state) {
         HomeState.READY -> R.string.home_ready_body
         HomeState.NEEDS_TAP -> R.string.home_needs_tap_body
-        HomeState.CONNECTED -> R.string.home_connected_body
+        HomeState.CONNECTED -> if (starting) R.string.home_connecting_body else R.string.home_connected_body
         HomeState.SEARCHING -> R.string.home_searching_body
         HomeState.CONNECTING -> R.string.home_connecting_body
         HomeState.NOT_FOUND -> R.string.home_not_found_body
@@ -225,6 +244,12 @@ private fun StatusCard(
         Text(title, color = Dash.Text, fontSize = 22.sp, lineHeight = 28.sp, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
         Text(stringResource(body), color = Dash.Secondary, fontSize = 15.sp, lineHeight = 21.sp)
+        val identity = connection.carIdentity
+        val name = connection.carName
+        if (state == HomeState.CONNECTED && identity != null && !identity.confirmed && name != null) {
+            Spacer(Modifier.height(16.dp))
+            CarConfirmTile(name, onYes = { CarIdentityFinder.confirm(context) }, onChange = onChangeName)
+        }
         if (state == HomeState.NEEDS_TAP) {
             Spacer(Modifier.height(16.dp))
             MenuHint(stringResource(R.string.menu_start_server))
@@ -278,12 +303,20 @@ private fun StatusCard(
 
 /** The main and secondary actions; each state offers its own next step. */
 @Composable
-private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpenNearby: () -> Unit) {
+private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpenNearby: () -> Unit, onChangeName: () -> Unit) {
     val context = LocalContext.current
     when (state) {
         HomeState.READY -> PrimaryButton(stringResource(R.string.home_connect_wireless), "home.connect_wireless", onOpenNearby)
         HomeState.SEARCHING, HomeState.CONNECTING -> DashLink(stringResource(R.string.home_use_another_car), "home.use_another_car", onClick = onOpenNearby)
-        HomeState.CONNECTED -> if (connection.link == CarLink.WIRELESS) DashLink(stringResource(R.string.home_disconnect), "home.disconnect") { stopLink(context) }
+        HomeState.CONNECTED -> {
+            // Once the driver answered "Is this your car?", the name stays one tap away.
+            val identity = connection.carIdentity
+            if (identity != null && identity.confirmed) {
+                val label = if (connection.carName != null) R.string.car_name_change else R.string.car_name_add
+                DashLink(stringResource(label), "home.car_name_change", onClick = onChangeName)
+            }
+            if (connection.link == CarLink.WIRELESS) DashLink(stringResource(R.string.home_disconnect), "home.disconnect") { stopLink(context) }
+        }
         HomeState.NEEDS_TAP -> PrimaryButton(stringResource(R.string.open_aa), "home.open_android_auto", { AndroidAutoServer.openSettings(context) })
         HomeState.NOT_FOUND -> {
             PrimaryButton(stringResource(R.string.home_try_again), "home.try_again", { retryWireless(context, connection) })
@@ -332,3 +365,78 @@ private fun SuggestionTile(name: String, onClick: () -> Unit) {
         Text(stringResource(R.string.home_found_nearby, name), color = Dash.Text, fontSize = 15.sp)
     }
 }
+
+/** "Is this your car?" under the status, the first time the app names a car. It never holds up the link. */
+@Composable
+private fun CarConfirmTile(name: String, onYes: () -> Unit, onChange: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Dash.Raised).padding(14.dp)) {
+        Text(stringResource(R.string.car_confirm_question), color = Dash.Secondary, fontSize = 14.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(name, color = Dash.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(stringResource(R.string.car_confirm_yes), "home.car_confirm_yes", onYes, Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.car_confirm_change), "home.car_confirm_change", onChange, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The driver's own name for this car; an empty name goes back to the name from the car. */
+@Composable
+private fun CarNameDialog(current: String?, identity: CarIdentity, onDone: () -> Unit) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf(current.orEmpty()) }
+    LaunchedEffect(Unit) { ActivityLog.dialog("car_name") }
+    AlertDialog(
+        onDismissRequest = {
+            ActivityLog.dialog("car_name", "cancel")
+            onDone()
+        },
+        containerColor = Dash.Tile,
+        titleContentColor = Dash.Text,
+        textContentColor = Dash.Secondary,
+        title = { Text(stringResource(R.string.car_name_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(MAX_CAR_NAME) }, // tap logged by Save and Cancel; typed text is never logged
+                    label = { Text(stringResource(R.string.car_name_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Dash.Text,
+                        unfocusedTextColor = Dash.Text,
+                        focusedBorderColor = Dash.Text,
+                        unfocusedBorderColor = Dash.Dim,
+                        focusedLabelColor = Dash.Secondary,
+                        unfocusedLabelColor = Dash.Muted,
+                        cursorColor = Dash.Text,
+                    ),
+                )
+                if (identity.fromUser) {
+                    Spacer(Modifier.height(8.dp))
+                    DashLink(stringResource(R.string.car_name_use_car), "home.car_name_use_car") {
+                        CarIdentityFinder.setUserName(context, null)
+                        onDone()
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            // Typed text is personal, so only its length goes to the log.
+            TextButton(onClick = tracked("home.car_name_save", "name_length=${text.trim().length}") {
+                CarIdentityFinder.setUserName(context, text)
+                onDone()
+            }) { Text(stringResource(R.string.car_name_save), color = Dash.Text) }
+        },
+        dismissButton = {
+            TextButton(onClick = tracked("home.car_name_cancel", action = onDone)) {
+                Text(stringResource(R.string.car_name_cancel), color = Dash.Secondary)
+            }
+        },
+    )
+}
+
+private const val MAX_CAR_NAME = 40
