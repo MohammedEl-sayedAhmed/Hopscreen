@@ -206,7 +206,7 @@ html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%
 .ring .mark-s { fill: #f4f4f5; fill-opacity: 0.45; }
 .ring .mark-d { stroke: #f4f4f5; stroke-width: 6; stroke-linecap: round; fill: none; }
 @media (prefers-reduced-motion: no-preference) {
-  /* the one motion, as in the app: the arc turns three times, then rests */
+  /* the ring's motion, as in the app: the arc turns three times, then rests (the link's arrows keep flowing) */
   .spin { transform-origin: 50px 50px; animation: turn 1100ms linear 3; }
 }
 @keyframes turn { to { transform: rotate(360deg); } }

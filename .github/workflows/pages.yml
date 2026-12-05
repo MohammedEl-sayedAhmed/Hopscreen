@@ -17,10 +17,14 @@ on:
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
+      - "README.md"
+      - "docs/logo.svg"
   pull_request:
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
+      - "README.md"
+      - "docs/logo.svg"
   release:
     types: [published]
   workflow_dispatch:

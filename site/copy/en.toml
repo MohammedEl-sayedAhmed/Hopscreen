@@ -55,7 +55,7 @@ also = "also called EasyConnection"
 
 [cars]
 title = "Will it work in my car?"
-intro = "Hopscreen has no car results of its own yet. Owners have reported its car link working on these cars."
+intro = "Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have reported its car link working on the other cars in this list."
 working = "Reported working"
 emgrand27 = "Geely Emgrand 2027"
 emgrand27_where = "Tested with Hopscreen, December 2026"

@@ -8,7 +8,7 @@ Mode: balanced (a product page: an asymmetric hero and one rich moment; calm chr
 
 - Product: a free, open-source Android app; the site says what it does, which cars work, how to get it and what to do when it fails.
 - Character: matter-of-fact, instrument-like, quiet. A compass needle on near-black. Tight display type, mono labels, hairlines.
-- World: the dashboard. The car screen's own status page ("Starting Android Auto…", the ring and the turning needle) is the world; the page borrows its ring, its dark glass and its one motion.
+- World: the dashboard. The car screen's own status page ("Starting Android Auto…", the ring and the turning needle) is the world; the page borrows its ring, its dark glass and its motion (the arc turns three times and rests; the link's arrows keep flowing).
 - Moments: one. The hero's link: the phone, the three links (cable, Wi-Fi Direct, touches back) and the car screen with the brand ring. Everything else stays calm.
 - Signature: the white needle in its ring, drawn in code, turning three times and resting.
 

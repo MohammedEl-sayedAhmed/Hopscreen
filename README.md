@@ -21,7 +21,7 @@ If Hopscreen works in your car, star this repo. It helps other owners find it.
 
 ## Will it work in my car?
 
-Hopscreen has no car results of its own yet. Owners have reported its car link working on these cars:
+Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have reported its car link working on the other cars in this list:
 
 - **Reported working:** 2027 Geely Emgrand (QDLink over cable; tested with Hopscreen, December 2026), 2026 Geely Emgrand (Egypt, head unit EC-KY-4350; CarbitLink over cable and wireless, QDLink over cable), Geely Atlas Pro 2023 (CarbitLink, cable), Livan X3 Pro (CarbitLink), Chery Tiggo 8 (QDLink), BAIC BJ30, Changan CS35 Plus, and one other CarbitLink head unit over cable.
 - **Likely to work:** cars from Geely, Chery, Jetour, BAIC, JAC, GAC and Proton whose screen has CarbitLink, EasyConnection or a "phone link" app. This list comes from adapter listings and owner guides, not from our own tests.

@@ -630,6 +630,34 @@ class SiteTest(unittest.TestCase):
 
     # ---- head: title, description, cards ----------------------------------------------------------------------
 
+    def test_every_page_allows_only_its_own_files(self):
+        """A Content-Security-Policy right after the charset lets a page load only the site's own files, and no page
+        has an inline script, a style block, a style attribute or an event handler that the policy would block."""
+        for state, page, root, errors in self.each_page():
+            with self.subTest(state=state, page=page):
+                (head,) = root.find(lambda n: n.tag == "head")
+                metas = [n for n in head.children if isinstance(n, Node) and n.tag == "meta"]
+                self.assertEqual(metas[0].attrs.get("charset"), "utf-8")
+                self.assertEqual(metas[1].attrs.get("http-equiv"), "Content-Security-Policy")
+                policy = [part.strip() for part in metas[1].attrs["content"].split(";")]
+                for rule in ("default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"):
+                    self.assertIn(rule, policy)
+                self.assertFalse([p for p in policy if "unsafe" in p or "*" in p or "http" in p])
+                for node in root.iter():
+                    self.assertNotEqual(node.tag, "style")
+                    self.assertFalse(node.tag == "script" and "src" not in node.attrs, "an inline script")
+                    self.assertNotIn("style", node.attrs)
+                    self.assertFalse([a for a in node.attrs if a.startswith("on")], f"an event handler on <{node.tag}>")
+
+    def test_the_cars_intro_agrees_with_the_list(self):
+        """The car tested with Hopscreen is named in the intro, so the intro never says there are no results."""
+        for lang in LANGS:
+            with self.subTest(lang=lang):
+                self.assertIn("Hopscreen", self.copy[lang]["cars.emgrand27_where"])
+                self.assertIn("Emgrand", self.copy[lang]["cars.intro"])
+                self.assertIn("2027", self.copy[lang]["cars.intro"])
+        self.assertNotIn("no car results", self.copy["en"]["cars.intro"])
+
     def test_title_description_and_share_card_on_every_page(self):
         for kind in KINDS:
             for lang in LANGS:
@@ -976,7 +1004,7 @@ class SiteTest(unittest.TestCase):
         self.assertRegex(guarded, r"animation\s*:\s*turn\s+1100ms\s+linear\s+3")
         # the script moves nothing either
         self.assertNotRegex(self.js, r"setInterval|requestAnimationFrame|\.animate\(|setTimeout")
-        # the one motion is the ring's arc: exactly one element spins
+        # the ring's arc is the only element that spins
         self.assertEqual(len(self.home["en"].find(lambda n: "spin" in n.classes())), 1)
 
     def test_a_footer_link_never_wraps_alone(self):
@@ -1004,6 +1032,9 @@ class SiteTest(unittest.TestCase):
                 with self.subTest(event=event, source=source):
                     self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
             self.assertTrue(any(fnmatch.fnmatch(".github/workflows/pages.yml", p) for p in patterns))
+            for source in ("README.md", "docs/logo.svg"):  # the tests read these two from outside site/
+                with self.subTest(event=event, source=source):
+                    self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
         self.assertIn("\n  workflow_dispatch:\n", workflow)
         self.assertIn("branches: [main]", workflow)
         self.assertIn('python -m unittest discover -s site/tests -v', workflow)

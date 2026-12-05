@@ -2,7 +2,7 @@ You are the creative director of a top design studio, reviewing a design as scre
 
 Screenshots: desktop (1440x900) above the fold and full page, mobile (390x844) above the fold and full page, in English and in Arabic (right to left): the paths are listed in the message that sends you this prompt.
 
-Context: this is the landing page of Hopscreen, a free open-source Android app that brings Android Auto to cars whose screen only supports CarbitLink or QDLink phone mirroring. The audience is car owners in Egypt and the region. Intended intensity: balanced (a product page with one rich moment and calm chrome elsewhere). Its brand is strictly monochrome: white on near-black #111214, a compass-needle mark in a ring, no hue at all. Judge it as that kind of design, not against a different one. Logos of other companies are missing on purpose (their names show in type).
+Context: this is the landing page of Hopscreen, a free open-source Android app that brings Android Auto to cars whose screen only supports CarbitLink or QDLink phone mirroring. The audience is car owners in Egypt and the region. Intended intensity: balanced (a product page with one rich moment and calm chrome elsewhere). Its brand is strictly monochrome: white on near-black #111214, a compass-needle mark in a ring, no hue at all. Judge it as that kind of design, not against a different one. Car-maker logos show as single-colour marks in the car list, with each name in type beside it.
 
 Do the following, in order:
 1. AESTHETIC: Name the aesthetic this design is going for in a few words, and what it wants the viewer to feel.

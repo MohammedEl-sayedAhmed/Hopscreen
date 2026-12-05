@@ -291,7 +291,7 @@ def download(rel, words):
     if rel["sha256"]:
         rows.append(f'<div><dt>{words["dl.sha"]}</dt><dd><code lang="en" dir="ltr" translate="no">{rel["sha256"]}</code></dd></div>')
     return (f'<p class="big"><span lang="en" dir="ltr" translate="no">Hopscreen {rel["version"]}</span></p><p>{words["dl.with_text"]}</p>\n'
-            f'<div class="actions"><a class="btn" href="{rel["url"]}">{words["dl.get"]}</a></div>',
+            f'<div class="actions"><a class="btn" href="{html.escape(rel["url"])}">{words["dl.get"]}</a></div>',
             f'<dl class="file">{"".join(rows)}</dl>')
 
 
@@ -375,7 +375,7 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
                                          for n in PRELOAD[lang]),
                       stage=stage(w), kebab=kebab(w), chevron=chevron(), releases_url=LATEST,
                       download=statement, download_file=details,
-                      header_get=f'<a class="pill get" href="{rel["url"]}">{w["dl.get"]}</a>' if rel else "",
+                      header_get=f'<a class="pill get" href="{html.escape(rel["url"])}">{w["dl.get"]}</a>' if rel else "",
                       **{f"logo.{slot}": logo(slot, files, root) for slot in LOGOS})
         values["content"] = fill(templates[kind], values)
         target = out / page
