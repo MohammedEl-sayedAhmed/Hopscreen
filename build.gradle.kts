@@ -13,6 +13,8 @@ buildscript {
             classpath("org.bouncycastle:bcpkix-jdk18on:1.85")
             classpath("org.bouncycastle:bcutil-jdk18on:1.85")
             classpath("org.jdom:jdom2:2.0.6.1") // GHSA-2363-cqg2-863c
+            classpath("org.apache.commons:commons-lang3:3.18.0") // GHSA-j288-q9x7-2f5v
+            classpath("org.apache.httpcomponents:httpclient:4.5.14") // GHSA-7r82-7xv7-xcpj
         }
     }
 }
@@ -38,6 +40,8 @@ subprojects {
                 "org.bouncycastle:bcpkix-jdk18on:1.85",
                 "org.bouncycastle:bcutil-jdk18on:1.85",
                 "org.jdom:jdom2:2.0.6.1",
+                "org.apache.commons:commons-lang3:3.18.0",
+                "org.apache.httpcomponents:httpclient:4.5.14",
             ).map { this@subprojects.dependencies.constraints.create(it) },
         )
     }
