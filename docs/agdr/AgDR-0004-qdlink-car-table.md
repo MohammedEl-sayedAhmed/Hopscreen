@@ -52,6 +52,6 @@ Which QDLink app to trust:
 ## Artifacts
 
 - Issue #58, PR #59
-- `app/src/main/kotlin/dev/caraalink/car/QdlinkCarTable.kt`, `CarNames.kt`, `CarIdentityFinder.kt`
+- `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/car/QdlinkCarTable.kt`, `CarNames.kt`, `CarIdentityFinder.kt`
 - `app/src/main/AndroidManifest.xml` (`<queries>`)
-- `app/src/test/kotlin/dev/caraalink/car/CarNamesTest.kt`
+- `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/car/CarNamesTest.kt`
