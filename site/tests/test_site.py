@@ -952,16 +952,24 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in files if p.name.rsplit("-", 1)[0] == slot), [f"{slot}-dark.svg", f"{slot}-white.svg"])
 
     def test_nothing_moves_unless_the_reader_allows_it(self):
-        """Every animation, and smooth scrolling, sits inside prefers-reduced-motion: no-preference, ends after a few
-        turns (never infinite) and stays under five seconds in all."""
+        """Every animation, and smooth scrolling, sits inside prefers-reduced-motion: no-preference. The ring's arc ends after
+        a few turns and stays under five seconds in all. One animation may loop for ever, by the owner's decision (it fails
+        WCAG 2.2.2, which DESIGN.md says): the flow on the hero arrows, and nothing else."""
         css = strip_comments(self.css)
-        self.assertNotRegex(css, r"infinite|Infinity|@keyframes\s+\w+\s*\{[^}]*\{[^}]*\}[^}]*\}\s*[^@]*animation-iteration-count")
+        self.assertNotRegex(css, r"Infinity|animation-iteration-count")
         blocks = re.findall(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S)
         guarded = "".join(blocks)
         self.assertTrue(guarded)
         outside = css
         for block in blocks:
             outside = outside.replace(block, "")
+        # the endless animation: only in the guard, and only on the arrow layer
+        self.assertNotIn("infinite", outside, "an endless animation outside prefers-reduced-motion: no-preference")
+        endless = re.findall(r"([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}", guarded)
+        self.assertEqual([selector.strip() for selector in endless], [".ln::before"], "an endless animation on something other than the arrow layer")
+        self.assertNotIn(".ln::before", outside, "the arrow layer is drawn outside the guard, so reduced motion would still show it")
+        self.assertNotIn("flow-x", re.sub(r"@keyframes flow-x \{[^\n]*\n", "", outside))
+        self.assertIn("flow-y", guarded)
         self.assertNotRegex(outside, r"animation\s*:|animation-name|scroll-behavior\s*:\s*smooth|transition\s*:")
         for duration, count in re.findall(r"animation\s*:\s*\w+\s+(\d+)ms\s+\w+\s+(\d+)\s*;", guarded):
             self.assertLessEqual(int(duration) * int(count), 5000)

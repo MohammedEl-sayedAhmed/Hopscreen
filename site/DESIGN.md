@@ -205,7 +205,12 @@ The logo's dash (48px by 6px, rounded) opens each section's headline, and the st
 
 ## Motion
 
-One motion: the arc in the ring on the car screen turns three times, then rests, as in the app. It runs only when the reader has not asked for reduced motion.
+Two motions, both off when the reader has asked for reduced motion (`prefers-reduced-motion`):
+
+- The arc in the ring on the car screen turns three times, then rests, as in the app.
+- The dashes on the hero arrows flow all the time: the video from the phone to the car (USB and Wi-Fi Direct), and the touches from the car back to the phone. There is no pause button.
+
+**Owner's decision: the continuous arrow flow does not meet WCAG 2.2.2 (Pause, Stop, Hide).** The owner chose it knowingly, after seeing three options side by side (a flow that stops after 5 seconds, a flow with a pause button, and this one). With reduced motion on, the lines show their static look. The tests allow one endless animation only: the arrow layer, only inside the reduced-motion guard. Every other animation, the ring included, must end after a few turns.
 
 ## Third-party logos
 

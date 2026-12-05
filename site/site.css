@@ -230,6 +230,25 @@ html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%
 }
 @media (max-width: 699px) { .stage { margin-top: 36px; } }
 
+/* the arrows: dashes flow all the time, the video from the phone to the car (USB and Wi-Fi Direct) and the touches from
+   the car back to the phone. A layer on each line cuts moving gaps in it, in the ink colour. It exists only for readers
+   who have not asked for reduced motion, so with reduced motion the lines show their static look above. */
+.link { --d: 1; }
+.link.back { --d: -1; }
+html[dir="rtl"] .link { --d: -1; }
+html[dir="rtl"] .link.back { --d: 1; }
+@keyframes flow-x { to { background-position-x: calc(22px * var(--d)); } }
+@keyframes flow-y { to { background-position-y: calc(22px * var(--d)); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ln::before { content: ""; position: absolute; top: -2px; inset-inline-start: 0; inset-inline-end: 12px; height: 2px; background: repeating-linear-gradient(to right, transparent 0 14px, #111214 14px 22px); background-size: 22px 2px; pointer-events: none; animation: flow-x 420ms linear infinite; }
+  .link.wifi .ln { border-top-style: solid; }
+  @media (max-width: 899px) {
+    .ln::before { top: 0; bottom: 12px; height: auto; width: 2px; inset-inline-start: -2px; inset-inline-end: auto; background: repeating-linear-gradient(to bottom, transparent 0 14px, #111214 14px 22px); background-size: 2px 22px; animation-name: flow-y; }
+    .link.back .ln::before { top: 12px; bottom: 0; }
+    .link.wifi .ln { border-top-style: none; border-inline-start-style: solid; }
+  }
+}
+
 /* sections */
 .sec { padding: 104px 0; border-top: 1px solid var(--line); }
 .sec-head { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px var(--gutter); align-items: end; margin-bottom: 56px; }
