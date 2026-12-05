@@ -294,5 +294,54 @@ class LogMaskerTest {
         assertEquals("""{"pwd":"<masked>"}""", out[3])
         assertEquals("""x "pwd":"<masked>", cut""", out[4])
     }
+
+    @Test
+    fun `a sensitive key written with unicode escapes is found, at export and at write time`() {
+        // "\u0070wd" is pwd, "bt\u004eame" is btName, "\u0070in" is pin, "tok\u0065n" is token.
+        val lines = listOf(
+            """{"\u0070wd":"secret-77x","bt\u004eame":"Sara's car","k":1}""",
+            """{"data":{"\u0070wd":true,"\u0070in":123456,"tok\u0065n":["tok-5566778899"]}}""",
+            """{"\u0070wd":{"user":"carlos-99"}}""",
+        )
+        val forbidden = listOf("secret-77x", "Sara's car", "123456", "tok-5566778899", "carlos-99", "true")
+        val export = masked(*lines.toTypedArray()).joinToString("\n")
+        forbidden.forEach { assertFalse("export: $it", export.contains(it)) }
+        val writeTime = LogMasker("pxc-a1b2c3").let { m -> lines.joinToString("\n") { m.collectAndMask(it) } }
+        forbidden.forEach { assertFalse("write time: $it", writeTime.contains(it)) }
+        assertTrue(export, export.contains("\"k\":1"))
+    }
+
+    @Test
+    fun `a short secret is masked in place, in a hex dump and in url user info, never as a word elsewhere`() {
+        val out = masked(
+            """{"pwd":"482","CarWidth":482}""",
+            "RX (6 bytes): 00 01 34 38 32 7F | ..482.",
+            "open https://admin:482@car.local/path and ftp://482@host and the 482 stays",
+            """{"CarWidth":482,"count":482}""",
+            "width 482 height 482",
+        )
+        assertEquals("""{"pwd":"<masked>","CarWidth":482}""", out[0])
+        assertEquals("RX (6 bytes): 00 01 2A 2A 2A 7F | ..482.", out[1])
+        assertEquals("open https://admin:<id-1>@car.local/path and ftp://<id-1>@host and the 482 stays", out[2])
+        assertEquals("""{"CarWidth":482,"count":482}""", out[3])
+        assertEquals("width 482 height 482", out[4])
+    }
+
+    @Test
+    fun `a secret of one or two characters is not looked for in hex dumps`() {
+        val out = masked("""{"pwd":"1"}""", "dump 31 32 33 and 31")
+        assertEquals("dump 31 32 33 and 31", out[1])
+    }
+
+    @Test
+    fun `token keys are secrets, except the type and the lifetime of a token`() {
+        val line = """{"tokenValue":"v-11223344","accessToken":"a-55667788","refresh_token":"r-99001122","tokenSecret":"s-33445566",""" +
+            """"tokenType":"Bearer-kind","tokenTtl":3600,"tokenExpiry":"2026-12-05","token_type":"Bearer-kind","tokenExpiresIn":3600}"""
+        val out = masked(line)[0]
+        listOf("v-11223344", "a-55667788", "r-99001122", "s-33445566").forEach { assertFalse(it, out.contains(it)) }
+        listOf(
+            "\"tokenType\":\"Bearer-kind\"", "\"tokenTtl\":3600", "\"tokenExpiry\":\"2026-12-05\"", "\"token_type\":\"Bearer-kind\"", "\"tokenExpiresIn\":3600",
+        ).forEach { assertTrue(it, out.contains(it)) }
+    }
 }
 

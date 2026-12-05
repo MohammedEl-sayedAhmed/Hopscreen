@@ -80,10 +80,15 @@ class LogMasker(
 
     fun mask(line: String): String {
         var out = maskScalars(line)
-        if (placeholders.isEmpty()) return out
-        for (m in maskedValues()) {
-            if (m.value in out) out = m.wholeToken?.replace(out, Regex.escapeReplacement(m.placeholder)) ?: out.replace(m.value, m.placeholder)
-            if (m.hex in out) out = m.hexRegex.replace(out, m.hexMask)
+        if (placeholders.isNotEmpty()) {
+            for (m in maskedValues()) {
+                if (m.value in out) out = m.wholeToken?.replace(out, Regex.escapeReplacement(m.placeholder)) ?: out.replace(m.value, m.placeholder)
+                if (m.hex in out) out = m.hexRegex.replace(out, m.hexMask)
+            }
+        }
+        for (m in shortValues()) {
+            if (m.hex != null && m.hex in out) out = m.hexRegex!!.replace(out, m.hexMask)
+            if ("://" in out && '@' in out) out = m.userInfo.replace(out) { it.groupValues[1] + placeholderOf(m.slot) }
         }
         return out
     }
@@ -111,7 +116,7 @@ class LogMasker(
             when {
                 cls == null -> it.value
                 scalar != null -> it.groupValues[1] + scalarPlaceholder(scalar)
-                string != null && cls == KeyClass.SECRET && isCommon(JsonLeaves.unescape(string)) -> it.groupValues[1] + "\"" + MASKED + "\""
+                string != null && cls != KeyClass.PERSONAL && isCommon(JsonLeaves.unescape(string)) -> it.groupValues[1] + "\"" + MASKED + "\""
                 else -> it.value
             }
         }
@@ -121,7 +126,7 @@ class LogMasker(
     private fun inPlace(text: String, leaf: JsonLeaves.Leaf): Boolean {
         if (!leaf.isString) return true
         val plain = JsonLeaves.unescape(text.substring(leaf.start + 1, leaf.end - 1))
-        return leaf.keyClass == KeyClass.SECRET && plain.isNotEmpty() && isCommon(plain)
+        return leaf.keyClass != KeyClass.PERSONAL && plain.isNotEmpty() && isCommon(plain)
     }
 
     /** A value that appears all over a log by chance: it is never replaced by value. */
@@ -130,7 +135,7 @@ class LogMasker(
     private fun scalarPlaceholder(text: String) = "\"" + (placeholders[text] ?: MASKED) + "\""
 
     /** True when [line] holds a key of a sensitive class. The class of each key is remembered, so a log of the same few keys costs one lookup per key. */
-    private fun hasSensitiveKey(line: String): Boolean = KEY_ONLY.findAll(line).any { keyClass(it.groupValues[1]) != null }
+    private fun hasSensitiveKey(line: String): Boolean = KEY_ONLY.findAll(line).any { keyClass(JsonLeaves.unescape(it.groupValues[1])) != null }
 
     /** The class of each key seen so far; a key with no class is stored as null, so it is not worked out again. */
     private val keyClasses = HashMap<String, KeyClass?>()
@@ -164,8 +169,7 @@ class LogMasker(
         val plain = JsonLeaves.unescape(raw)
         val forms = listOf(raw, plain).distinct()
         when (cls) {
-            KeyClass.SECRET -> if (!isCommon(plain)) add(forms)
-            KeyClass.PIN -> if (plain.length >= MIN_LENGTH) add(forms)
+            KeyClass.SECRET, KeyClass.PIN -> if (isCommon(plain)) addShort(forms) else add(forms)
             KeyClass.PERSONAL -> if (plain.length >= MIN_LENGTH && !(plain.all { it.isDigit() } && plain.length < MIN_LENGTH_NUMBER)) add(forms)
         }
     }
@@ -175,7 +179,7 @@ class LogMasker(
         if (text[0] != '-' && !text[0].isDigit()) return
         val digits = text.count { it.isDigit() }
         val min = if (cls == KeyClass.PERSONAL) MIN_LENGTH_NUMBER else MIN_LENGTH
-        if (digits >= min) add(listOf(text))
+        if (digits >= min) add(listOf(text)) else if (cls != KeyClass.PERSONAL) addShort(listOf(text))
     }
 
     /** Collects the values in [line], then masks it: for a line that is written once and never seen again. */
@@ -208,6 +212,38 @@ class LogMasker(
         ordered = null
     }
 
+    /**
+     * A secret that is too short or too common to replace as a word (`482`, `true`) is still masked
+     * in the two places where a match is no false hit: bytes of it in a hex dump (from 3 characters
+     * on) and URL user info (`scheme://user:SECRET@host`, `scheme://SECRET@host`).
+     */
+    private val shortSecrets = LinkedHashMap<String, Slot>()
+    private var shortOrdered: List<ShortMasked>? = null
+
+    /** The placeholder of a short secret, numbered at its first use, so a value that is never found does not take a number. */
+    private class Slot(var placeholder: String? = null)
+
+    private class ShortMasked(val value: String, val slot: Slot) {
+        val hex: String? = if (value.length >= MIN_HEX_CHARS) value.toByteArray().joinToString(" ") { String.format(java.util.Locale.US, "%02X", it) } else null
+        val hexRegex: Regex? = hex?.let { Regex("(?<![0-9A-Fa-f])" + Regex.escape(it) + "(?![0-9A-Fa-f])") }
+        val hexMask: String = value.toByteArray().joinToString(" ") { "2A" }
+        val userInfo = Regex("(://(?:[^/@\\s]*:)?)" + Regex.escape(value) + "(?=@)")
+    }
+
+    private fun addShort(forms: List<String>) {
+        val first = forms[0]
+        if (first.isEmpty() || first in IGNORED || PLACEHOLDER.matches(first)) return
+        val slot = forms.firstNotNullOfOrNull { shortSecrets[it] } ?: Slot(forms.firstNotNullOfOrNull { placeholders[it] })
+        forms.forEach { if (it.isNotEmpty() && it !in shortSecrets) shortSecrets[it] = slot }
+        shortOrdered = null
+    }
+
+    private fun shortValues(): List<ShortMasked> = shortOrdered ?: shortSecrets.entries
+        .map { (value, slot) -> ShortMasked(value, slot) }
+        .also { shortOrdered = it }
+
+    private fun placeholderOf(slot: Slot): String = slot.placeholder ?: "<$prefix-${++count}>".also { slot.placeholder = it }
+
     /** Longest first, so a value that contains another one is replaced whole. */
     private fun maskedValues(): List<Masked> = ordered ?: placeholders.entries
         .sortedByDescending { it.key.length }
@@ -220,6 +256,7 @@ class LogMasker(
 
     private companion object {
         const val WHOLE_TOKEN_BELOW = 8
+        const val MIN_HEX_CHARS = 3
         const val MIN_LENGTH = 4
         /** `serial=0x1b` in a protocol dump is a counter, not an ID; real serials are long. */
         const val MIN_LENGTH_KEY_VALUE = 6
@@ -230,8 +267,12 @@ class LogMasker(
          * the key. The string part is an unrolled loop, so a long value cannot overflow the regex stack.
          */
         val JSON_FIELD = Regex("(\"(\\w+)\"\\s*:\\s*)(?:\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"|(true|false|null|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?![\\w.]))")
-        /** A key followed by a colon, with any kind of value. */
-        val KEY_ONLY = Regex("\"(\\w+)\"\\s*:")
+        /**
+         * A quoted text followed by a colon, with JSON escapes inside (`"\u0070wd":`). It is the gate in
+         * front of [JsonLeaves], which unescapes keys, so it must see every key that the scanner sees. It
+         * may also match a value that is followed by a colon, which only costs a scan.
+         */
+        val KEY_ONLY = Regex("\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"\\s*:")
         const val MASKED = "<masked>"
         const val MAX_KEYS = 10_000
         /** Words that are too common in a log to replace by value. */
@@ -246,12 +287,12 @@ class LogMasker(
                 "\\w*email\\w*|bluetoothaddr|\\w*macaddr\\w*|mac|\\w*ssid|\\w*password|\\w*passphrase|phonename|devicename|ownername|username|" +
                 // Keys of the CarbitLink request bodies (docs/CarbitLink-Protocol.md): the head unit's ID, the Bluetooth
                 // name, address and PIN, the FTP-style user name and password, and any token.
-                "huid|\\w*pwd|bt(name|address|addr)|\\w*tokens?",
+                "huid|\\w*pwd|bt(name|address|addr)|\\w*token(?!_?(?:type|ttl|lifetime)$|_?expir)\\w*",
         )
         /** Keys whose value is secret or names a person: masked at any length. */
         val SECRET_KEY = Regex(
             "(?i)\\w*ssid|\\w*password|\\w*passphrase|\\w*email\\w*|\\w*(mobile|phone)(num|number)\\w*|phonename|devicename|ownername|username|" +
-                "\\w*pwd|btname|\\w*tokens?",
+                "\\w*pwd|btname|\\w*token(?!_?(?:type|ttl|lifetime)$|_?expir)\\w*",
         )
         /** Keys of a PIN. A PIN is a short number, so it is masked from [MIN_LENGTH] on, which the ID rule would skip. */
         val PIN_KEY = Regex("(?i)\\w*pin")
