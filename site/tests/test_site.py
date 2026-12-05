@@ -141,6 +141,11 @@ def visible_text(node):
     return "".join(c if isinstance(c, str) else visible_text(c) for c in node.children)
 
 
+def html_unescape(text):
+    import html
+    return html.unescape(text)
+
+
 def squash(text):
     return " ".join(text.replace(NBSP, " ").split())
 
@@ -155,10 +160,32 @@ def png_size(path):
     return struct.unpack(">II", data[16:24])
 
 
+def webp_chunks(path):
+    """The chunks of a WebP file, as (four-letter name, data), read with the RIFF layout and nothing from the build."""
+    data = Path(path).read_bytes()
+    assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"{path} is not a WebP"
+    assert struct.unpack("<I", data[4:8])[0] == len(data) - 8, f"{path}: the RIFF size is wrong"
+    at, found = 12, []
+    while at < len(data):
+        size = struct.unpack("<I", data[at + 4:at + 8])[0]
+        found.append((data[at:at + 4].decode("ascii"), data[at + 8:at + 8 + size]))
+        at += 8 + size + (size & 1)
+    return found
+
+
+def webp_size(path):
+    (kind, body), *_ = webp_chunks(path)
+    assert kind == "VP8 ", f"{path}: only lossy WebP is expected"
+    width, height = struct.unpack("<HH", body[6:10])
+    return width & 0x3FFF, height & 0x3FFF
+
+
 def image_size(path):
     path = Path(path)
     if path.suffix == ".svg":
         return build.image_size(path)
+    if path.suffix == ".webp":
+        return webp_size(path)
     return png_size(path)
 
 
@@ -330,8 +357,10 @@ class SiteTest(unittest.TestCase):
         fonts = build.fonts(self.css)
         expected = sorted([*build.PAGES.values(), build.NOT_FOUND, *build.COPIED, *fonts, build.FONTS_LICENCE, "favicon.svg",
                            "favicon.ico", "site.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
-                           "og.png", "social-preview.png"])
+                           "og.png", "social-preview.png", *[f"shots/{name}" for name in build.shot_files()]])
         self.assertEqual(published, expected)
+        # the screenshots on disk are the ones the pages use, no more
+        self.assertEqual(sorted(p.name for p in (ROOT / "site" / "shots").iterdir()), sorted(build.shot_files()))
         # every font file on disk is one the stylesheet names, and the licence is next to them
         on_disk = sorted(p.relative_to(ROOT / "site").as_posix() for p in (ROOT / "site" / "fonts").iterdir())
         self.assertEqual(on_disk, sorted([*fonts, build.FONTS_LICENCE]))
@@ -536,7 +565,7 @@ class SiteTest(unittest.TestCase):
                 numbers = {lang: Counter(re.findall(r"\d+(?:\.\d+)*", squash(visible_text(root)))) for lang, root in (("en", en), ("ar", ar))}
                 self.assertEqual(numbers["en"], numbers["ar"])
         # the same copy keys, so no section is said in one language only
-        for table in ("page", "nav", "hero", "how", "cars", "dl", "setup", "help", "foot", "privacy", "lost"):
+        for table in ("page", "nav", "hero", "how", "see", "cars", "dl", "setup", "help", "foot", "privacy", "lost"):
             self.assertEqual({k for k in self.copy["en"] if k.startswith(table + ".")}, {k for k in self.copy["ar"] if k.startswith(table + ".")})
         # and the same logo slots, in the same order
         slots = lambda root: [n.attrs["data-logo"] for n in root.find(lambda x: "data-logo" in x.attrs)]
@@ -1014,6 +1043,189 @@ class SiteTest(unittest.TestCase):
         for lang in LANGS:
             (links,) = self.home[lang].find(lambda n: "foot-links" in n.classes())
             self.assertEqual(len(links.find(lambda n: n.tag == "li")), 5)
+
+    # ---- the "See it" gallery -------------------------------------------------------------------------------
+
+    def gallery_panels(self, lang):
+        """(kind, panel, strip) for the gallery's two panels on a home page."""
+        out = []
+        for kind in ("phone", "car"):
+            (panel,) = self.home[lang].find(lambda n: n.attrs.get("id") == f"panel-{kind}")
+            (strip,) = panel.find(lambda n: "reel" in n.classes())
+            out.append((kind, panel, strip))
+        return out
+
+    def test_every_screenshot_exists_has_alt_in_its_language_the_real_size_and_no_metadata(self):
+        shots = ROOT / "site" / "shots"
+        names = build.shot_files()
+        self.assertEqual(len(names), 2 * (7 * 2 + 2))
+        for name in names:
+            with self.subTest(name):
+                chunks = [kind for kind, _ in webp_chunks(shots / name)]
+                self.assertEqual(chunks, ["VP8 "], "a WebP chunk beyond the picture: EXIF, XMP or a colour profile")
+                self.assertEqual(webp_size(shots / name), (1200, 540) if name.startswith("car-") else (450, 1000))
+                self.assertLess((shots / name).stat().st_size, 60_000)
+        for lang in LANGS:
+            screens = 0
+            for kind, panel, strip in self.gallery_panels(lang):
+                for img in strip.find(lambda n: n.tag == "img"):
+                    screens += 1
+                    src = img.attrs["src"]
+                    with self.subTest(lang=lang, src=src):
+                        self.assertIn(f"-{lang}-", src, "a shot in the other language")
+                        self.assertEqual((int(img.attrs["width"]), int(img.attrs["height"])), webp_size(self.out / "shots" / posixpath.basename(src)))
+                        alt = img.attrs["alt"]
+                        self.assertGreaterEqual(len(alt.split()), 4)
+                        if lang == "ar":
+                            self.assertTrue(ARABIC.search(alt), alt)
+                        else:
+                            self.assertFalse(ARABIC.search(alt), alt)
+                        self.assertEqual(img.attrs.get("loading"), "lazy")
+                        if kind == "phone":
+                            self.assertTrue(src.endswith(f"-{lang}-light.webp"))
+                            self.assertTrue(img.attrs["data-dark"].endswith(f"-{lang}-dark.webp"))
+                            self.assertEqual(img.attrs["data-light"], src)
+                        else:
+                            self.assertTrue(src.endswith("-dark.webp"), "the car pages are always dark")
+            self.assertEqual(screens, 9)
+        # no captions: nothing in the strip but the pictures
+        for _, _, strip in self.gallery_panels("en"):
+            self.assertFalse(strip.find(lambda n: n.tag in ("figcaption", "p", "span", "h3")))
+
+    def test_the_gallery_has_tabs_arrows_and_a_dot_for_each_screen(self):
+        for lang in LANGS:
+            root = self.home[lang]
+            (tablist,) = root.find(lambda n: n.attrs.get("role") == "tablist")
+            self.assertGreaterEqual(len(tablist.attrs["aria-label"].split()), 1)
+            tabs = tablist.find(lambda n: n.attrs.get("role") == "tab")
+            self.assertEqual([t.tag for t in tabs], ["button", "button"])
+            self.assertEqual([t.attrs["aria-selected"] for t in tabs], ["true", "false"])
+            self.assertEqual([t.attrs.get("tabindex") for t in tabs], [None, "-1"])
+            for tab, (kind, panel, strip) in zip(tabs, self.gallery_panels(lang)):
+                with self.subTest(lang=lang, kind=kind):
+                    self.assertEqual(tab.attrs["aria-controls"], panel.attrs["id"])
+                    self.assertEqual(panel.attrs["role"], "tabpanel")
+                    self.assertEqual(panel.attrs["aria-labelledby"], tab.attrs["id"])
+                    self.assertEqual(strip.attrs["tabindex"], "0", "a scroller the keyboard can reach")
+                    self.assertGreaterEqual(len(strip.attrs["aria-label"].split()), 2)
+                    items = strip.find(lambda n: n.tag == "li")
+                    prev, = panel.find(lambda n: "reel-prev" in n.classes())
+                    nxt, = panel.find(lambda n: "reel-next" in n.classes())
+                    for button, label in ((prev, "see.prev_alt"), (nxt, "see.next_alt")):
+                        self.assertEqual(button.tag, "button")
+                        self.assertEqual(button.attrs["type"], "button")
+                        self.assertEqual(html_unescape(button.attrs["aria-label"]), html_unescape(self.copy[lang][label]))
+                    self.assertIn("disabled", prev.attrs, "no earlier screen at the start")
+                    self.assertNotIn("disabled", nxt.attrs)
+                    # a dot for each screen, each a labelled button, the first one the current one
+                    dots = panel.find(lambda n: "dot" in n.classes())
+                    self.assertEqual(len(dots), len(items))
+                    self.assertTrue(all(d.tag == "button" and d.attrs["type"] == "button" and d.attrs["aria-label"] for d in dots))
+                    self.assertEqual([d.attrs.get("aria-current") for d in dots], ["true"] + [None] * (len(items) - 1))
+                    self.assertEqual(len({d.attrs["aria-label"] for d in dots}), len(dots))
+                    self.assertEqual([i.classes() for i in items], [["is-on"]] + [[]] * (len(items) - 1))
+                    # the arrows, the dots and the arrows' order in the row: previous, dots, next
+                    (row,) = panel.find(lambda n: "reel-nav" in n.classes())
+                    self.assertEqual([c.attrs.get("class", "").split()[0] for c in row.children if not isinstance(c, str)],
+                                     ["reel-prev", "dots", "reel-next"])
+
+    def test_the_gallery_works_without_javascript(self):
+        """Without site.js both strips show, one after the other, each under its heading, as plain scrollers; the tabs, arrows
+        and dots are shown only once site.js adds can-reel; nothing in the markup is hidden."""
+        css = strip_comments(self.css)
+        for lang in LANGS:
+            for _, panel, _ in self.gallery_panels(lang):
+                self.assertFalse(panel.find(lambda n: "hidden" in n.attrs))
+                (title,) = panel.find(lambda n: "panel-title" in n.classes())
+                self.assertEqual(title.tag, "h3")
+        self.assertRegex(css, r"\n\.tabs \{ display: none;")
+        self.assertRegex(css, r"\n\.can-reel \.tabs \{ display: inline-flex; \}")
+        self.assertRegex(css, r"\n\.reel-nav \{ display: none;")
+        self.assertRegex(css, r"\n\.can-reel \.reel-nav \{ display: flex; \}")
+        self.assertRegex(css, r"\.can-reel \.panel:not\(\.on\) \{ display: none; \}")
+        self.assertRegex(css, r"\.can-reel \.panel-title \{ display: none; \}")
+        # the dimmed neighbours need the script too: without it every shot shows at full size
+        self.assertNotRegex(css.replace(".can-reel .reel > li", ""), r"\.reel > li\s*\{[^}]*(?:opacity|transform)")
+        self.assertIn('classList.add("can-reel")', self.js)
+        # a strip with no visible scroll bar, in both engines, still a native scroller
+        self.assertRegex(css, r"\.reel \{[^}]*overflow: auto hidden;")
+        self.assertRegex(css, r"\.reel \{[^}]*scrollbar-width: none;")
+        self.assertRegex(css, r"\.reel::-webkit-scrollbar \{ display: none; \}")
+        self.assertRegex(css, r"\.reel \{[^}]*scroll-snap-type: x mandatory;")
+        self.assertNotRegex(css, r"scrollbar-width: (?:auto|thin)|overflow-x: scroll|overflow: scroll")
+
+    def test_the_gallery_has_no_autoplay_and_smooth_scrolling_only_for_those_who_allow_motion(self):
+        """No autoplay, and the focus style's scale and opacity change (and the smooth scrolling) sit inside
+        prefers-reduced-motion: no-preference, so with reduced motion the change is instant."""
+        css = strip_comments(self.css)
+        self.assertNotRegex(self.js, r"setInterval|setTimeout|requestAnimationFrame|autoplay|\.animate\(")
+        for lang in LANGS:
+            self.assertNotRegex(squash(visible_text(self.home[lang])), r"autoplay")
+            self.assertFalse(self.home[lang].find(lambda n: "autoplay" in n.attrs or "autoplay" in n.attrs.get("class", "")))
+        blocks = "".join(re.findall(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S))
+        self.assertRegex(blocks, r"\.can-reel \.reel > li \{ transition: transform 300ms ease, opacity 300ms ease; \}")
+        self.assertRegex(blocks, r"\.reel \{ scroll-behavior: smooth; \}")
+        outside = css
+        for block in re.findall(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S):
+            outside = outside.replace(block, "")
+        self.assertNotRegex(outside, r"transition|(?<!over)scroll-behavior")
+        # the focus style is scale and opacity only: no tilt, no depth
+        focus = re.findall(r"\.reel > li[^{]*\{([^}]*)\}", css)
+        self.assertTrue(any("scale(0.8)" in rule and "opacity: 0.45" in rule for rule in focus))
+        self.assertNotRegex(css, r"perspective|rotate[XYZ3]|translate3d|preserve-3d")
+        # the script asks for no smooth behaviour of its own: the stylesheet decides
+        self.assertNotRegex(self.js, r"behavior")
+
+    def test_the_tabs_are_small_and_the_gallery_style_plugs_in_at_one_hook(self):
+        css = strip_comments(self.css)
+        _, _, _, sizes, _ = design()
+        front = design()[0]
+        self.assertIn('tab-height: "32px"', front)
+        self.assertRegex(css, r"--tab-height: 32px;")
+        self.assertRegex(css, r"\.tab \{[^}]*min-height: var\(--tab-height\);[^}]*font: 500 var\(--fs-small\)")
+        self.assertGreaterEqual(32, 24, "WCAG 2.5.8: at least 24px")
+        self.assertRegex(css, r"\.dot \{ width: 24px; height: 24px;", "a dot's hit area is at least 24px")
+        self.assertRegex(css, r"\.tab:focus-visible \{")
+        for token in ("shot-phone", "shot-car", "shot-gap", "tab-height"):
+            self.assertIn(token, front)
+        # the hook: one block of the stylesheet and one function of the script
+        self.assertEqual(self.css.count("STYLE HOOK"), 1)
+        self.assertEqual(self.js.count("STYLE HOOK"), 1)
+        self.assertEqual(len(re.findall(r"function place\(", self.js)), 1)
+        self.assertIn("place(reel,", self.js)
+
+    def test_the_gallery_follows_the_themes_switch_without_loading_both(self):
+        """site.js swaps the phone shots' files for the shown theme, from data-light and data-dark; it switches the
+        <picture> sources off, since those follow the system only; no image is preloaded."""
+        self.assertRegex(self.js, r"MutationObserver\(syncShots\)")
+        self.assertRegex(self.js, r'attributeFilter: \["data-theme"\]')
+        self.assertIn('source.media = "not all"', self.js)
+        self.assertNotRegex(self.js, r"new Image\(|\.srcset|preload")
+        for lang in LANGS:
+            self.assertFalse(self.home[lang].find(lambda n: n.tag == "link" and "shots/" in n.attrs.get("href", "")))
+            for img in self.home[lang].find(lambda n: n.tag == "img" and "data-dark" in n.attrs):
+                (picture,) = [n for n in self.home[lang].find(lambda x: x.tag == "picture") if img in n.children]
+                (source,) = picture.find(lambda n: n.tag == "source")
+                self.assertEqual(source.attrs["media"], "(prefers-color-scheme: dark)")
+                self.assertEqual(source.attrs["srcset"], img.attrs["data-dark"])
+
+    def test_the_readme_shows_the_shots_in_light_and_dark_with_the_same_alt_text(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        en = self.copy_text("en")
+        for screen in build.PHONE_SCREENS:
+            with self.subTest(screen):
+                match = re.search(rf'<picture><source media="\(prefers-color-scheme: dark\)" srcset="site/shots/{screen}-en-dark\.webp">'
+                                  rf'<img src="site/shots/{screen}-en-light\.webp" alt="([^"]+)" width="150" height="333" /></picture>', readme)
+                self.assertIsNotNone(match)
+                self.assertEqual(html_unescape(match.group(1)), en[f"see.{screen}_alt"])
+                self.assertTrue((ROOT / "site" / "shots" / f"{screen}-en-light.webp").is_file())
+        for screen in build.CAR_SCREENS:
+            with self.subTest(screen):
+                match = re.search(rf'<img src="site/shots/{screen}-en-dark\.webp" alt="([^"]+)" width="400" height="180" />', readme)
+                self.assertIsNotNone(match)
+                self.assertEqual(html_unescape(match.group(1)), en[f"see.{screen.replace('-', '_')}_alt"])
+        self.assertNotIn("-ar-", readme, "the README is English")
+        self.assertLess(readme.index("## Screenshots"), readme.index("## Download"))
 
     # ---- the workflow, the README, the build --------------------------------------------------------------------
 

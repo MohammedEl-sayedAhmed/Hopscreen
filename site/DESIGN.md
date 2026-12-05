@@ -174,6 +174,10 @@ spacing:
   section: "104px"
   section-tablet: "72px"
   wrap: "1280px"
+  shot-phone: "280px"
+  shot-car: "640px"
+  shot-gap: "12px"
+  tab-height: "32px"
 ---
 
 # Hopscreen website: design
@@ -199,13 +203,29 @@ IBM Plex Sans (Latin), IBM Plex Sans Arabic and IBM Plex Mono (one weight, for t
 
 Radii: 8px for small controls and focus rings, 16px for small panels, 26px and 30px for the car screen and the phone in the drawing, 999px for buttons. All layout uses logical properties, so the Arabic page mirrors by itself. A 12-column grid with a 24px gutter (20px on phones) and sections 104px tall (72px on tablets). Two lines start every row: column 1 and column 6. The headline sits in columns 1 to 5, the lede, lists, steps and the car screen start at column 6.
 
+## The "See it" gallery
+
+A section after "How it works": two small tabs, "On your phone" and "On the car screen", and a strip of app screenshots under the shown tab. Owner's picks: no captions, plain rounded corners (30px, the phone radius, on phone shots and 16px on the car pages, with a hairline in `line` so the white screens keep an edge on the light page), small arrows under the strip, no visible scroll bar, no autoplay.
+
+**Tabs.** A compact segmented control: a pill with a 1px `line` border, the selected tab filled in the text colour, the others quiet (`text2`). Each tab is `tab-height` (32px, above the 24px WCAG 2.5.8 floor) with the small type size (15px, weight 500), and a 2px focus ring. They are a real tablist (arrow keys, Home and End, `aria-selected`).
+
+**Strip: the "focus" style.** The shot in the middle is at full size; its neighbours are scaled to 0.8 and dimmed to 45% opacity, by scale and opacity only (no tilt, no depth). The change takes 300ms, and only for readers who allow motion (`prefers-reduced-motion: no-preference`); with reduced motion it is instant. The strip is a native horizontal scroller with centre snap points, so swipe, wheel and keyboard work, and empty ends let the first and the last shot reach the middle. Phone shots are at most `shot-phone` wide (280px), car pages at most `shot-car` (640px), and `shot-gap` (12px) apart; on a phone-sized panel the phone shots are about 190px wide and the car pages 80% of the panel, so the next shot peeks.
+
+**Arrows and dots.** Under the strip: a small "previous" button, one dot per screen, a small "next" button. The arrows are labelled buttons, "previous" disabled at the start and "next" at the end, mirrored by the page's direction. Each dot is a labelled button (24px hit area, an 8px dot) that jumps to its screen, and the current one carries `aria-current`. The row shows only when `site.js` runs.
+
+**Themes.** Phone shots follow the page's light or dark theme, including the header's switch (`site.js` swaps the file, so only the shown theme loads, and the images load lazily). The car pages are always dark. English shots are on the English pages and Arabic shots on the Arabic ones; every shot has alt text in its page's language. Without JavaScript both strips show under their headings as plain scrollers.
+
+The shots are made by `site/make_shots.py` (WebP, no metadata) from the real app screenshots.
+
+**Style hook.** The motion style of the strip is one block in `site.css` (marked "STYLE HOOK", the `.reel` rules) and one function in `site.js` (`place()`, the distance one arrow press moves).
+
 ## Brand in the light sections
 
 The logo's dash (48px by 6px, rounded) opens each section's headline, and the step numbers sit in a ring. Both are the text colour.
 
 ## Motion
 
-Two motions, both off when the reader has asked for reduced motion (`prefers-reduced-motion`):
+Two motions (and the gallery strip's smooth scroll, which sits in the same guard), all off when the reader has asked for reduced motion (`prefers-reduced-motion`):
 
 - The arc in the ring on the car screen turns three times, then rests, as in the app.
 - The dashes on the hero arrows flow all the time: the video from the phone to the car (USB and Wi-Fi Direct), and the touches from the car back to the phone. There is no pause button.

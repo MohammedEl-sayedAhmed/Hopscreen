@@ -13,6 +13,27 @@ Hopscreen brings Android Auto to cars whose screen only supports CarbitLink (als
 
 The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly over Wi-Fi Direct. Touches on the car screen go back to Android Auto.
 
+## Screenshots
+
+The app on your phone, in light and dark (the picture follows your GitHub theme):
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup1-en-dark.webp"><img src="site/shots/setup1-en-light.webp" alt="Setup screen: allow notifications, location and the microphone, with an Allow button." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup2-en-dark.webp"><img src="site/shots/setup2-en-light.webp" alt="Setup screen: turn on Android Auto developer mode by tapping Version ten times." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup3-en-dark.webp"><img src="site/shots/setup3-en-light.webp" alt="Setup screen: start Android Auto&#x27;s server from the three-dot menu with Start head unit server." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/setup4-en-dark.webp"><img src="site/shots/setup4-en-light.webp" alt="Setup screen: connect to your car, plugged in or without a cable." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/home-en-dark.webp"><img src="site/shots/home-en-light.webp" alt="Home screen: Ready to drive, with what your car shows now." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/settings-en-dark.webp"><img src="site/shots/settings-en-light.webp" alt="Settings screen: check for updates, Help, About and Advanced." width="150" height="333" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/shots/help-en-dark.webp"><img src="site/shots/help-en-light.webp" alt="Help screen: fixes for a car screen that shows nothing, Android Auto needing a tap, and the phone asking which app to open." width="150" height="333" /></picture>
+</p>
+
+The two pages the car screen shows:
+
+<p align="center">
+  <img src="site/shots/car-waiting-en-dark.webp" alt="Car screen: Start Android Auto on your phone. Open Android Auto, then tap the three-dot menu and Start head unit server." width="400" height="180" />
+  <img src="site/shots/car-closed-en-dark.webp" alt="Car screen: Android Auto is closed, with an Open Android Auto button." width="400" height="180" />
+</p>
+
 ## Download
 
 Hopscreen has no release yet. Until the first one, build it from source (see [Building](#building)). Releases will appear on the [Releases](../../releases) page, and the app checks for updates by itself.

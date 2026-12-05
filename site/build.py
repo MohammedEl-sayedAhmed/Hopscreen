@@ -66,6 +66,11 @@ LOGOS = {"geely": "Geely", "livan": "Livan", "chery": "Chery", "baic": "BAIC", "
          "jac": "JAC", "gac": "GAC", "proton": "Proton", "carbitlink": "CarbitLink", "qdlink": "QDLink",
          "android-auto": "Android Auto"}
 LOGO_TYPES = (".svg", ".png")
+# The screenshots of the "See it" section, site/shots/<screen>-<lang>-<theme>.webp (site/make_shots.py makes them). The
+# phone's screens come in a light and a dark form and follow the page's theme; the car's pages are always dark.
+SHOTS = SITE / "shots"
+PHONE_SCREENS = ("setup1", "setup2", "setup3", "setup4", "home", "settings", "help")
+CAR_SCREENS = ("car-waiting", "car-closed")
 # A logo file is <slot>-<variant>.<type>: the white form reads on the dark theme, the dark form on the light theme,
 # and the colour form on either when it is the only one
 VARIANTS = ("white", "dark", "color")
@@ -231,10 +236,21 @@ def chevron():
 
 
 def image_size(path):
-    """(width, height) of a PNG, or of an SVG from its viewBox or its width and height."""
+    """(width, height) of a PNG or a WebP, or of an SVG from its viewBox or its width and height."""
     data = path.read_bytes()
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return struct.unpack(">II", data[16:24])
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        kind = data[12:16]
+        if kind == b"VP8 ":
+            width, height = struct.unpack("<HH", data[26:30])
+            return width & 0x3FFF, height & 0x3FFF
+        if kind == b"VP8L":
+            bits = int.from_bytes(data[21:25], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+        if kind == b"VP8X":
+            return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+        raise SystemExit(f"{path} is a WebP of a kind this build can't size")
     text = data.decode("utf-8")
     box = re.search(r'viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"', text)
     if box:
@@ -278,6 +294,58 @@ def logo(slot, files, root):
 
         picture = img(on_light) if on_light == on_dark else img(on_light, ' class="on-light"') + img(on_dark, ' class="on-dark"')
     return f'<span class="logo" data-logo="{slot}">{picture}</span>'
+
+
+def shot_files():
+    """Every screenshot the pages use, by file name, in the order the pages list them. A missing file stops the build."""
+    names = []
+    for lang in LANGS:
+        names += [f"{screen}-{lang}-{theme}.webp" for screen in PHONE_SCREENS for theme in ("light", "dark")]
+        names += [f"{screen}-{lang}-dark.webp" for screen in CAR_SCREENS]
+    for name in names:
+        if not (SHOTS / name).is_file():
+            raise SystemExit(f"{SHOTS / name} is missing; make the screenshots with site/make_shots.py")
+    return names
+
+
+def shot(screen, lang, words, root, themed, on=False):
+    """One screenshot as a list item: the real size, the alt text in the page's language and lazy loading, so only the
+    ones near the screen load. A phone screen has a light and a dark file: without JavaScript a <picture> follows the
+    system's theme, and site.js follows the page's own switch (data-light and data-dark name the two files). A car page
+    is one dark file."""
+    light = f"{root}shots/{screen}-{lang}-light.webp"
+    dark = f"{root}shots/{screen}-{lang}-dark.webp"
+    width, height = image_size(SHOTS / f"{screen}-{lang}-dark.webp")
+    alt = words[f"see.{screen.replace('-', '_')}_alt"]
+    img = (f'width="{width}" height="{height}" alt="{alt}" loading="lazy" decoding="async"')
+    li = '<li class="is-on">' if on else "<li>"
+    if not themed:
+        return f'{li}<img src="{dark}" {img}></li>'
+    return (f'{li}<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}">'
+            f'<img src="{light}" data-light="{light}" data-dark="{dark}" {img}></picture></li>')
+
+
+def gallery(lang, words, root):
+    """The "See it" section's two tabs and their strips. Without JavaScript both strips show one after the other, each
+    under its own heading, and the arrows and the tabs are hidden; site.js turns them on."""
+    parts = []
+    for kind, screens, themed, label in (("phone", PHONE_SCREENS, True, "see.phone_label_alt"),
+                                         ("car", CAR_SCREENS, False, "see.car_label_alt")):
+        items = "".join(shot(screen, lang, words, root, themed, on=(i == 0)) for i, screen in enumerate(screens))
+        dots = "".join(f'<button class="dot" type="button"{" aria-current=\"true\"" if i == 0 else ""} aria-label="'
+                       f'{words["see.dot_alt"].format(n=i + 1, total=len(screens))}"></button>' for i in range(len(screens)))
+        parts.append(
+            f'<div class="panel{" on" if kind == "phone" else ""}" role="tabpanel" id="panel-{kind}" aria-labelledby="tab-{kind}">'
+            f'<h3 class="panel-title">{words[f"see.{kind}"]}</h3>\n'
+            f'<ul class="reel" data-kind="{kind}" tabindex="0" aria-label="{words[label]}">{items}</ul>\n'
+            f'<div class="reel-nav"><button class="reel-prev" type="button" aria-label="{words["see.prev_alt"]}" disabled>{chevron()}</button>'
+            f'<div class="dots">{dots}</div>'
+            f'<button class="reel-next" type="button" aria-label="{words["see.next_alt"]}">{chevron()}</button></div></div>')
+    tabs = "".join(f'<button class="tab" type="button" role="tab" id="tab-{kind}" aria-controls="panel-{kind}" '
+                   f'aria-selected="{"true" if kind == "phone" else "false"}"{"" if kind == "phone" else " tabindex=\"-1\""}>{words[f"see.{kind}"]}</button>'
+                   for kind in ("phone", "car"))
+    return (f'<div class="gallery"><div class="tabs" role="tablist" aria-label="{words["see.tabs_alt"]}">{tabs}</div>\n'
+            + "\n".join(parts) + '</div>')
 
 
 def download(rel, words):
@@ -374,6 +442,7 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
                       preloads="\n".join(f'<link rel="preload" href="{root}fonts/{n}-normal.woff2" as="font" type="font/woff2" crossorigin>'
                                          for n in PRELOAD[lang]),
                       stage=stage(w), kebab=kebab(w), chevron=chevron(), releases_url=LATEST,
+                      gallery=gallery(lang, w, root),
                       download=statement, download_file=details,
                       header_get=f'<a class="pill get" href="{html.escape(rel["url"])}">{w["dl.get"]}</a>' if rel else "",
                       **{f"logo.{slot}": logo(slot, files, root) for slot in LOGOS})
@@ -397,6 +466,9 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
         for path in forms.values():
             (out / "logos").mkdir(exist_ok=True)
             shutil.copyfile(path, out / "logos" / path.name)
+    (out / "shots").mkdir()
+    for name in shot_files():
+        shutil.copyfile(SHOTS / name, out / "shots" / name)
     (out / "favicon.svg").write_text(favicon_svg(), encoding="utf-8", newline="\n")
     (out / "favicon.ico").write_bytes(art.ico(32))
     (out / "site.webmanifest").write_text(manifest(), encoding="utf-8", newline="\n")
