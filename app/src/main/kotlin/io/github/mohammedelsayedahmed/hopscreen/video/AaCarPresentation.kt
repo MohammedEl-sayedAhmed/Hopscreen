@@ -74,6 +74,7 @@ class AaCarPresentation(
                 return true
             }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.recordAaShown()
                 if (starting.visibility != View.GONE) starting.visibility = View.GONE
             }
         }

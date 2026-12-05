@@ -16,7 +16,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
  * No protocol bytes here -- this only counts and times frames the app itself
  * already produces/consumes, same as any app's own FPS counter.
  */
-private class FrameRateCounter {
+internal class FrameRateCounter {
     private var windowStart = 0L
     private var count = 0
     private var bytes = 0L
@@ -24,8 +24,7 @@ private class FrameRateCounter {
     @Volatile var kbps = 0f
 
     @Synchronized
-    fun record(size: Int) {
-        val now = System.currentTimeMillis()
+    fun record(size: Int, now: Long = System.currentTimeMillis()) {
         if (windowStart == 0L) windowStart = now
         count++
         bytes += size
@@ -43,6 +42,11 @@ private class FrameRateCounter {
 object PerfStats {
     private val mirror = FrameRateCounter()
     private val aa = FrameRateCounter()
+    // #41: the steps between an Android Auto frame arriving and a car frame leaving, so a slow
+    // step shows in the log: decoded by the phone, then shown in the car view (which the encoder
+    // reads).
+    private val aaDecoded = FrameRateCounter()
+    private val aaShown = FrameRateCounter()
     @Volatile var mirrorFramesDropped = 0L
     @Volatile var aaReconnects = 0
     /** AA frames thrown away because the decoder had no free input buffer. */
@@ -50,11 +54,21 @@ object PerfStats {
 
     fun recordMirrorFrame(size: Int) = mirror.record(size)
     fun recordAaFrame(size: Int) = aa.record(size)
+    fun recordAaDecoded() = aaDecoded.record(0)
+    fun recordAaShown() = aaShown.record(0)
+
+    /** `AA 30fps/1200kbps decoded 30fps shown 29fps`; a step with no frames yet is left out. */
+    internal fun aaPart(aaFps: Float, aaKbps: Float, decodedFps: Float, shownFps: Float): String =
+        buildString {
+            append("AA ${aaFps.toInt()}fps/${aaKbps.toInt()}kbps")
+            if (decodedFps > 0) append(" decoded ${decodedFps.toInt()}fps")
+            if (shownFps > 0) append(" shown ${shownFps.toInt()}fps")
+        }
 
     fun summary(): String {
         val parts = mutableListOf<String>()
         if (mirror.fps > 0) parts += "Mirror ${mirror.fps.toInt()}fps/${mirror.kbps.toInt()}kbps"
-        if (aa.fps > 0) parts += "AA ${aa.fps.toInt()}fps/${aa.kbps.toInt()}kbps"
+        if (aa.fps > 0) parts += aaPart(aa.fps, aa.kbps, aaDecoded.fps, aaShown.fps)
         if (mirrorFramesDropped > 0) parts += "dropped $mirrorFramesDropped"
         if (aaReconnects > 0) parts += "AA reconnects $aaReconnects"
         if (aaDecoderMisses > 0) parts += "AA decoder misses $aaDecoderMisses"

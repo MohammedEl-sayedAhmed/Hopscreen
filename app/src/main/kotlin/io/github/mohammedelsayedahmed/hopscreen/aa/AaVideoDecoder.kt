@@ -48,6 +48,7 @@ class AaVideoDecoder(private val width: Int, private val height: Int) {
 
             override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
                 runCatching { codec.releaseOutputBuffer(index, true) }
+                    .onSuccess { io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.recordAaDecoded() }
             }
 
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {

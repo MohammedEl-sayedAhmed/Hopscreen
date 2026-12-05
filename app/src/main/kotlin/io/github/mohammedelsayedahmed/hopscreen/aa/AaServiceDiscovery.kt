@@ -175,15 +175,12 @@ object AaServiceDiscovery {
             }
         }
         val candidates = AaResolution.values().filter { (it.height > it.width) == portrait }
-        // "Downscale resolution" (Settings > Video), separate from Custom
-        // resolution -- Custom is an exact owner-typed WxH; this is a
-        // simpler one-tap "send AA 720p instead of 1080p" for when AA's own
-        // adaptive bitrate is making 1080p blocky. Only changes what the
-        // *default* (non-custom) path resolves to -- Custom resolution
-        // still wins outright below when it's set.
-        val defaultRes = if (AppSettings.videoDownscale720p(context)) {
-            if (portrait) AaResolution.R720X1280 else AaResolution.R1280X720
-        } else if (portrait) AaResolution.R1080X1920 else AaResolution.R1920X1080
+        // Custom resolution still wins outright below when it's set.
+        val defaultRes = defaultResolution(
+            portrait,
+            AppSettings.aaSize(context),
+            carLongSide = maxOf(io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height),
+        )
         val resolution = if (customWh != null) {
             val (w, h) = customWh
             candidates.minByOrNull { kotlin.math.abs(it.width * it.height - w * h) } ?: defaultRes
@@ -232,6 +229,27 @@ object AaServiceDiscovery {
             widthMargin = widthMargin, heightMargin = heightMargin,
             phoneMediaAudio = AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.PHONE_DIRECT,
         )
+    }
+
+    /** Widest car screen that 720p covers without stretching. */
+    private const val P720_LONG_SIDE = 1280
+
+    /**
+     * The resolution to ask Android Auto for when no Custom resolution is set.
+     * [carLongSide] is the car screen's long side in px, or 0 when no car is known yet.
+     */
+    fun defaultResolution(portrait: Boolean, size: AppSettings.AaSize, carLongSide: Int): AaResolution {
+        val use1080 = when (size) {
+            AppSettings.AaSize.P720 -> false
+            AppSettings.AaSize.P1080 -> true
+            AppSettings.AaSize.AUTO -> carLongSide > P720_LONG_SIDE
+        }
+        return when {
+            use1080 && portrait -> AaResolution.R1080X1920
+            use1080 -> AaResolution.R1920X1080
+            portrait -> AaResolution.R720X1280
+            else -> AaResolution.R1280X720
+        }
     }
 
     /**
