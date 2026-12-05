@@ -15,7 +15,7 @@ object CarProfiles {
     private const val PREFS_FILE = "car_profiles"
 
     /** Keys worth remembering per car; everything else in Settings is phone-wide, not car-specific. */
-    private val PROFILE_KEYS = listOf(
+    internal val PROFILE_KEYS = listOf(
         "car_orientation",
         "video_resolution_mode",
         "video_resolution_custom_width",
@@ -25,6 +25,8 @@ object CarProfiles {
         "video_dpi_auto",
         "video_dpi_manual",
         "aa_fill_mode",
+        "aa_auto_crop",
+        "aa_picture_size",
         "aa_audio_route",
     )
 

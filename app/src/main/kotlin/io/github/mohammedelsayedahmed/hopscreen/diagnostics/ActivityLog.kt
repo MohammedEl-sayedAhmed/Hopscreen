@@ -13,7 +13,6 @@ object ActivityLog {
     @android.annotation.SuppressLint("StaticFieldLeak")
     @Volatile private var logger: DiagnosticLogger? = null
     @Volatile private var lastTapNanos = Long.MIN_VALUE
-    @Volatile private var settingsScreenInFront = false
     @Volatile private var explicitSource: String? = null
     private const val TAP_WINDOW_NANOS = 3_000_000_000L
 
@@ -33,16 +32,10 @@ object ActivityLog {
     /** A dialog shown, or the button that closed it. */
     fun dialog(name: String, answer: String? = null) = ui(if (answer == null) "dialog $name shown" else "dialog $name answer=$answer")
 
-    /** An activity of this app opened, came to the front or left it. [editsSettings] marks the Advanced screen. */
+    /** An activity of this app opened, came to the front or left it. */
     internal fun activityCreated(name: String, restored: Boolean) = ui("activity $name created restored=$restored")
-    internal fun activityResumed(name: String, editsSettings: Boolean) {
-        if (editsSettings) settingsScreenInFront = true
-        ui("activity $name resumed")
-    }
-    internal fun activityPaused(name: String, editsSettings: Boolean) {
-        if (editsSettings) settingsScreenInFront = false
-        ui("activity $name paused")
-    }
+    internal fun activityResumed(name: String) = ui("activity $name resumed")
+    internal fun activityPaused(name: String) = ui("activity $name paused")
     internal fun appVisible(visible: Boolean) = ui(if (visible) "app foreground" else "app background")
 
     /**
@@ -61,14 +54,13 @@ object ActivityLog {
     }
 
     /**
-     * `user` while the Advanced screen is in front (its switches change the value before the tap
-     * reaches the log) or up to 3 s after a logged tap; else `app`. A source set with
-     * [withSettingSource] wins.
+     * `user` up to 3 s after a logged tap, else `app`. A source set with [withSettingSource] wins.
+     * A control logs its tap before it writes the value.
      */
     internal fun settingSource(): String {
         explicitSource?.let { return it }
         val recentTap = lastTapNanos != Long.MIN_VALUE && System.nanoTime() - lastTapNanos < TAP_WINDOW_NANOS
-        return if (settingsScreenInFront || recentTap) "user" else "app"
+        return if (recentTap) "user" else "app"
     }
 
     private fun ui(event: String, detail: String = "") {

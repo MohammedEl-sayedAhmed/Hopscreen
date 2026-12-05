@@ -1,7 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.ui
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.tracked
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
-import io.github.mohammedelsayedahmed.hopscreen.settings.SettingsActivity
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.update.UpdateChecker
 
@@ -84,7 +82,7 @@ fun SubScreen(title: String, name: String, onBack: () -> Unit, content: @Composa
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit) {
     val context = LocalContext.current
     SubScreen(stringResource(R.string.settings), "settings", onBack) {
         WirelessCarGroup()
@@ -103,9 +101,7 @@ fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) 
         }
         GroupLabel(stringResource(R.string.settings_group_experts))
         DashGroup {
-            SettingsRow("settings.advanced", painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), stringResource(R.string.settings_advanced_body)) {
-                context.startActivity(Intent(context, SettingsActivity::class.java))
-            }
+            SettingsRow("settings.advanced", painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), stringResource(R.string.settings_advanced_body), onClick = onAdvanced)
         }
         Byline(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp))
     }
@@ -135,7 +131,7 @@ private fun WirelessCarGroup() {
 }
 
 @Composable
-private fun SettingsRow(log: String, icon: Painter, label: String, supporting: String? = null, onClick: () -> Unit) {
+internal fun SettingsRow(log: String, icon: Painter, label: String, supporting: String? = null, onClick: () -> Unit) {
     // Each label reads in its own script's direction but stays on the list's side.
     val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) TextAlign.Left else TextAlign.Right
     val own = TextStyle(textDirection = TextDirection.Content, textAlign = side)

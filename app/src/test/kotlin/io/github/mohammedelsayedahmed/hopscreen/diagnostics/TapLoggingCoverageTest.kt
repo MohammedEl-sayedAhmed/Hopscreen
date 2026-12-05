@@ -68,15 +68,6 @@ class TapLoggingCoverageTest {
         val lines = listOf("IconButton(onClick = onBack) {", "    ActivityLog.screen(\"x\")", "}")
         assertEquals(listOf(0), TapSites.gaps(lines))
     }
-
-    @Test
-    fun `every settings screen logs the taps on its rows`() {
-        val screens = kotlinFiles().map { it.second }.filter { "PreferenceFragmentCompat()" in it.readText() }
-        assertTrue("no settings screen found", screens.isNotEmpty())
-        val call = Regex("""^\s*logTaps\(preferenceScreen\)""", RegexOption.MULTILINE)
-        val missing = screens.filter { !call.containsMatchIn(it.readText()) }
-        assertTrue("Settings screens without logTaps(preferenceScreen): $missing", missing.isEmpty())
-    }
 }
 
 /** Finds tap sites in source lines that do not log the tap. */
@@ -91,7 +82,7 @@ internal object TapSites {
     )
 
     private val logged = Regex(
-        """\btracked\(|\bActivityLog\.(tap|dialog)\(|// tap logged by |\b(PrimaryButton|SecondaryButton|DashLink|SettingsRow|NoticeCard)\(""",
+        """\btracked\(|\bActivityLog\.(tap|dialog)\(|// tap logged by |\b(PrimaryButton|SecondaryButton|DashLink|SettingsRow|NoticeCard|ChevronRow|SwitchRow|SegmentedBar|ChoiceCard|NumberField)\(""",
     )
 
     /** A `//` comment starts at the line start or after a space, so `https://` is not one. */

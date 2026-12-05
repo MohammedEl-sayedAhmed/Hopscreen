@@ -1,0 +1,169 @@
+package io.github.mohammedelsayedahmed.hopscreen.settings
+
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaAudioRoute
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaFillMode
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaSize
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.CarOrientation
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.FitChoice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The stored values behind the Advanced screens (#44): removals, the merged Fit to screen choice, typed numbers. */
+class AdvancedSettingsTest {
+
+    private val removed = listOf("audio_sample_rate", "audio_stereo", "usb_role_override", "auto_reconnect_usb")
+
+    @Test
+    fun `the four settings nothing read are dropped once and other settings stay`() {
+        val prefs = FakeSharedPreferences(
+            mapOf(
+                "audio_sample_rate" to "44100", "audio_stereo" to false, "usb_role_override" to "host", "auto_reconnect_usb" to false,
+                "auto_save_crash_log" to true,
+                "video_frame_rate" to "60", "aa_picture_size" to "1080", "update_auto_check" to false,
+            ),
+        )
+        AppSettings.dropRemovedSettings(prefs.context())
+        assertEquals(setOf("video_frame_rate", "aa_picture_size", "update_auto_check"), prefs.all.keys)
+        assertEquals("60", prefs.getString("video_frame_rate", null))
+    }
+
+    @Test
+    fun `dropping removed settings twice changes nothing the second time`() {
+        val prefs = FakeSharedPreferences(mapOf("audio_stereo" to true, "debug_overlay" to true))
+        AppSettings.dropRemovedSettings(prefs.context())
+        AppSettings.dropRemovedSettings(prefs.context())
+        assertEquals(setOf("debug_overlay"), prefs.all.keys)
+    }
+
+    @Test
+    fun `removed keys are found by name only`() {
+        assertEquals(removed, AppSettings.removedKeysIn(removed.toSet() + "video_frame_rate"))
+        assertEquals(emptyList<String>(), AppSettings.removedKeysIn(setOf("video_frame_rate", "aa_audio_route")))
+    }
+
+    @Test
+    fun `no code reads a removed setting any more`() {
+        val sources = File("src/main").walkTopDown().filter { it.isFile && it.extension in setOf("kt", "xml") }.toList()
+        assertTrue("run from the app module", sources.isNotEmpty())
+        val hits = sources.filter { it.name != "AppSettings.kt" }.flatMap { f ->
+            val text = f.readText()
+            removed.filter { it in text }.map { "${f.name}: $it" }
+        }
+        assertTrue("Removed settings still named: $hits", hits.isEmpty())
+        // AppSettings names them once, in the list of keys to drop.
+        val own = File("src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/settings/AppSettings.kt").readText()
+        removed.forEach { assertEquals(it, 1, Regex("\"$it\"").findAll(own).count()) }
+    }
+
+    @Test
+    fun `Fit to screen reads the two stored values as one choice`() {
+        assertEquals(FitChoice.BEST, FitChoice.of(AaFillMode.FIT, autoCrop = true))
+        assertEquals(FitChoice.WHOLE, FitChoice.of(AaFillMode.FIT, autoCrop = false))
+        assertEquals(FitChoice.FILL, FitChoice.of(AaFillMode.FILL, autoCrop = true))
+        // Fill ignores auto-crop, so both stored values of it are the same choice.
+        assertEquals(FitChoice.FILL, FitChoice.of(AaFillMode.FILL, autoCrop = false))
+    }
+
+    @Test
+    fun `old stored values give the choice the old screen showed`() {
+        // The defaults of the old screen: fit with auto-crop on.
+        assertEquals(FitChoice.BEST, AppSettings.fitChoice(FakeSharedPreferences().context()))
+        val whole = FakeSharedPreferences(mapOf("aa_fill_mode" to "fit", "aa_auto_crop" to false))
+        assertEquals(FitChoice.WHOLE, AppSettings.fitChoice(whole.context()))
+        val fill = FakeSharedPreferences(mapOf("aa_fill_mode" to "fill", "aa_auto_crop" to true))
+        assertEquals(FitChoice.FILL, AppSettings.fitChoice(fill.context()))
+    }
+
+    @Test
+    fun `a Fit to screen choice writes the old keys, so no stored value moves`() {
+        val prefs = FakeSharedPreferences(mapOf("aa_fill_mode" to "fit", "aa_auto_crop" to true))
+        val context = prefs.context()
+        AppSettings.setFitChoice(context, FitChoice.WHOLE)
+        assertEquals("fit", prefs.getString("aa_fill_mode", null))
+        assertFalse(prefs.getBoolean("aa_auto_crop", true))
+        AppSettings.setFitChoice(context, FitChoice.FILL)
+        assertEquals("fill", prefs.getString("aa_fill_mode", null))
+        assertFalse("Fill leaves auto-crop as it was", prefs.getBoolean("aa_auto_crop", true))
+        AppSettings.setFitChoice(context, FitChoice.BEST)
+        assertEquals("fit", prefs.getString("aa_fill_mode", null))
+        assertTrue(prefs.getBoolean("aa_auto_crop", false))
+        assertEquals(FitChoice.BEST, AppSettings.fitChoice(context))
+    }
+
+    @Test
+    fun `the stored text of every bar choice is the one the readers parse`() {
+        assertEquals(listOf("auto", "720", "1080"), AaSize.values().map { it.stored })
+        assertEquals(listOf("auto", "landscape", "portrait"), CarOrientation.values().map { it.stored })
+        assertEquals(listOf("bt_preferred", "device_only", "phone_direct"), AaAudioRoute.values().map { it.stored })
+        for (size in AaSize.values()) {
+            assertEquals(size, AppSettings.aaSize(FakeSharedPreferences(mapOf("aa_picture_size" to size.stored)).context()))
+        }
+        for (shape in CarOrientation.values()) {
+            assertEquals(shape, AppSettings.carOrientation(FakeSharedPreferences(mapOf("car_orientation" to shape.stored)).context()))
+        }
+        for (route in AaAudioRoute.values()) {
+            assertEquals(route, AppSettings.aaAudioRoute(FakeSharedPreferences(mapOf("aa_audio_route" to route.stored)).context()))
+        }
+    }
+
+    @Test
+    fun `the 60 fps bar is on only for 60 or more`() {
+        fun on(stored: String?) = AppSettings.frameRateIs60(FakeSharedPreferences(if (stored == null) emptyMap() else mapOf("video_frame_rate" to stored)).context())
+        assertTrue(on("60"))
+        assertFalse(on("30"))
+        // An old value of 24 fps already ran as 30, and the bar shows it as 30.
+        assertFalse(on("24"))
+        assertFalse(on(null))
+    }
+
+    @Test
+    fun `a typed number is kept, moved into its range, or refused`() {
+        assertEquals(213, AppSettings.parseNumber("213", 80..640))
+        assertEquals(213, AppSettings.parseNumber(" 213 ", 80..640))
+        assertEquals(80, AppSettings.parseNumber("5", 80..640))
+        assertEquals(640, AppSettings.parseNumber("9999", 80..640))
+        assertNull(AppSettings.parseNumber("", 80..640))
+        assertNull(AppSettings.parseNumber("abc", 80..640))
+        assertNull(AppSettings.parseNumber("12.5", 80..640))
+    }
+
+    @Test
+    fun `auto text size follows the picture size`() {
+        assertEquals(213, AppSettings.autoVideoDpi(1280, 720))
+        assertEquals(319, AppSettings.autoVideoDpi(1920, 1080))
+        assertEquals(120, AppSettings.autoVideoDpi(800, 100))
+    }
+
+    @Test
+    fun `Developer tools stay hidden until they are opened, and then stay open`() {
+        val prefs = FakeSharedPreferences()
+        val context = prefs.context()
+        assertFalse(AppSettings.developerToolsUnlocked(context))
+        AppSettings.setDeveloperToolsUnlocked(context)
+        assertTrue(AppSettings.developerToolsUnlocked(context))
+    }
+
+    @Test
+    fun `a change to a picture setting reconnects Android Auto, a change to sound or logging does not`() {
+        val reconnect = listOf(
+            "aa_picture_size", "aa_fill_mode", "aa_auto_crop", "video_dpi_auto", "video_dpi_manual", "car_orientation",
+            "video_resolution_mode", "video_resolution_custom_width", "video_resolution_custom_height", "video_frame_rate",
+        )
+        reconnect.forEach { assertTrue(it, it in AppSettings.VIDEO_SETTING_KEYS) }
+        listOf("aa_audio_route", "debug_overlay", "debug_verbose_logging", "update_auto_check").forEach {
+            assertFalse(it, it in AppSettings.VIDEO_SETTING_KEYS)
+        }
+    }
+
+    @Test
+    fun `a car profile keeps the picture size and the fit choice`() {
+        assertTrue("aa_picture_size" in CarProfiles.PROFILE_KEYS)
+        assertTrue("aa_fill_mode" in CarProfiles.PROFILE_KEYS)
+        assertTrue("aa_auto_crop" in CarProfiles.PROFILE_KEYS)
+        removed.forEach { assertFalse(it in CarProfiles.PROFILE_KEYS) }
+    }
+}

@@ -21,6 +21,12 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.AaVersionProbe
 import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.AboutScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.AdvancedScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.CarPictureScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.DeveloperToolsScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.SoundMicScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.UpdatesScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.backTarget
 import io.github.mohammedelsayedahmed.hopscreen.ui.HelpScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.HomeScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.NearbyCarsScreen
@@ -28,7 +34,7 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.SettingsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SetupScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
 
-enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY }
+enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER }
 
 /** The phone app: one Compose activity; also where Android sends the car's USB attach. */
 class MainActivity : ComponentActivity() {
@@ -58,11 +64,7 @@ class MainActivity : ComponentActivity() {
                 var fromSettings by rememberSaveable { mutableStateOf(false) }
                 var nearbyFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
                 val back = {
-                    screen = when {
-                        screen == Screen.NEARBY -> nearbyFrom
-                        fromSettings && (screen == Screen.HELP || screen == Screen.ABOUT) -> Screen.SETTINGS
-                        else -> Screen.HOME
-                    }
+                    screen = backTarget(screen, fromSettings, nearbyFrom)
                     if (screen == Screen.HOME) fromSettings = false
                 }
                 val openNearby = { from: Screen -> nearbyFrom = from; screen = Screen.NEARBY }
@@ -81,7 +83,19 @@ class MainActivity : ComponentActivity() {
                         onBack = back,
                         onHelp = { fromSettings = true; screen = Screen.HELP },
                         onAbout = { fromSettings = true; screen = Screen.ABOUT },
+                        onAdvanced = { screen = Screen.ADVANCED },
                     )
+                    Screen.ADVANCED -> AdvancedScreen(
+                        onBack = back,
+                        onCarPicture = { screen = Screen.CAR_PICTURE },
+                        onSound = { screen = Screen.SOUND_MIC },
+                        onUpdates = { screen = Screen.UPDATES },
+                        onDeveloper = { screen = Screen.DEVELOPER },
+                    )
+                    Screen.CAR_PICTURE -> CarPictureScreen(onBack = back)
+                    Screen.SOUND_MIC -> SoundMicScreen(onBack = back)
+                    Screen.UPDATES -> UpdatesScreen(onBack = back)
+                    Screen.DEVELOPER -> DeveloperToolsScreen(onBack = back)
                     Screen.HELP -> HelpScreen(onBack = back, onRunSetup = { fromSettings = false; screen = Screen.SETUP })
                     Screen.ABOUT -> AboutScreen(onBack = back)
                     Screen.NEARBY -> NearbyCarsScreen(onBack = back, onConnecting = { screen = Screen.HOME })

@@ -91,10 +91,8 @@ class HopscreenApplication : Application() {
             override fun onActivityStarted(a: android.app.Activity) {
                 if (started++ == 0) ActivityLog.appVisible(true)
             }
-            override fun onActivityResumed(a: android.app.Activity) =
-                ActivityLog.activityResumed(a.javaClass.simpleName, editsSettings = a is io.github.mohammedelsayedahmed.hopscreen.settings.SettingsActivity)
-            override fun onActivityPaused(a: android.app.Activity) =
-                ActivityLog.activityPaused(a.javaClass.simpleName, editsSettings = a is io.github.mohammedelsayedahmed.hopscreen.settings.SettingsActivity)
+            override fun onActivityResumed(a: android.app.Activity) = ActivityLog.activityResumed(a.javaClass.simpleName)
+            override fun onActivityPaused(a: android.app.Activity) = ActivityLog.activityPaused(a.javaClass.simpleName)
             override fun onActivityStopped(a: android.app.Activity) {
                 if (--started == 0) ActivityLog.appVisible(false)
             }

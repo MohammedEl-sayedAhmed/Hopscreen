@@ -1,9 +1,13 @@
 package io.github.mohammedelsayedahmed.hopscreen.ui
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.tracked
+import android.content.Context
+import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,9 +23,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.LogoTile
 
@@ -41,6 +48,8 @@ private const val SOURCE_URL = "https://github.com/MohammedEl-sayedAhmed/Hopscre
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val unlock = remember { TapUnlock() }
     SubScreen(stringResource(R.string.settings_about), "about", onBack) {
         Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // The app icon as it is on the home screen: the white mark on its near-black tile in both modes.
@@ -55,7 +64,15 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.app_name), color = Dash.Text, fontSize = 24.sp)
-            Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), color = Dash.Muted, fontSize = 14.sp)
+            // 7 taps on the version open Developer tools (hidden until then).
+            Text(
+                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                color = Dash.Muted,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = tracked("about.version") { onVersionTap(context, unlock) })
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+            )
             val build = BuildIdentity.current
             val label = build.aboutLabel()
             Text(
@@ -73,6 +90,23 @@ fun AboutScreen(onBack: () -> Unit) {
             RowDivider(start = 20.dp)
             LinkRow(stringResource(R.string.about_source), SOURCE_URL, "about.source")
         }
+    }
+}
+
+/** Counts a tap on the version. The 7th opens Developer tools for good. */
+private fun onVersionTap(context: Context, unlock: TapUnlock) {
+    if (AppSettings.developerToolsUnlocked(context)) {
+        Toast.makeText(context, R.string.about_dev_already, Toast.LENGTH_SHORT).show()
+        return
+    }
+    val left = unlock.tap(SystemClock.elapsedRealtime())
+    when {
+        left == 0 -> {
+            AppSettings.setDeveloperToolsUnlocked(context)
+            Toast.makeText(context, R.string.about_dev_on, Toast.LENGTH_LONG).show()
+        }
+        left <= TapUnlock.HINT_FROM ->
+            Toast.makeText(context, context.resources.getQuantityString(R.plurals.about_dev_taps_left, left, left), Toast.LENGTH_SHORT).show()
     }
 }
 
