@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,7 +66,11 @@ class MainActivity : ComponentActivity() {
                     if (screen == Screen.HOME) fromSettings = false
                 }
                 val openNearby = { from: Screen -> nearbyFrom = from; screen = Screen.NEARBY }
-                BackHandler(enabled = screen != Screen.HOME && screen != Screen.SETUP) { back() }
+                LaunchedEffect(screen) { dev.caraalink.diagnostics.ActivityLog.screen(screen.name.lowercase()) }
+                BackHandler(enabled = screen != Screen.HOME && screen != Screen.SETUP) {
+                    dev.caraalink.diagnostics.ActivityLog.tap("back", "from=${screen.name.lowercase()}")
+                    back()
+                }
                 when (screen) {
                     Screen.SETUP -> SetupScreen(onDone = { screen = Screen.HOME }, onOpenNearby = { openNearby(Screen.SETUP) })
                     Screen.HOME -> HomeScreen(

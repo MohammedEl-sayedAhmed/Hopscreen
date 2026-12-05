@@ -47,7 +47,8 @@ object CarProfiles {
             }
         }
         store(context).edit().putString(name.trim(), snapshot.toString()).apply()
-        logger(context).log("saved profile '${name.trim()}': $snapshot")
+        // The name is typed text, so the log gets only its length.
+        logger(context).log("saved profile (name ${name.trim().length} chars): $snapshot")
     }
 
     /** Returns false if [name] isn't a saved profile. */
@@ -64,13 +65,13 @@ object CarProfiles {
             }
         }
         editor.apply()
-        logger(context).log("loaded profile '$name': $snapshot")
+        logger(context).log("loaded profile (name ${name.length} chars): $snapshot")
         return true
     }
 
     fun deleteProfile(context: Context, name: String) {
         store(context).edit().remove(name).apply()
-        logger(context).log("deleted profile '$name'")
+        logger(context).log("deleted profile (name ${name.length} chars)")
     }
 }
 

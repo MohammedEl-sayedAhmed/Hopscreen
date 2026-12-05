@@ -124,9 +124,13 @@ class WirelessLink(
     private fun onPeerList(list: WifiP2pDeviceList) {
         val peers = list.deviceList.filter { !it.deviceName.isNullOrBlank() }.map { d ->
             seen[d.deviceAddress] = d
-            // Every drive's log shows whether the car's address changes after a restart.
-            logger.log("peer: '${d.deviceName}' ${d.deviceAddress} type=${d.primaryDeviceType} status=${d.status}")
-            NearbyDevice(d.deviceName, d.deviceAddress, isCarType(d.primaryDeviceType))
+            // Every drive's log shows whether the car's address changes after a restart. Other
+            // people's phones are peers too, and a phone's name often holds its owner's name,
+            // so only a car's name goes to the log.
+            val isCar = isCarType(d.primaryDeviceType)
+            val name = if (isCar) "'${d.deviceName}'" else "(not a car, name not logged)"
+            logger.log("peer: $name ${d.deviceAddress} type=${d.primaryDeviceType} status=${d.status}")
+            NearbyDevice(d.deviceName, d.deviceAddress, isCar)
         }
         listener.onPeers(peers)
     }
