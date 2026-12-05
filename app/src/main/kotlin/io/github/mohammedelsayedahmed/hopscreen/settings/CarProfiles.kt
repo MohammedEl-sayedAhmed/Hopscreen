@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONObject
 
 /**
@@ -38,34 +39,50 @@ object CarProfiles {
 
     fun saveProfile(context: Context, name: String) {
         if (name.isBlank()) return
-        val defaults = PreferenceManagerCompat.default(context)
         val snapshot = JSONObject()
-        for (key in PROFILE_KEYS) {
-            when (val value = defaults.all[key]) {
-                is Boolean -> snapshot.put(key, value)
-                is String -> snapshot.put(key, value)
-                null -> {}
-                else -> snapshot.put(key, value.toString())
-            }
-        }
+        for ((key, value) in snapshotValues(PreferenceManagerCompat.default(context))) snapshot.put(key, value)
         store(context).edit().putString(name.trim(), snapshot.toString()).apply()
         // The name is typed text, so the log gets only its length.
         logger(context).log("saved profile (name ${name.trim().length} chars): $snapshot")
+    }
+
+    /**
+     * The value in effect for every profile key: the stored value, or the default that the
+     * settings readers use when nothing is stored. A settings screen stores a value only when the
+     * user changes it, so a profile must not depend on a stored value being there.
+     */
+    internal fun snapshotValues(prefs: SharedPreferences): Map<String, Any> {
+        val stored = prefs.all
+        val values = LinkedHashMap<String, Any>()
+        for (key in PROFILE_KEYS) {
+            val default = AppSettings.PROFILE_DEFAULTS.getValue(key)
+            values[key] = when (val value = stored[key]) {
+                null -> default
+                is Boolean, is String -> value
+                else -> value.toString()
+            }
+        }
+        return values
+    }
+
+    /** Writes the values that [snapshot] holds. A key missing from it (a profile from an older version) is left as it is. */
+    internal fun restoreValues(snapshot: Map<String, Any>, editor: SharedPreferences.Editor) {
+        for (key in PROFILE_KEYS) {
+            when (val value = snapshot[key] ?: continue) {
+                is Boolean -> editor.putBoolean(key, value)
+                else -> editor.putString(key, value.toString())
+            }
+        }
     }
 
     /** Returns false if [name] isn't a saved profile. */
     fun loadProfile(context: Context, name: String): Boolean {
         val json = store(context).getString(name, null) ?: return false
         val snapshot = JSONObject(json)
-        val defaults = PreferenceManagerCompat.default(context)
-        val editor = defaults.edit()
-        for (key in PROFILE_KEYS) {
-            if (!snapshot.has(key)) continue
-            when (val value = snapshot.get(key)) {
-                is Boolean -> editor.putBoolean(key, value)
-                else -> editor.putString(key, value.toString())
-            }
-        }
+        val values = HashMap<String, Any>()
+        for (key in PROFILE_KEYS) if (snapshot.has(key)) values[key] = snapshot.get(key)
+        val editor = PreferenceManagerCompat.default(context).edit()
+        restoreValues(values, editor)
         editor.apply()
         logger(context).log("loaded profile (name ${name.length} chars): $snapshot")
         return true

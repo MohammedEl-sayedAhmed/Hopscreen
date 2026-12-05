@@ -17,6 +17,38 @@ object AppSettings {
     enum class CarOrientation(val stored: String) { AUTO("auto"), LANDSCAPE("landscape"), PORTRAIT("portrait") }
     enum class AaFillMode { FIT, FILL }
 
+    // The value in effect for a setting that has no stored value. The readers below and
+    // PROFILE_DEFAULTS use these, so a default is written once.
+    private const val DEFAULT_RESOLUTION_MODE = "auto"
+    private const val DEFAULT_CAR_ORIENTATION = "auto"
+    private const val DEFAULT_FRAME_RATE = 30
+    private const val DEFAULT_BITRATE_KBPS = 6000
+    private const val DEFAULT_DPI_AUTO = true
+    private const val DEFAULT_DPI_MANUAL = 160
+    private const val DEFAULT_AUTO_CROP = true
+    private const val DEFAULT_PICTURE_SIZE = "auto"
+    private const val DEFAULT_FILL_MODE = "fit"
+    private const val DEFAULT_AUDIO_ROUTE = "phone_direct"
+
+    /**
+     * The value in effect for every key that a car profile keeps, when nothing is stored.
+     * A custom width or height has no default: an empty value reads as not set.
+     */
+    internal val PROFILE_DEFAULTS: Map<String, Any> = mapOf(
+        "car_orientation" to DEFAULT_CAR_ORIENTATION,
+        "video_resolution_mode" to DEFAULT_RESOLUTION_MODE,
+        "video_resolution_custom_width" to "",
+        "video_resolution_custom_height" to "",
+        "video_frame_rate" to DEFAULT_FRAME_RATE.toString(),
+        "video_bitrate_kbps" to DEFAULT_BITRATE_KBPS.toString(),
+        "video_dpi_auto" to DEFAULT_DPI_AUTO,
+        "video_dpi_manual" to DEFAULT_DPI_MANUAL.toString(),
+        "aa_fill_mode" to DEFAULT_FILL_MODE,
+        "aa_auto_crop" to DEFAULT_AUTO_CROP,
+        "aa_picture_size" to DEFAULT_PICTURE_SIZE,
+        "aa_audio_route" to DEFAULT_AUDIO_ROUTE,
+    )
+
     private fun prefs(context: Context) =
         PreferenceManager.getDefaultSharedPreferences(context)
 
@@ -37,7 +69,7 @@ object AppSettings {
         .putString("wireless_car_name", car?.name).putString("wireless_car_address", car?.address).apply()
 
     fun resolutionMode(context: Context): ResolutionMode =
-        when (prefs(context).getString("video_resolution_mode", "auto")) {
+        when (prefs(context).getString("video_resolution_mode", DEFAULT_RESOLUTION_MODE)) {
             "custom" -> ResolutionMode.CUSTOM
             else -> ResolutionMode.AUTO
         }
@@ -58,17 +90,17 @@ object AppSettings {
      * car is wrong/unavailable.
      */
     fun carOrientation(context: Context): CarOrientation =
-        when (prefs(context).getString("car_orientation", "auto")) {
+        when (prefs(context).getString("car_orientation", DEFAULT_CAR_ORIENTATION)) {
             "landscape" -> CarOrientation.LANDSCAPE
             "portrait" -> CarOrientation.PORTRAIT
             else -> CarOrientation.AUTO
         }
 
     fun frameRate(context: Context): Int =
-        prefs(context).getString("video_frame_rate", "30")?.toIntOrNull() ?: 30
+        prefs(context).getString("video_frame_rate", DEFAULT_FRAME_RATE.toString())?.toIntOrNull() ?: DEFAULT_FRAME_RATE
 
     fun videoBitrateKbps(context: Context): Int =
-        prefs(context).getString("video_bitrate_kbps", "6000")?.toIntOrNull() ?: 6000
+        prefs(context).getString("video_bitrate_kbps", DEFAULT_BITRATE_KBPS.toString())?.toIntOrNull() ?: DEFAULT_BITRATE_KBPS
 
     /**
      * Auto-detect replicates the exact formula CarDisplay.attach() already
@@ -87,10 +119,10 @@ object AppSettings {
     fun autoVideoDpi(width: Int, height: Int): Int = (minOf(width, height) / 720f * 213).toInt().coerceIn(120, 320)
 
     /** True if the auto-DPI formula is in use; false means a manual value was set. */
-    fun videoDpiAuto(context: Context): Boolean = prefs(context).getBoolean("video_dpi_auto", true)
+    fun videoDpiAuto(context: Context): Boolean = prefs(context).getBoolean("video_dpi_auto", DEFAULT_DPI_AUTO)
 
     fun manualVideoDpi(context: Context): Int =
-        prefs(context).getString("video_dpi_manual", "160")?.toIntOrNull() ?: 160
+        prefs(context).getString("video_dpi_manual", DEFAULT_DPI_MANUAL.toString())?.toIntOrNull() ?: DEFAULT_DPI_MANUAL
 
     fun verboseLogging(context: Context): Boolean =
         prefs(context).getBoolean("debug_verbose_logging", false)
@@ -108,7 +140,7 @@ object AppSettings {
      * -- turn this off if a live test shows the crop going the wrong way.
      */
     fun aaAutoCrop(context: Context): Boolean =
-        prefs(context).getBoolean("aa_auto_crop", true)
+        prefs(context).getBoolean("aa_auto_crop", DEFAULT_AUTO_CROP)
 
     /** Picture size Android Auto draws at, when no Custom resolution is set. */
     enum class AaSize(val stored: String) { AUTO("auto"), P720("720"), P1080("1080") }
@@ -136,7 +168,7 @@ object AppSettings {
      * smaller screens. 720p on a wide screen is stretched and looks soft (#41).
      */
     fun aaSize(context: Context): AaSize =
-        when (prefs(context).getString("aa_picture_size", "auto")) {
+        when (prefs(context).getString("aa_picture_size", DEFAULT_PICTURE_SIZE)) {
             "720" -> AaSize.P720
             "1080" -> AaSize.P1080
             else -> AaSize.AUTO
@@ -175,13 +207,13 @@ object AppSettings {
      * clipping some of AA's UI off the top/bottom or sides.
      */
     fun aaFillMode(context: Context): AaFillMode =
-        when (prefs(context).getString("aa_fill_mode", "fit")) {
+        when (prefs(context).getString("aa_fill_mode", DEFAULT_FILL_MODE)) {
             "fill" -> AaFillMode.FILL
             else -> AaFillMode.FIT
         }
 
     fun aaAudioRoute(context: Context): AaAudioRoute =
-        when (prefs(context).getString("aa_audio_route", "phone_direct")) {
+        when (prefs(context).getString("aa_audio_route", DEFAULT_AUDIO_ROUTE)) {
             "device_only" -> AaAudioRoute.DEVICE_ONLY
             "bt_preferred" -> AaAudioRoute.BT_PREFERRED
             else -> AaAudioRoute.PHONE_DIRECT
