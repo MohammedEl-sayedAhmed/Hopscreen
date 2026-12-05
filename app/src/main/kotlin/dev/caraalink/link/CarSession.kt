@@ -447,13 +447,13 @@ class CarSession(
         return encoder != null
     }
 
-    override fun onTouch(action: Int, x: Int, y: Int) {
+    override fun onTouch(touch: CarTouch) {
         val c = config ?: return
         val enc = encoder ?: return
         // Car coordinates are in its own screen size; the encoder may be a few pixels smaller.
-        val fx = x * enc.width.toFloat() / c.width
-        val fy = y * enc.height.toFloat() / c.height
-        display.touch(action, fx, fy)
+        val sx = enc.width.toFloat() / c.width
+        val sy = enc.height.toFloat() / c.height
+        display.touch(touch.action, touch.points.map { it.copy(x = it.x * sx, y = it.y * sy) })
     }
 
     override fun onKey(key: Int) {

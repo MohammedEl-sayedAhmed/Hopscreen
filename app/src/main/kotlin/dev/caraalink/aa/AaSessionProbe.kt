@@ -242,8 +242,8 @@ class AaSessionProbe(
      * [pointers] lists every currently-down finger (x, y, pointerId) -- for
      * a single-finger tap/drag that's one entry; for pinch/rotate it's two.
      * [actionIndex] is which entry in [pointers] triggered this particular
-     * event (which finger went down/up/moved); [action] is a `PointerAction`:
-     * DOWN=0, UP=1, MOVED=2.
+     * event (which finger went down/up/moved); [action] is a `PointerAction`
+     * from [AaTouchAction]: DOWN=0, UP=1, MOVED=2, POINTER_DOWN=5, POINTER_UP=6.
      */
     fun sendTouch(pointers: List<Triple<Int, Int, Int>>, actionIndex: Int, action: Int) {
         val channel = activeChannel ?: return

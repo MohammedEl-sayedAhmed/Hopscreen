@@ -3,7 +3,9 @@ package dev.caraalink.link
 /** Records every [MirrorHost] callback a channel fires, for assertions. */
 class FakeMirrorHost(private val startVideoResult: Boolean = true) : MirrorHost {
     val capturedConfigs = mutableListOf<CaptureConfig>()
+    /** Action, x and y of the first finger of each touch. */
     val touches = mutableListOf<Triple<Int, Int, Int>>()
+    val carTouches = mutableListOf<CarTouch>()
     val keys = mutableListOf<Int>()
     val opened = mutableListOf<MirrorStream>()
     val closed = mutableListOf<MirrorStream>()
@@ -19,8 +21,10 @@ class FakeMirrorHost(private val startVideoResult: Boolean = true) : MirrorHost 
         return startVideoResult
     }
 
-    override fun onTouch(action: Int, x: Int, y: Int) {
-        touches.add(Triple(action, x, y))
+    override fun onTouch(touch: CarTouch) {
+        carTouches.add(touch)
+        val first = touch.points.first()
+        touches.add(Triple(touch.action, first.x.toInt(), first.y.toInt()))
     }
 
     override fun onKey(key: Int) {

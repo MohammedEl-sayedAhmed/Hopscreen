@@ -72,7 +72,7 @@ class Queued(val bytes: ByteArray, val video: Boolean = true) {
 interface MirrorHost {
     fun onCaptureConfig(config: CaptureConfig)
     fun onStartVideo(): Boolean
-    fun onTouch(action: Int, x: Int, y: Int)
+    fun onTouch(touch: CarTouch)
     fun onKey(key: Int)
     fun onDataStreamOpen(stream: MirrorStream)
     fun onDataStreamClosed(stream: MirrorStream)
@@ -159,9 +159,9 @@ class MirrorControlChannel(
                 bb.short // slot
                 val key = bb.short.toInt() and 0xFFFF
                 when (evType) {
-                    1 -> host.onTouch(MotionEvent.ACTION_UP, x, y)
-                    2 -> host.onTouch(MotionEvent.ACTION_DOWN, x, y)
-                    3 -> host.onTouch(MotionEvent.ACTION_MOVE, x, y)
+                    1 -> host.onTouch(CarTouch.single(MotionEvent.ACTION_UP, x, y))
+                    2 -> host.onTouch(CarTouch.single(MotionEvent.ACTION_DOWN, x, y))
+                    3 -> host.onTouch(CarTouch.single(MotionEvent.ACTION_MOVE, x, y))
                     4 -> host.onKey(key)
                 }
             }
