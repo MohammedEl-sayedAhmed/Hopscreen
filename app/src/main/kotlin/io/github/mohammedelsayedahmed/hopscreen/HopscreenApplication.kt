@@ -52,9 +52,8 @@ class HopscreenApplication : Application() {
      * install took), the phone, Android and Android Auto, and why Android ended the last runs.
      */
     private fun writeSessionHeader() {
-        logger.log("Hopscreen session start s=${DiagnosticLogger.sessionId} build=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA} " +
-            "version=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_NAME} (${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_CODE}) " +
-            "debug=${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.DEBUG} package=$packageName")
+        logger.log("Hopscreen session start s=${DiagnosticLogger.sessionId} " +
+            "${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()} package=$packageName")
         val androidAuto = runCatching {
             packageManager.getPackageInfo("com.google.android.projection.gearhead", 0).let { "${it.versionName} (${it.longVersionCode})" }
         }.getOrDefault("not installed")

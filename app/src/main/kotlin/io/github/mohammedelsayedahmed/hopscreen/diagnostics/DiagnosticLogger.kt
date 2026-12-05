@@ -76,7 +76,7 @@ class DiagnosticLogger(
         log("export: ${kept.size} files, ${kept.sumOf { it.length() }} bytes")
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val zip = File(dir, "Hopscreen-logs-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip")
+        val zip = File(dir, "Hopscreen-logs-${BuildIdentity.current.fileTag()}-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip")
         // On the writer thread: no line is added while the two masking passes read the files,
         // so pass 2 never meets a value that pass 1 did not see. Other threads only queue meanwhile.
         val masked = writer.submit<Int> {
@@ -158,7 +158,7 @@ class DiagnosticLogger(
         private fun logDir(context: Context): File =
             File(context.getExternalFilesDir(null), "logs").apply { mkdirs() }
 
-        private fun currentFile(context: Context): File {
+        private fun currentFile(context: Context, timeMs: Long = System.currentTimeMillis(), sinceStartMs: Long = sinceStartMs()): File {
             val existing = currentFileRef
             if (existing != null && out != null && bytesWritten <= MAX_BYTES_PER_FILE) return existing
             out?.close()
@@ -169,8 +169,22 @@ class DiagnosticLogger(
             while (file.exists()) file = File(dir, "hopscreen-$stamp-$sessionId-${n++}.log")
             out = BufferedWriter(FileWriter(file, true))
             bytesWritten = file.length()
+            writeBuildLine(timeMs, sinceStartMs)
             trim(dir, keep = file.name)
             return file.also { currentFileRef = it }
+        }
+
+        /**
+         * The first line of every new log file names the build, so a file that is cut out of a
+         * long log still says which build wrote it. Runs on the writer thread, like every write.
+         */
+        private fun writeBuildLine(timeMs: Long, sinceStartMs: Long) {
+            val text = LogFormat.line(
+                TIMESTAMP_FORMAT.format(Date(timeMs)), sinceStartMs, sessionId, LogFormat.categoryFor("build"), "build",
+                "new log file ${BuildIdentity.current.line()}",
+            ) + "\n"
+            out?.write(text)
+            bytesWritten += text.length
         }
 
         /** Deletes the oldest files once the folder passes [MAX_BYTES_TOTAL]. */
@@ -180,15 +194,17 @@ class DiagnosticLogger(
             LogRetention.toDelete(infos, keep, MAX_BYTES_TOTAL).forEach { File(dir, it).delete() }
         }
 
+        private fun sinceStartMs() = (System.nanoTime() - sessionStartNanos) / 1_000_000
+
         private fun write(context: Context, category: LogCategory, tag: String, message: String) {
             val timeMs = System.currentTimeMillis()
-            val sinceStartMs = (System.nanoTime() - sessionStartNanos) / 1_000_000
+            val sinceStartMs = sinceStartMs()
             writer.execute { writeNow(context, timeMs, sinceStartMs, category, tag, message) }
         }
 
         private fun writeNow(context: Context, timeMs: Long, sinceStartMs: Long, category: LogCategory, tag: String, message: String) {
             runCatching {
-                currentFile(context)
+                currentFile(context, timeMs, sinceStartMs)
                 val text = LogFormat.line(TIMESTAMP_FORMAT.format(Date(timeMs)), sinceStartMs, sessionId, category, tag, message) + "\n"
                 out?.write(text)
                 bytesWritten += text.length
