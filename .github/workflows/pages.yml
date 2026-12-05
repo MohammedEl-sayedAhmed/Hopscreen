@@ -1,0 +1,132 @@
+name: Pages
+# The website, https://mohammedel-sayedahmed.github.io/Hopscreen/. site/build.py builds it into _site/ with the
+# Python standard library, the offline tests in site/tests check the result, and Pages publishes it. A pull
+# request that changes site/ or this workflow builds and tests only. A push to main that changes them, a run by
+# hand and a published release also deploy, from main only. Pages must be turned on in the repository's settings
+# with GitHub Actions as its source (Settings, Pages).
+#
+# A release reaches the site like this: the release event runs on the release's tag, but the github-pages
+# environment deploys from main only, so the on-main job asks for a run on main (workflow_dispatch). The build then
+# reads the latest release through the API, and its SHA256SUMS.txt only when GitHub has no digest of the APK. A
+# release that a workflow publishes with the workflow's own token starts no workflow, so such a release workflow
+# must also start this one.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+# one publication at a time, and one that has started is allowed to finish; a new push to a pull request
+# cancels the run it replaces
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  on-main:
+    name: Start the build on main
+    # a published release (not a pre-release): ask for a run on main, the one branch that may deploy
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write  # start the workflow on main
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Start the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+
+  build:
+    name: Build and test
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download the latest release's details (through the API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          folder="$RUNNER_TEMP/release"
+          mkdir -p "$folder"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$folder/release.json"; then
+            if ! jq -e '[.assets[] | select(.name | endswith(".apk")) | .digest] | all' "$folder/release.json" > /dev/null; then
+              id=$(jq -r '.assets[] | select(.name == "SHA256SUMS.txt") | .id' "$folder/release.json")
+              if [ -z "$id" ] || ! gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" \
+                  > "$folder/SHA256SUMS.txt"; then
+                rm -f "$folder/SHA256SUMS.txt"
+                echo "::warning::The release has no SHA-256 for its APK; the download shows none."
+              fi
+            fi
+          else
+            rm -f "$folder/release.json"
+            echo "::warning::There is no release, or it could not be read; the download links the Releases page."
+          fi
+
+      - name: Build
+        run: python site/build.py _site --release "$RUNNER_TEMP/release"
+
+      - name: Check (offline, standard library only)
+        run: python -m unittest discover -s site/tests -v
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: Publish
+    needs: build
+    # main only, and never for a pull request
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write  # the publication
+      id-token: write  # GitHub checks that it comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

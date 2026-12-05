@@ -34,3 +34,4 @@ cl*.txt
 # the website build and the design review screenshots
 _site/
 .design/shots/
+__pycache__/
