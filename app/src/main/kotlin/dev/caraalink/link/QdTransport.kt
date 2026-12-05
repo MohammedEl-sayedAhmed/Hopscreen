@@ -391,6 +391,12 @@ class QdTransport(
                 whitelistWanted = para.optJSONObject("CarFeature")?.optInt("legal_app_watch") == 1
                 sendCmd("PHONE_INFO", phoneInfo(w, h, para.optInt("MirrorTypeReq")))
                 sendCmd("UPDATE_NOTIFY", JSONObject().put("UpdateStatus", 5))
+                host.onCarCodes(
+                    dev.caraalink.car.CarCodes.of(
+                        para.optString("CarFactory"), para.optString("CarType"), para.optString("HUFactory"),
+                        para.optString("CarName"), para.optString("CarUUID"),
+                    ),
+                )
             }
             "VIDEO_SUP_REQ" -> {
                 sendCmd("VIDEO_SUP_RSP", JSONObject().put("VideoFormat", 3).put("VideoSupport", 1))

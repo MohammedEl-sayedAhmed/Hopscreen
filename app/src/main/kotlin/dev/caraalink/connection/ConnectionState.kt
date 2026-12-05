@@ -37,6 +37,20 @@ data class ConnectionSnapshot(
     val suggestion: NearbyDevice? = null,
     /** The car the wireless search is for; kept after NOT_FOUND or FAILED so Try again retries it. */
     val target: RememberedCar? = null,
+    /** The car that said who it is in this session; null until it does. [carName] is its shown name. */
+    val carIdentity: CarIdentity? = null,
+)
+
+/**
+ * The car of this session: [key] of its saved name, the name from the car alone (for "Use the
+ * car's name"), whether the shown name is one the driver typed, and whether the driver answered
+ * "Is this your car?".
+ */
+data class CarIdentity(
+    val key: String,
+    val nameFromCar: String?,
+    val fromUser: Boolean,
+    val confirmed: Boolean,
 )
 
 /**
