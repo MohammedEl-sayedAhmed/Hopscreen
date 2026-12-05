@@ -47,6 +47,32 @@ class CarStatusLayoutTest {
     }
 
     @Test
+    fun `a shorter portrait screen shrinks the sizes by its height`() {
+        // (600 - 2 x 24) / 670 and (680 - 2 x 24) / 670.
+        val short = CarStatusLayout.of(542f, 600f)
+        assertTrue(short.portrait)
+        assertEquals(552f / 670f, short.scale, 0.001f)
+        assertEquals(632f / 670f, CarStatusLayout.of(542f, 680f).scale, 0.001f)
+    }
+
+    @Test
+    fun `the car portrait size needs no shrink and keeps its free edges`() {
+        // 542 x 722 dp: 670 dp of page and footer leave 26 dp above and below.
+        val layout = CarStatusLayout.of(542f, 722f)
+        assertEquals(1f, layout.scale, 0f)
+        assertTrue((722f - layout.scale * CarStatusLayout.PORTRAIT_CONTENT_DP) / 2 >= CarStatusLayout.EDGE_DP)
+    }
+
+    @Test
+    fun `a portrait screen of any height keeps the free edges`() {
+        for (h in 520..900 step 20) {
+            val s = CarStatusLayout.of(542f, h.toFloat()).scale
+            val free = (h - s * CarStatusLayout.PORTRAIT_CONTENT_DP) / 2
+            assertTrue("height $h: $free dp free", free >= CarStatusLayout.EDGE_DP - 0.01f)
+        }
+    }
+
+    @Test
     fun `the scale never grows past one`() {
         assertEquals(1f, CarStatusLayout.of(2400f, 1000f).scale, 0f)
         assertEquals(1f, CarStatusLayout.of(900f, 1600f).scale, 0f)

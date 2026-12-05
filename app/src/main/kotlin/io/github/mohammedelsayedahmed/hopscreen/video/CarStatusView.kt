@@ -102,16 +102,16 @@ class CarStatusView(
     /** The sizes of one layout, in dp, before the scale. */
     private class Sizes(val portrait: Boolean, val scale: Float, val density: Float) {
         val sidePad = if (portrait) 44f else 72f
-        val bottomPad = if (portrait) 80f else 56f
+        val bottomPad = if (portrait) 74f else 56f
         val title = if (portrait) 46f else 54f
         val titleLine = if (portrait) 54f else 62f
-        val titleGap = if (portrait) 26f else 22f
+        val titleGap = 22f
         val lead = if (portrait) 27f else 30f
         val leadLine = if (portrait) 34f else 38f
-        val pathGap = if (portrait) 20f else 22f
-        val pathSpace = if (portrait) 6f else 16f
+        val pathGap = if (portrait) 16f else 22f
+        val pathSpace = if (portrait) 4f else 16f
         val chip = if (portrait) 28f else 30f
-        val chipPadV = if (portrait) 16f else 17f
+        val chipPadV = if (portrait) 14f else 17f
         val chipPadH = 26f
         val arrow = if (portrait) 26f else 30f
         val buttonHeight = if (portrait) 112f else 104f
@@ -119,7 +119,7 @@ class CarStatusView(
         val buttonText = if (portrait) 36f else 38f
         val buttonGap = if (portrait) 34f else 30f
         val wordmarkBottom = if (portrait) 34f else 30f
-        val ring = 136f
+        val ring = if (portrait) 112f else 136f
 
         fun px(dp: Float) = (dp * scale * density + 0.5f).toInt()
     }
