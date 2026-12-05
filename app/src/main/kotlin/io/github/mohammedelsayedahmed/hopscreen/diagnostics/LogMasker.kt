@@ -18,7 +18,14 @@ package io.github.mohammedelsayedahmed.hopscreen.diagnostics
  * also show up in times. A value shorter than [WHOLE_TOKEN_BELOW] is replaced only as a whole
  * token, so it cannot cut into a longer ID or a number; a longer value is replaced wherever it is.
  */
-class LogMasker {
+class LogMasker(
+    /**
+     * Placeholders read `<prefix-N>`. The export uses `id`. The write-time mask for car request
+     * bodies uses a prefix with the session id (see [WriteMasker]), so a value masked while the
+     * line was written never shares a placeholder with a different value masked at export.
+     */
+    private val prefix: String = "id",
+) {
     private class Masked(val value: String, val placeholder: String, val hex: String, val hexMask: String) {
         val wholeToken = if (value.length >= WHOLE_TOKEN_BELOW) null else Regex("(?<![A-Za-z0-9])" + Regex.escape(value) + "(?![A-Za-z0-9])")
         // Hex dumps put a space between bytes, so this keeps the match on byte edges.
@@ -31,7 +38,12 @@ class LogMasker {
     fun collect(line: String) {
         JSON_FIELD.findAll(line).forEach {
             val key = it.groupValues[1]
-            if (SECRET_KEY.matches(key)) addSecret(it.groupValues[2]) else if (PERSONAL_KEY.matches(key)) addId(it.groupValues[2], MIN_LENGTH)
+            val value = it.groupValues[2]
+            when {
+                SECRET_KEY.matches(key) || OPAQUE_BLOB.matches(value) -> addSecret(value)
+                PIN_KEY.matches(key) -> if (value.length >= MIN_LENGTH) add(value)
+                PERSONAL_KEY.matches(key) -> addId(value, MIN_LENGTH)
+            }
         }
         KEY_VALUE.findAll(line).forEach {
             if (SECRET_KEY.matches(it.groupValues[1])) addSecret(it.groupValues[2]) else addId(it.groupValues[2], MIN_LENGTH_KEY_VALUE)
@@ -49,6 +61,12 @@ class LogMasker {
         return out
     }
 
+    /** Collects the values in [line], then masks it: for a line that is written once and never seen again. */
+    fun collectAndMask(line: String): String {
+        collect(line)
+        return mask(line)
+    }
+
     /** How many different values are masked. */
     val size: Int get() = placeholders.size
 
@@ -62,8 +80,8 @@ class LogMasker {
     private fun addSecret(value: String) = add(value)
 
     private fun add(value: String) {
-        if (value.isEmpty() || value in IGNORED || value in placeholders) return
-        placeholders[value] = "<id-${placeholders.size + 1}>"
+        if (value.isEmpty() || value in IGNORED || value in placeholders || PLACEHOLDER.matches(value)) return
+        placeholders[value] = "<$prefix-${placeholders.size + 1}>"
         ordered = null
     }
 
@@ -87,12 +105,22 @@ class LogMasker {
         /** JSON keys whose value is personal or identifies one unit. Model and type keys are not here on purpose. */
         val PERSONAL_KEY = Regex(
             "(?i)\\w*uuid|vin|\\w*chassis\\w*|\\w*serial\\w*|sn|\\w*imei\\w*|\\w*(mobile|phone)(num|number)\\w*|" +
-                "\\w*email\\w*|bluetoothaddr|\\w*macaddr\\w*|mac|\\w*ssid|\\w*password|\\w*passphrase|phonename|devicename|ownername|username",
+                "\\w*email\\w*|bluetoothaddr|\\w*macaddr\\w*|mac|\\w*ssid|\\w*password|\\w*passphrase|phonename|devicename|ownername|username|" +
+                // Keys of the CarbitLink request bodies (docs/CarbitLink-Protocol.md): the head unit's ID, the Bluetooth
+                // name, address and PIN, the FTP-style user name and password, and any token.
+                "huid|\\w*pwd|bt(name|address|addr)|\\w*token\\w*",
         )
         /** Keys whose value is secret or names a person: masked at any length. */
         val SECRET_KEY = Regex(
-            "(?i)\\w*ssid|\\w*password|\\w*passphrase|\\w*email\\w*|\\w*(mobile|phone)(num|number)\\w*|phonename|devicename|ownername|username",
+            "(?i)\\w*ssid|\\w*password|\\w*passphrase|\\w*email\\w*|\\w*(mobile|phone)(num|number)\\w*|phonename|devicename|ownername|username|" +
+                "\\w*pwd|btname|\\w*token\\w*",
         )
+        /** Keys of a PIN. A PIN is a short number, so it is masked from [MIN_LENGTH] on, which the ID rule would skip. */
+        val PIN_KEY = Regex("(?i)\\w*pin")
+        /** A long value with no spaces and only base64, hex or URL-safe characters: an opaque blob, possibly a credential. */
+        val OPAQUE_BLOB = Regex("[A-Za-z0-9+/=_-]{48,}")
+        /** A placeholder this class wrote: it is already masked and is never masked again. */
+        val PLACEHOLDER = Regex("<[a-z]+(?:-[0-9a-f]+)*-\\d+>")
         val KEY_VALUE = Regex("(?i)\\b(serial|vin|ssid|bssid|passphrase|password)=['\"]?(<unknown ssid>|[^\\s,'\")}\\]]+)")
         /**
          * Six colon-separated hex bytes: a MAC address, also after a label such as `addr:` or `mac:`.

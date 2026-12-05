@@ -49,6 +49,18 @@ class DiagnosticLogger(
 
     fun latestLogFile(): File = flushedCurrentFile(context)
 
+    /**
+     * Records that this session ended in an uncaught exception: the trace, then a crash mark line
+     * (see [LogFormat.crashedSession]) that the export reads. The call waits until both lines are
+     * on disk, because the process is about to end. The file stays in the app's own storage with
+     * the other logs and goes out with "Send logs".
+     */
+    fun crash(threadName: String, throwable: Throwable) {
+        error("FATAL on $threadName: ${throwable.stackTraceToString()}")
+        write(context, LogCategory.ERROR, LogFormat.CRASH_TAG, "${LogFormat.CRASH_MARK}: ${throwable.javaClass.name} on $threadName")
+        flushedCurrentFile(context)
+    }
+
     /** Builds a share-sheet [Intent] for the current log file. */
     fun shareLatestIntent(): Intent = shareFileIntent(latestLogFile())
 
@@ -69,7 +81,8 @@ class DiagnosticLogger(
      * Zips every kept log file and builds a share-sheet [Intent], so a tester can send them from any
      * chat app. Personal data and unique IDs are masked in the copy (see [LogMasker]); the files on
      * the phone stay as they are. Every kept session goes in, not only the ones since the last
-     * export, so a cancelled share loses nothing.
+     * export, so a cancelled share loses nothing. The zip also holds `metadata.json` (see
+     * [LogMetadata]), which the app writes.
      */
     fun shareAllLogsIntent(): Intent {
         val kept = logDir(context).listFiles().orEmpty()
@@ -81,7 +94,9 @@ class DiagnosticLogger(
         // so pass 2 never meets a value that pass 1 did not see. Other threads only queue meanwhile.
         val masked = writer.submit<Int> {
             out?.flush()
-            writeMaskedZip(logDir(context).listFiles()?.sortedBy { it.name }.orEmpty(), zip)
+            val files = logDir(context).listFiles()?.sortedBy { it.name }.orEmpty()
+            val metadata = LogMetadata.json(BuildIdentity.current.line(), DeviceFacts.read(context), LogMetadata.scan(files), java.util.TimeZone.getDefault().id)
+            writeMaskedZip(files, zip, metadata)
         }.get(EXPORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         log("export: zip ${zip.length()} bytes, $masked values masked")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", zip)
@@ -93,30 +108,9 @@ class DiagnosticLogger(
         }
     }
 
-    /**
-     * Copies [file] into the public Downloads collection via MediaStore --
-     * no WRITE_EXTERNAL_STORAGE permission needed (scoped storage, API 29+,
-     * same as this app's minSdk), and unlike the share-sheet export this
-     * lands directly in the Downloads app/folder with nothing further to
-     * tap. Returns the saved file's display name, or null on failure.
-     */
-    fun saveToDownloads(file: File): String? {
-        val name = "Hopscreen-${file.name}"
-        val resolver = context.contentResolver
-        val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
-            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-        }
-        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-        return runCatching {
-            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-            name
-        }.getOrNull()
-    }
-
     companion object {
-        private const val MAX_BYTES_PER_FILE = 4L * 1024 * 1024 // 4 MiB, then roll over
-        private const val MAX_BYTES_TOTAL = 64L * 1024 * 1024 // then the oldest files go
+        internal const val MAX_BYTES_PER_FILE = 4L * 1024 * 1024 // 4 MiB, then roll over
+        internal const val MAX_BYTES_TOTAL = 64L * 1024 * 1024 // then the oldest files go
         private const val EXPORT_TIMEOUT_SECONDS = 60L
         private val TIMESTAMP_FORMAT = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
 
@@ -124,8 +118,12 @@ class DiagnosticLogger(
         val sessionId: String = String.format(Locale.US, "%06x", java.util.Random().nextInt(0x1000000))
         private val sessionStartNanos = System.nanoTime()
 
-        /** Writes [files] into [zip], masked with one [LogMasker] across all of them; returns how many values it masked. */
-        internal fun writeMaskedZip(files: List<File>, zip: File): Int {
+        /**
+         * Writes [files] into [zip], masked with one [LogMasker] across all of them, and [metadata]
+         * as `metadata.json` when it is given (it holds no ID, so it is not masked); returns how
+         * many values it masked.
+         */
+        internal fun writeMaskedZip(files: List<File>, zip: File, metadata: String? = null): Int {
             val masker = LogMasker()
             files.forEach { f -> f.useLines { lines -> lines.forEach(masker::collect) } }
             ZipOutputStream(zip.outputStream()).use { out ->
@@ -136,9 +134,17 @@ class DiagnosticLogger(
                     w.flush()
                     out.closeEntry()
                 }
+                if (metadata != null) {
+                    out.putNextEntry(ZipEntry(LogMetadata.FILE_NAME))
+                    out.write(metadata.toByteArray())
+                    out.closeEntry()
+                }
                 out.putNextEntry(ZipEntry("README.txt"))
                 out.write(("Hopscreen logs. ${masker.size} personal values or unique IDs are masked as <id-N>; " +
-                    "the same value has the same N in every file.\n").toByteArray())
+                    "the same value has the same N in every file. Values in car request bodies were masked " +
+                    "when the log was written, as <pxc-SESSION-N>; N is counted inside one session. " +
+                    "metadata.json says which build, phone, Android Auto and car the logs come from, " +
+                    "which time they cover and which sessions crashed.\n").toByteArray())
                 out.closeEntry()
             }
             return masker.size
@@ -187,11 +193,15 @@ class DiagnosticLogger(
             bytesWritten += text.length
         }
 
-        /** Deletes the oldest files once the folder passes [MAX_BYTES_TOTAL]. */
+        /**
+         * Deletes the oldest files so that the older files fit in [MAX_BYTES_TOTAL] minus one full
+         * file. The new file ([keep]) is empty now and grows up to [MAX_BYTES_PER_FILE] (plus one
+         * line), so the folder never passes [MAX_BYTES_TOTAL] by more than one line.
+         */
         private fun trim(dir: File, keep: String) {
-            val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+            val files = dir.listFiles()?.filter { it.isFile && it.name != keep }.orEmpty()
             val infos = files.map { LogFileInfo(it.name, it.length(), it.lastModified()) }
-            LogRetention.toDelete(infos, keep, MAX_BYTES_TOTAL).forEach { File(dir, it).delete() }
+            LogRetention.toDelete(infos, null, MAX_BYTES_TOTAL - MAX_BYTES_PER_FILE).forEach { File(dir, it).delete() }
         }
 
         private fun sinceStartMs() = (System.nanoTime() - sessionStartNanos) / 1_000_000

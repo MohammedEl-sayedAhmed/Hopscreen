@@ -31,4 +31,20 @@ internal object LogFormat {
         val body = message.replace("\n", "\n    ")
         return "$wallTime +$seconds s=$session ${category.name.padEnd(7)} [$tag] $body"
     }
+
+    /** The tag of the line that marks a session as crashed. */
+    const val CRASH_TAG = "crash"
+
+    /** The text a crash mark starts with. */
+    const val CRASH_MARK = "session crashed"
+
+    private val timeAndSession = Regex("""^(\S+) \+\d+\.\d{3} s=(\w+) """)
+    private val crashMark = Regex("""^\S+ \+\d+\.\d{3} s=(\w+) ERROR +\[$CRASH_TAG] $CRASH_MARK""")
+
+    /** The wall time and the session id of a timeline line; null for an indented line or one in another shape. */
+    fun timeAndSession(line: String): Pair<String, String>? =
+        timeAndSession.find(line)?.let { it.groupValues[1] to it.groupValues[2] }
+
+    /** The session id when [line] is a crash mark, else null. */
+    fun crashedSession(line: String): String? = crashMark.find(line)?.groupValues?.get(1)
 }

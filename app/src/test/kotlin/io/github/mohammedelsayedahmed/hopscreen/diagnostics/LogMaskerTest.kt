@@ -126,4 +126,43 @@ class LogMaskerTest {
         assertEquals("sha256=AA:BB:CC:DD:EE:FF:00:11:22:33:44:55", out[2])
         assertEquals("bssid <id-3>:added", out[3])
     }
+
+    // The shapes of the CarbitLink request bodies in docs/CarbitLink-Protocol.md, with made-up values.
+    private val pxcBodies = listOf(
+        """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_6f01","bluetoothPolicy":0,"btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely","carConfig":"cfg1","channel":"37204"}""",
+        """{"port":11021,"pwd":"ftp-secret-77","userName":"carbit_ec_ftp_user9"}""",
+        """{"client_set":"easy_conn","sn":"SN0099887766"}""",
+        """{"key":"content","value":"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5YWJjZGVmZ2hpams="}""",
+        """{"address":"","name":"","pin":"9035"}""",
+        """{"token":"tok-5566778899","pxcVersion":"1.0.2"}""",
+    )
+
+    @Test
+    fun `car request body ids, secrets and blobs are masked, what describes the car stays`() {
+        val out = masked(*pxcBodies.toTypedArray()).joinToString("\n")
+        listOf(
+            "HU-7F3A9C21D4E5", "AA:BB:CC:00:11:22", "Ali's car", "4821", "ftp-secret-77", "carbit_ec_ftp_user9",
+            "SN0099887766", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5YWJjZGVmZ2hpams=", "9035", "tok-5566778899",
+        ).forEach { assertFalse(it, out.contains(it)) }
+        listOf("\"HUName\":\"Android_6f01\"", "\"carBrand\":\"Geely\"", "\"client_set\":\"easy_conn\"", "\"pxcVersion\":\"1.0.2\"", "\"port\":11021")
+            .forEach { assertTrue(it, out.contains(it)) }
+    }
+
+    @Test
+    fun `a masker with a prefix writes that prefix, and a placeholder is never masked again`() {
+        val m = LogMasker("pxc-a1b2c3")
+        val first = m.collectAndMask("""{"HUID":"HU-7F3A9C21D4E5"}""")
+        assertEquals("""{"HUID":"<pxc-a1b2c3-1>"}""", first)
+        // The export meets the placeholder as a value of the same key; it must not become a new value.
+        val export = LogMasker()
+        export.collect(first)
+        assertEquals(0, export.size)
+        assertEquals(first, export.mask(first))
+    }
+
+    @Test
+    fun `a certificate-like or id-like value shorter than a blob is not taken for one`() {
+        val out = masked("""{"ProjectID":"FD5BF72C0000D488992351820082000C","CarType":"2CC"}""")[0]
+        assertTrue(out, out.contains("FD5BF72C0000D488992351820082000C"))
+    }
 }

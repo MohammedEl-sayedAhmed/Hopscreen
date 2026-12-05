@@ -23,6 +23,19 @@ object CarNameStore {
     /** The name shown for the last car, so the next connection can show it before the car speaks. */
     fun last(context: Context): String? = prefs(context).getString(LAST, null)
 
+    /** What the car or the car tables say about the last car, for the exported logs. Never a name the driver typed. */
+    fun lastCar(context: Context): CarFacts? {
+        val p = prefs(context)
+        val name = p.getString("last_car_name", null) ?: return null
+        return CarFacts(p.getString("last_car_make", null), name, p.getString("last_car_project", null))
+    }
+
+    internal fun setLastCar(context: Context, facts: CarFacts) = prefs(context).edit {
+        putString("last_car_make", facts.make)
+        putString("last_car_name", facts.name)
+        putString("last_car_project", facts.project)
+    }
+
     internal fun setLast(context: Context, name: String) = prefs(context).edit { putString(LAST, name) }
     internal fun setConfirmed(context: Context, key: String) = prefs(context).edit { putBoolean("ok:$key", true) }
     internal fun setUserName(context: Context, key: String, name: String?) = prefs(context).edit {
@@ -30,6 +43,9 @@ object CarNameStore {
         putBoolean("ok:$key", true)
     }
 }
+
+/** The make, the name and the maker's project code of a car, as the car or the car tables give them. Null parts are not known. */
+data class CarFacts(val make: String?, val name: String, val project: String?)
 
 /**
  * Finds the car's name as soon as the car says who it is, with no step for the driver, and puts
@@ -74,7 +90,10 @@ object CarIdentityFinder {
         // A typed name never becomes the "last" name: at the next start the app shows that name
         // before it knows who typed it, and the link log would write it in full.
         val fromCar = CarNames.fromCar(car.codes, car.row)
-        fromCar?.let { CarNameStore.setLast(context, it.name) }
+        fromCar?.let {
+            CarNameStore.setLast(context, it.name)
+            CarNameStore.setLastCar(context, CarFacts(it.make, it.name, it.project))
+        }
         val identity = CarIdentity(
             key = car.codes.key,
             nameFromCar = fromCar?.name,

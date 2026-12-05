@@ -49,7 +49,6 @@ class DeveloperToolsActivity : Activity() {
         })
 
         root.addView(button("Export latest log", "devtools.export_latest_log") { exportLatestLog() })
-        root.addView(button("Save log to Downloads", "devtools.save_to_downloads") { saveLogToDownloads() })
         root.addView(button("Clear logs", "devtools.clear_logs") { clearLogs() })
 
         root.addView(section("Car Preview: starts (or attaches to) a real Android Auto session on this " +
@@ -134,20 +133,5 @@ class DeveloperToolsActivity : Activity() {
     private fun clearLogs() {
         DiagnosticLogger.clearAll(this)
         Toast.makeText(this, "Logs cleared", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun saveLogToDownloads() {
-        val logger = DiagnosticLogger(this, "app")
-        val file = logger.latestLogFile()
-        if (!file.exists() || file.length() == 0L) {
-            Toast.makeText(this, "No logs yet", Toast.LENGTH_LONG).show()
-            return
-        }
-        val name = logger.saveToDownloads(file)
-        Toast.makeText(
-            this,
-            if (name != null) "Saved $name to Downloads" else "Save failed",
-            Toast.LENGTH_LONG,
-        ).show()
     }
 }
