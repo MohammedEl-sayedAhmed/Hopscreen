@@ -29,7 +29,7 @@ data class CarCodes(
             maker = maker.orEmpty().trim().uppercase(),
             type = type.orEmpty().trim().uppercase(),
             headUnit = headUnit.orEmpty().trim().uppercase(),
-            ownName = ownName?.trim()?.takeIf { it.isNotEmpty() },
+            ownName = ownName?.trim()?.takeIf { it.isNotEmpty() && CarNames.isShowable(it) },
             idHash = carId?.trim()?.takeIf { it.isNotEmpty() }?.let(::hash),
         )
 
@@ -54,6 +54,7 @@ data class CarTableRow(
 /** What the QDLink table lookup found. */
 enum class TableResult(val log: String) {
     NOT_INSTALLED("QDLink app not installed"),
+    UNTRUSTED("QDLink app signature not recognized"),
     NO_ROW("no row in the QDLink table"),
     FOUND("row found in the QDLink table"),
     FAILED("QDLink table not readable"),
@@ -131,6 +132,17 @@ internal object KnownCars {
 }
 
 object CarNames {
+    /** Longest text the app shows or logs from a car or a table. */
+    const val MAX_TEXT = 40
+
+    /** Short text with no control characters: safe to show and to log. */
+    fun isShowable(text: String): Boolean = text.length <= MAX_TEXT && text.none { it.isISOControl() }
+
+    /** A table row the app can use: codes and texts of a sane size, with no control characters. */
+    fun isSane(row: CarTableRow): Boolean =
+        listOf(row.maker, row.type, row.headUnit).all { it.length <= 8 && it.none { c -> c.isISOControl() } } &&
+            isShowable(row.make) && isShowable(row.project)
+
     /** `SS11-A1` -> `SS11`, `C10_i_L` -> `C10`: the project code without the variant. */
     fun baseProject(project: String): String = project.trim().substringBefore('-').substringBefore('_').uppercase()
 

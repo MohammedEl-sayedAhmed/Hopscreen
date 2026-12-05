@@ -92,6 +92,21 @@ class CarNamesTest {
     }
 
     @Test
+    fun `table rows with long or odd text are not used`() {
+        assertTrue(CarNames.isSane(emgrandRow))
+        assertFalse(CarNames.isSane(emgrandRow.copy(make = "G".repeat(41))))
+        assertFalse(CarNames.isSane(emgrandRow.copy(project = "SS11\nfake log line")))
+        assertFalse(CarNames.isSane(emgrandRow.copy(type = "2CC".repeat(5))))
+    }
+
+    @Test
+    fun `a car name that is too long or has control characters is ignored`() {
+        assertNull(CarCodes.of("003", "2CC", "107", "x".repeat(41), null).ownName)
+        assertNull(CarCodes.of("003", "2CC", "107", "Emgrand\u0000", null).ownName)
+        assertEquals("Emgrand", CarCodes.of("003", "2CC", "107", "Emgrand", null).ownName)
+    }
+
+    @Test
     fun `the project code loses its variant`() {
         assertEquals("SS11", CarNames.baseProject("SS11-A1"))
         assertEquals("C10", CarNames.baseProject("C10_i_L"))

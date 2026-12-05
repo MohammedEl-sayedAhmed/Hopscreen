@@ -16,17 +16,32 @@ object QdlinkCarTable {
     private const val ENTRY = "res/raw/linkmanager.db3"
     private const val CACHE_PREFIX = "qdlink-cars-"
 
+    /** The table is about 55 KB; anything much larger is not the QDLink table. */
+    private const val MAX_TABLE_BYTES = 2L * 1024 * 1024
+
+    /**
+     * SHA-256 of the certificate that signs the QDLink app on Google Play (read from QDLink 1.9.8,
+     * which carries the Play source stamp). Any app can take the package name, so the table is
+     * read only from the app with this certificate.
+     */
+    private val SIGNING_CERT_SHA256 = "dfc766cad2d7f5a67ebef4d8834a77a098ae8cb31ae13bcd3e52203e61212fe2"
+        .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
     /** The rows with the car's maker and type code, and what the lookup found. */
     fun lookup(context: Context, codes: CarCodes): Pair<TableResult, CarTableRow?> {
         if (!codes.hasCodes) return TableResult.NOT_TRIED to null
+        val pm = context.packageManager
         val apk = try {
-            File(context.packageManager.getApplicationInfo(PACKAGE, 0).sourceDir)
+            File(pm.getApplicationInfo(PACKAGE, 0).sourceDir)
         } catch (_: PackageManager.NameNotFoundException) {
             return TableResult.NOT_INSTALLED to null
         }
+        if (!pm.hasSigningCertificate(PACKAGE, SIGNING_CERT_SHA256, PackageManager.CERT_INPUT_SHA256)) {
+            return TableResult.UNTRUSTED to null
+        }
         return try {
             val db = cachedCopy(context, apk) ?: return TableResult.FAILED to null
-            val row = CarNames.pick(query(db, codes), codes)
+            val row = CarNames.pick(query(db, codes).filter(CarNames::isSane), codes)
             (if (row != null) TableResult.FOUND else TableResult.NO_ROW) to row
         } catch (e: Exception) {
             TableResult.FAILED to null
@@ -42,9 +57,27 @@ object QdlinkCarTable {
         val part = File(context.cacheDir, "$name.part")
         ZipFile(apk).use { zip ->
             val entry = zip.getEntry(ENTRY) ?: return null
-            zip.getInputStream(entry).use { input -> part.outputStream().use { input.copyTo(it) } }
+            if (entry.size > MAX_TABLE_BYTES) return null
+            val copied = zip.getInputStream(entry).use { input -> part.outputStream().use { copyAtMost(input, it, MAX_TABLE_BYTES) } }
+            if (!copied) {
+                part.delete()
+                return null
+            }
         }
         return if (part.renameTo(copy)) copy else null
+    }
+
+    /** Copies [input] to [output]; false when it is longer than [max] bytes. */
+    private fun copyAtMost(input: java.io.InputStream, output: java.io.OutputStream, max: Long): Boolean {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return true
+            total += n
+            if (total > max) return false
+            output.write(buffer, 0, n)
+        }
     }
 
     private fun query(file: File, codes: CarCodes): List<CarTableRow> {
