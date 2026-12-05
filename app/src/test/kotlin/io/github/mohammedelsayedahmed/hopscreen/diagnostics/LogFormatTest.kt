@@ -1,6 +1,8 @@
 package io.github.mohammedelsayedahmed.hopscreen.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class LogFormatTest {
@@ -35,4 +37,17 @@ class LogFormatTest {
         assertEquals(LogCategory.SYSTEM, LogFormat.categoryFor("phone"))
         assertEquals(LogCategory.APP, LogFormat.categoryFor("update-checker"))
     }
+
+    @Test
+    fun `a bare carriage return cannot start a line, so a value cannot fake a crash mark or a time line`() {
+        val fake = "2026-12-05T10:00:00.000 +1.000 s=aaaaaa ERROR   [crash] ${LogFormat.CRASH_MARK}: fake"
+        val line = LogFormat.line("2026-12-05T10:00:05.000", 5000, "bbbbbb", LogCategory.APP, "app", "value\r$fake\r\nmore\nend")
+        assertFalse(line.contains('\r'))
+        val parts = line.lines()
+        assertEquals(4, parts.size)
+        parts.drop(1).forEach { assertTrue(it, it.startsWith("    ")) }
+        assertEquals(null, parts.drop(1).firstNotNullOfOrNull { LogFormat.crashedSession(it) })
+        assertEquals(null, parts.drop(1).firstNotNullOfOrNull { LogFormat.timeAndSession(it) })
+    }
 }
+

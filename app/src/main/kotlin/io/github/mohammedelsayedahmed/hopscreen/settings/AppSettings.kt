@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 /**
@@ -115,9 +116,6 @@ object AppSettings {
     fun debugOverlay(context: Context): Boolean =
         prefs(context).getBoolean("debug_overlay", false)
 
-    fun autoSaveCrashLog(context: Context): Boolean =
-        prefs(context).getBoolean("auto_save_crash_log", true)
-
     /**
      * When on (default), `AaServiceDiscovery.configFromSettings()` computes
      * `width_margin`/`height_margin` automatically from the car's real
@@ -141,6 +139,13 @@ object AppSettings {
      */
     fun videoDownscale720p(context: Context): Boolean =
         prefs(context).getBoolean("video_downscale_720p", true)
+
+    /** Removes the saved value of a setting the app no longer has, so the settings log does not list it. */
+    fun dropRemovedSettings(context: Context) {
+        val p = prefs(context)
+        // The setting that copied a crash log to a public folder (removed in the change that keeps logs in the app).
+        if (p.contains("auto_save_crash_log")) p.edit { remove("auto_save_crash_log") }
+    }
 
     /** Moves every install once onto 720p at 30 fps, which tested much faster than 1080p at 60. */
     fun applyFastVideoDefaults(context: Context) {

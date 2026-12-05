@@ -92,7 +92,10 @@ class CarSession(
     }
 
     private fun channels(): (String) -> AdbTransport.StreamHandler? {
-        val pxc = PxcChannel(logger, { info -> onClientInfo(info) }, features::replyBody).also { this.pxc = it }
+        val pxc = PxcChannel(
+            logger, { info -> onClientInfo(info) }, features::replyBody,
+            verbose = { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.verboseLogging(context) },
+        ).also { this.pxc = it }
         val ctrl = MirrorControlChannel(logger, this, context)
         val data = MirrorDataChannel(logger, this)
         return { service ->
