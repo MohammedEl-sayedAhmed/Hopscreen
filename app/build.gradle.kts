@@ -1,3 +1,4 @@
+import java.time.Instant
 import java.util.Properties
 
 plugins {
@@ -10,10 +11,42 @@ val releaseKeys = rootProject.file("keystore.properties").takeIf { it.exists() }
     Properties().apply { file.inputStream().use { load(it) } }
 }
 
-/** Short commit this build was made from, written to the diagnostic log. */
-fun gitSha(): String = runCatching {
-    providers.exec { commandLine("git", "rev-parse", "--short=10", "HEAD") }.standardOutput.asText.get().trim()
-}.getOrDefault("unknown")
+/** Output of one git command, or null when git is missing, fails or prints nothing. A build never fails because of git. */
+fun git(vararg args: String): String? = runCatching {
+    providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
+}.getOrNull()?.takeIf { it.isNotEmpty() }
+
+/** The commit this build was made from: 10 hex digits, written to the diagnostic log. */
+fun gitSha(): String = git("rev-parse", "HEAD")?.take(10) ?: "unknown"
+
+/**
+ * The branch name. A CI checkout is a detached HEAD, so the CI variables come first: the pull
+ * request's source branch, then the pushed branch or tag. Locally the branch comes from git.
+ */
+fun gitBranch(): String =
+    providers.environmentVariable("GITHUB_HEAD_REF").orNull?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable("GITHUB_REF_NAME").orNull?.takeIf { it.isNotBlank() }
+        ?: git("rev-parse", "--abbrev-ref", "HEAD")?.let { if (it == "HEAD") "detached" else it }
+        ?: "unknown"
+
+/**
+ * The time of the commit in UTC, not the wall clock. The value stays the same while the commit
+ * stays the same, so rebuilding does not regenerate BuildConfig, and a build from one commit is
+ * reproducible.
+ */
+fun commitTimeUtc(): String =
+    git("show", "-s", "--format=%ct", "HEAD")?.toLongOrNull()
+        ?.let { Instant.ofEpochSecond(it).toString() } ?: "unknown"
+
+/** True when tracked files have changes or there are new files that are not ignored. */
+fun gitDirty(): Boolean = git("status", "--porcelain") != null
+
+/** The text of -PbuildLabel, as a Java string literal; empty when the property is not set. */
+fun buildLabelLiteral(): String {
+    val raw = providers.gradleProperty("buildLabel").orNull.orEmpty()
+    val oneLine = raw.map { if (it.isISOControl()) ' ' else it }.joinToString("")
+    return "\"" + oneLine.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
 
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
@@ -26,6 +59,10 @@ android {
         versionCode = 7
         versionName = "1.3.0"
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
+        buildConfigField("String", "GIT_BRANCH", "\"${gitBranch().replace("\\", "").replace("\"", "")}\"")
+        buildConfigField("String", "BUILD_TIME", "\"${commitTimeUtc()}\"")
+        buildConfigField("boolean", "GIT_DIRTY", "${gitDirty()}")
+        buildConfigField("String", "BUILD_LABEL", buildLabelLiteral())
     }
 
     buildFeatures {
