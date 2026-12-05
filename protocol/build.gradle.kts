@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.caraalink.protocol"
+    namespace = "io.github.mohammedelsayedahmed.hopscreen.protocol"
     compileSdk = 34
 
     defaultConfig {

@@ -4,7 +4,7 @@ Operating notes for coding agents in this repo. Keep this file to stable facts: 
 
 ## What this is
 
-Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed.hopscreen`; the Kotlin package stays `dev.caraalink`. It runs an Android Auto session on the phone and shows it on a car screen that supports only CarbitLink (EasyConnection) or QDLink. Toward the car, the app plays the phone side of CarbitLink or QDLink, over a USB cable or Wi-Fi Direct. Toward Android Auto, it acts as a head unit on `127.0.0.1:5277`.
+Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed.hopscreen`. The Kotlin package has the same name. It runs an Android Auto session on the phone and shows it on a car screen that supports only CarbitLink (EasyConnection) or QDLink. Toward the car, the app plays the phone side of CarbitLink or QDLink, over a USB cable or Wi-Fi Direct. Toward Android Auto, it acts as a head unit on `127.0.0.1:5277`.
 
 ## Tech stack
 
@@ -33,7 +33,7 @@ The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. A cold build
 ## Project layout
 
 ```text
-app/src/main/kotlin/dev/caraalink/
+app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   MainActivity.kt          launcher and USB-attach entry
   aa/                      Android Auto client: TLS, framing, protobuf, video decode, audio, mic
   link/                    car session, transports (ADB over AOA, QDLink, Wi-Fi sockets), PXC and mirror channels

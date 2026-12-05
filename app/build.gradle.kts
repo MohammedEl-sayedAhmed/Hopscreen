@@ -16,7 +16,7 @@ fun gitSha(): String = runCatching {
 }.getOrDefault("unknown")
 
 android {
-    namespace = "dev.caraalink"
+    namespace = "io.github.mohammedelsayedahmed.hopscreen"
     compileSdk = 34
 
     defaultConfig {
