@@ -43,8 +43,13 @@ object AaIdentity {
     private const val ASSET_DIR = "aa"
     private const val CERT_NAME = "headunit.crt"
     private const val KEY_NAME = "headunit.key"
-    // Not a secret. It only protects the in-memory key store that this object builds for TLS.
-    private val STORE_LOCK = "hopscreen".toCharArray()
+    // The key store that holds the head unit key exists only in memory. It is never saved.
+    // Its password is random and new at each process start.
+    private val storePassword: CharArray = run {
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        val random = SecureRandom()
+        CharArray(24) { alphabet[random.nextInt(alphabet.length)] }
+    }
 
     class Loaded(
         val chain: List<X509Certificate>,
@@ -80,10 +85,10 @@ object AaIdentity {
 
         private fun buildSslContext(presentChain: List<X509Certificate>): SSLContext {
             val ks = KeyStore.getInstance("PKCS12").apply { load(null, null) }
-            ks.setKeyEntry("aa-headunit", key, STORE_LOCK, presentChain.toTypedArray())
+            ks.setKeyEntry("aa-headunit", key, storePassword, presentChain.toTypedArray())
 
             val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-            kmf.init(ks, STORE_LOCK)
+            kmf.init(ks, storePassword)
 
             // Diagnostic stage: we are not yet verifying who the phone claims to
             // be (the AA gearhead presents no useful client cert at this point),
