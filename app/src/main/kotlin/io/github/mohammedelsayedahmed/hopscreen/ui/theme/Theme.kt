@@ -34,7 +34,8 @@ class HopColors(
     val track: Color,
 )
 
-private val DarkHop = HopColors(
+/** The dark palette. The car screen always uses it, whatever mode the phone is in. */
+internal val DarkHop = HopColors(
     background = Color(0xFF111214),
     tile = Color(0xFF18191C),
     raised = Color(0xFF212226),
