@@ -129,7 +129,7 @@ class LogMaskerTest {
 
     // The shapes of the CarbitLink request bodies in docs/CarbitLink-Protocol.md, with made-up values.
     private val pxcBodies = listOf(
-        """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_6f01","bluetoothPolicy":0,"btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely","carConfig":"cfg1","channel":"37204"}""",
+        """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_0000","bluetoothPolicy":0,"btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely","carConfig":"cfg1","channel":"10000"}""",
         """{"port":11021,"pwd":"ftp-secret-77","userName":"carbit_ec_ftp_user9"}""",
         """{"client_set":"easy_conn","sn":"SN0099887766"}""",
         """{"key":"content","value":"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5YWJjZGVmZ2hpams="}""",
@@ -144,7 +144,7 @@ class LogMaskerTest {
             "HU-7F3A9C21D4E5", "AA:BB:CC:00:11:22", "Ali's car", "4821", "ftp-secret-77", "carbit_ec_ftp_user9",
             "SN0099887766", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5YWJjZGVmZ2hpams=", "9035", "tok-5566778899",
         ).forEach { assertFalse(it, out.contains(it)) }
-        listOf("\"HUName\":\"Android_6f01\"", "\"carBrand\":\"Geely\"", "\"client_set\":\"easy_conn\"", "\"pxcVersion\":\"1.0.2\"", "\"port\":11021")
+        listOf("\"HUName\":\"Android_0000\"", "\"carBrand\":\"Geely\"", "\"client_set\":\"easy_conn\"", "\"pxcVersion\":\"1.0.2\"", "\"port\":11021")
             .forEach { assertTrue(it, out.contains(it)) }
     }
 
@@ -170,8 +170,8 @@ class LogMaskerTest {
 
     @Test
     fun `a number under a sensitive key is masked, long by value and short in place`() {
-        val out = masked("""{"pin":123456,"HUName":"Android_6f01"}""", """{"pin":42}""", "later 123456 again")
-        assertEquals("""{"pin":"<id-1>","HUName":"Android_6f01"}""", out[0])
+        val out = masked("""{"pin":123456,"HUName":"Android_0000"}""", """{"pin":42}""", "later 123456 again")
+        assertEquals("""{"pin":"<id-1>","HUName":"Android_0000"}""", out[0])
         assertEquals("""{"pin":"<masked>"}""", out[1])
         assertEquals("later <id-1> again", out[2])
     }
@@ -194,10 +194,10 @@ class LogMaskerTest {
 
     @Test
     fun `a string value with an escaped quote is masked whole`() {
-        val line = """{"pwd":"a\"bcd-77","HUName":"Android_6f01"}"""
+        val line = """{"pwd":"a\"bcd-77","HUName":"Android_0000"}"""
         val out = masked(line, """plain text with a"bcd-77 in it""")
         assertFalse(out[0], out[0].contains("bcd-77"))
-        assertEquals("""{"pwd":"<id-1>","HUName":"Android_6f01"}""", out[0])
+        assertEquals("""{"pwd":"<id-1>","HUName":"Android_0000"}""", out[0])
         // The plain form of the same value has the same placeholder.
         assertEquals("plain text with <id-1> in it", out[1])
     }
@@ -245,6 +245,54 @@ class LogMaskerTest {
         val long = "a b ".repeat(50_000)
         val out = masked("""{"note":"$long","pin":"9035"}""")[0]
         assertFalse(out.contains("9035"))
+    }
+
+    @Test
+    fun `the Bluetooth info shape is masked when its values are not empty`() {
+        val out = masked(
+            """{"address":"A1:B2:C3:D4:E5:F6","name":"Sara's car","pin":"1234"}""",
+            """{"address":"A1B2C3D4E5F7","name":"Omar's van","pin":"9876"}""",
+            """{"address":"A1-B2-C3-D4-E5-F8","name":"Nour Auto","pin":""}""",
+        )
+        listOf("A1:B2:C3:D4:E5:F6", "Sara's car", "1234", "A1B2C3D4E5F7", "Omar's van", "9876", "A1-B2-C3-D4-E5-F8", "Nour Auto").forEach { v ->
+            assertTrue(v, out.none { it.contains(v) })
+        }
+        assertTrue(out[0], out[0].startsWith("""{"address":"<id-"""))
+    }
+
+    @Test
+    fun `name and address stay when the object has no pin, and a hardware address under an address key is masked in any spelling`() {
+        val keep = """{"name":"maps","address":"nowhere","ipAddress":"192.168.49.1"}"""
+        assertEquals(keep, masked(keep)[0])
+        val out = masked("""{"btAddress":"A1B2C3D4E5F9"}""", """{"address":"a1-b2-c3-d4-e5-fa"}""", """{"macAddress":"A1:B2:C3:D4:E5:FB"}""")
+        listOf("A1B2C3D4E5F9", "a1-b2-c3-d4-e5-fa", "A1:B2:C3:D4:E5:FB").forEach { v -> assertTrue(v, out.none { it.contains(v) }) }
+    }
+
+    @Test
+    fun `a blob with escaped slashes is masked, in both forms with one placeholder`() {
+        val plainBlob = "QUJDREVGR0hJSktM/U5PUFFSU1RVVldYWVow/TIzNDU2Nzg5YWJjZGVm/Z2hpams="
+        val escaped = plainBlob.replace("/", "\\/")
+        val out = masked("""{"key":"content","value":"$escaped"}""", """later {"value":"$plainBlob"} and again $plainBlob""")
+        assertFalse(out[0], out[0].contains("QUJDREVG"))
+        assertFalse(out[1], out[1].contains("QUJDREVG"))
+        assertEquals("""{"key":"content","value":"<id-1>"}""", out[0])
+        assertEquals("""later {"value":"<id-1>"} and again <id-1>""", out[1])
+    }
+
+    @Test
+    fun `token type and token lifetime are not secrets, the token is`() {
+        val out = masked("""{"tokenType":"Bearer-kind","tokenTtl":3600,"token":"tok-5566778899","tokens":["tok-1122334455"]}""")[0]
+        assertEquals("""{"tokenType":"Bearer-kind","tokenTtl":3600,"token":"<id-1>","tokens":["<id-2>"]}""", out)
+    }
+
+    @Test
+    fun `a common secret value is masked in place and never as a word in other lines`() {
+        val out = masked("""{"pwd":"true","music":true,"n":1}""", """{"pwd":"1","n":1}""", "tts true and 1 in text", """{"pwd":"false"}""", """x "pwd":"true", cut""")
+        assertEquals("""{"pwd":"<masked>","music":true,"n":1}""", out[0])
+        assertEquals("""{"pwd":"<masked>","n":1}""", out[1])
+        assertEquals("tts true and 1 in text", out[2])
+        assertEquals("""{"pwd":"<masked>"}""", out[3])
+        assertEquals("""x "pwd":"<masked>", cut""", out[4])
     }
 }
 

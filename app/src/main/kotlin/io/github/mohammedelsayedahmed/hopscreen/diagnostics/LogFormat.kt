@@ -23,12 +23,13 @@ internal object LogFormat {
 
     /**
      * `<wall time> +<seconds since the session started> s=<session> <CATEGORY> [<tag>] <message>`.
-     * Lines after the first one of a multi-line message are indented, so every line that starts
+     * Lines after the first one of a multi-line message (split at a line feed, a carriage return or both) are indented, so every line that starts
      * at column 0 is one event.
      */
     fun line(wallTime: String, sinceStartMs: Long, session: String, category: LogCategory, tag: String, message: String): String {
         val seconds = String.format(java.util.Locale.US, "%d.%03d", sinceStartMs / 1000, sinceStartMs % 1000)
-        val body = message.replace("\n", "\n    ")
+        // A bare carriage return also ends a line for a reader, so it is indented like a line feed.
+        val body = message.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\n    ")
         return "$wallTime +$seconds s=$session ${category.name.padEnd(7)} [$tag] $body"
     }
 

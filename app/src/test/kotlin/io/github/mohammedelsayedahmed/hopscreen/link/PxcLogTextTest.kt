@@ -10,7 +10,7 @@ import org.junit.Test
 class PxcLogTextTest {
 
     // The shapes of docs/CarbitLink-Protocol.md, with made-up values.
-    private val clientInfo = """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_6f01","btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely"}"""
+    private val clientInfo = """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_0000","btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely"}"""
     private val ftp = """{"port":11021,"pwd":"ftp-secret-77","userName":"carbit_ec_ftp_user9"}"""
     private val secrets = listOf("HU-7F3A9C21D4E5", "AA:BB:CC:00:11:22", "Ali's car", "4821", "ftp-secret-77", "carbit_ec_ftp_user9")
 
@@ -21,7 +21,7 @@ class PxcLogTextTest {
         val m = masker()
         val text = listOf(clientInfo, ftp).joinToString("\n") { PxcLogText.preview(it.toByteArray(), verbose = false, mask = m::mask) }
         secrets.forEach { assertFalse(it, text.contains(it)) }
-        assertTrue(text, text.contains("\"HUName\":\"Android_6f01\""))
+        assertTrue(text, text.contains("\"HUName\":\"Android_0000\""))
         assertTrue(text, text.contains("\"carBrand\":\"Geely\""))
         assertTrue(text, text.contains("\"port\":11021"))
         assertTrue(text, text.contains("\"HUID\":\"<pxc-a1b2c3-1>\""))
@@ -75,10 +75,39 @@ class PxcLogTextTest {
 
     @Test
     fun `numbers, booleans and nested values under a sensitive key are masked in a body`() {
-        val body = """{"btPin":4821,"pwd":false,"extra":{"token":["tok-5566778899"]},"HUName":"Android_6f01"}"""
+        val body = """{"btPin":4821,"pwd":false,"extra":{"token":["tok-5566778899"]},"HUName":"Android_0000"}"""
         val text = PxcLogText.preview(body.toByteArray(), verbose = false, mask = masker()::mask)
         listOf("4821", "false", "tok-5566778899").forEach { assertFalse(it, text.contains(it)) }
-        assertTrue(text, text.contains("\"HUName\":\"Android_6f01\""))
+        assertTrue(text, text.contains("\"HUName\":\"Android_0000\""))
+    }
+
+    @Test
+    fun `a text body with non-ASCII letters is text, masked and kept`() {
+        val body = """{"carBrand":"Citroën","btName":"Zoë's car","pin":"5555"}"""
+        val text = PxcLogText.preview(body.toByteArray(Charsets.UTF_8), verbose = false, mask = masker()::mask)
+        assertTrue(text, text.contains("\"carBrand\":\"Citroën\""))
+        assertFalse(text, text.contains("Zoë"))
+        assertFalse(text, text.contains("5555"))
+        assertEquals(" $body", PxcLogText.preview(body.toByteArray(Charsets.UTF_8), verbose = true, mask = { error("no") }))
+    }
+
+    @Test
+    fun `invalid UTF-8 or a control character is binary`() {
+        assertEquals(" (binary body not logged)", PxcLogText.preview(byteArrayOf(0x7B, 0xC3.toByte(), 0x28, 0x7D), false, { it }))
+        assertEquals(" (binary body not logged)", PxcLogText.preview("ab\u0001cd".toByteArray(), false, { it }))
+    }
+
+    @Test
+    fun `a fault in the mask logs a fixed text, never the body, and does not throw`() {
+        val text = PxcLogText.preview(ftp.toByteArray(), verbose = false, mask = { throw IllegalStateException("boom") })
+        assertEquals(" (body not logged)", text)
+    }
+
+    @Test
+    fun `a Bluetooth info body with values is masked`() {
+        val body = """{"address":"A1B2C3D4E5F6","name":"Sara's car","pin":"1234"}"""
+        val text = PxcLogText.preview(body.toByteArray(), verbose = false, mask = masker()::mask)
+        listOf("A1B2C3D4E5F6", "Sara's car", "1234").forEach { assertFalse(it, text.contains(it)) }
     }
 }
 

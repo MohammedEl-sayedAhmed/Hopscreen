@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.diagnostics
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -13,19 +14,26 @@ class NoPublicCopyTest {
 
     private val main = File("src/main")
 
+    /** The source folders of the app: main, and debug when it exists. */
+    private val roots = listOf(main, File("src/debug")).filter { it.isDirectory }
+    private fun sources(vararg extensions: String) =
+        roots.flatMap { r -> r.walkTopDown().filter { it.isFile && it.extension in extensions }.toList() }
+
     private val forbidden = listOf(
         "MediaStore", "saveToDownloads", "autoSaveCrashLog", "getExternalStoragePublicDirectory", "DIRECTORY_DOWNLOADS",
         "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "setDestinationInExternalPublicDir",
         "Save log to Downloads",
+        // The Storage Access Framework: a file the user picks anywhere, or a stream into one.
+        "ACTION_CREATE_DOCUMENT", "ACTION_OPEN_DOCUMENT", "DocumentsContract", "openOutputStream", "ACTION_OPEN_DOCUMENT_TREE",
     )
 
     @Test
     fun `no code, manifest or resource writes to a public folder`() {
         assertTrue("run from the app module: ${main.absolutePath} is missing", main.isDirectory)
-        val hits = main.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "xml") }.flatMap { f ->
+        val hits = sources("kt", "java", "xml").flatMap { f ->
             val text = f.readText()
-            forbidden.filter { it in text }.map { "${f.relativeTo(main)}: $it" }
-        }.toList()
+            forbidden.filter { it in text }.map { "${f.path}: $it" }
+        }
         assertTrue("Public-folder code found:\n" + hits.joinToString("\n"), hits.isEmpty())
     }
 
@@ -37,7 +45,7 @@ class NoPublicCopyTest {
 
     @Test
     fun `no code shares or copies a log file, the masked zip is the one way out`() {
-        val kotlin = main.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        val kotlin = sources("kt", "java")
         // The raw-file share functions and the button are gone.
         val gone = listOf("shareLatestIntent", "shareFileIntent", "shareLogIntent", "Export latest log", "export_latest_log")
         val found = kotlin.flatMap { f -> val t = f.readText(); gone.filter { it in t }.map { "${f.name}: $it" } }
@@ -55,10 +63,14 @@ class NoPublicCopyTest {
     }
 
     @Test
-    fun `the file provider does not offer the log folder`() {
+    fun `the file provider offers exactly the update folder and the zip folder`() {
         val paths = File(main, "res/xml/file_paths.xml").readText()
-        assertTrue(!Regex("""path="logs/?"""").containsMatchIn(paths))
-        assertTrue(paths.contains("reports/"))
+        val entries = Regex("""<([\w-]+)\s+name="([^"]*)"\s+path="([^"]*)"\s*/>""").findAll(paths).map { it.groupValues.drop(1) }.toSet()
+        // Any other entry, even a wider one such as path=".", would expose the logs.
+        assertEquals(
+            setOf(listOf("external-files-path", "updates", "updates/"), listOf("cache-path", "reports", "reports/")),
+            entries,
+        )
+        assertEquals("every element of the file is one of those entries", 2, Regex("""<(external-files-path|cache-path|files-path|external-path|external-cache-path|root-path)\b""").findAll(paths).count())
     }
 }
-
