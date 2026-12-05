@@ -12,6 +12,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
+import io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity
 import com.google.android.material.button.MaterialButton
 
 /**
@@ -56,6 +58,20 @@ class DeveloperToolsActivity : Activity() {
         root.addView(button("Car Preview", "devtools.car_preview") {
             startActivity(Intent(this@DeveloperToolsActivity, io.github.mohammedelsayedahmed.hopscreen.aa.AaPreviewActivity::class.java))
         })
+        root.addView(section("Car pages: each page the car shows when Android Auto is not on its screen."))
+        for ((label, screen) in listOf(
+            "Car page: Waiting" to CarScreen.WAITING,
+            "Car page: Starting" to CarScreen.STARTING,
+            "Car page: Not responding" to CarScreen.NOT_RESPONDING,
+            "Car page: Closed" to CarScreen.CLOSED,
+        )) {
+            root.addView(button(label, "devtools.car_page_${screen.name.lowercase()}") {
+                startActivity(
+                    Intent(this@DeveloperToolsActivity, CarStatusPreviewActivity::class.java)
+                        .putExtra(CarStatusPreviewActivity.EXTRA_PAGE, screen.name),
+                )
+            })
+        }
         root.addView(button("Connection diagnostics", "devtools.connection_diagnostics") {
             startActivity(Intent(this@DeveloperToolsActivity, ConnectionDiagnosticsActivity::class.java))
         })
