@@ -1,5 +1,6 @@
 package dev.caraalink.diagnostics
 
+import dev.caraalink.connection.CarIdentity
 import dev.caraalink.connection.CarLink
 import dev.caraalink.connection.ConnectionPhase
 import dev.caraalink.connection.ConnectionSnapshot
@@ -50,6 +51,16 @@ class ConnectionLogTest {
         val after = before.copy(phase = ConnectionPhase.STREAMING, link = CarLink.WIRELESS, wireless = WirelessPhase.IDLE, carName = "UNI-K")
         assertEquals(
             "phase: DISCONNECTED -> STREAMING, link: NONE -> WIRELESS, wireless: SEARCHING -> IDLE, car: null -> UNI-K",
+            ConnectionLog.describe(before, after),
+        )
+    }
+
+    @Test
+    fun `a car name the driver typed is logged as its length only`() {
+        val before = ConnectionSnapshot(carName = "Geely Emgrand", carIdentity = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = false, confirmed = false))
+        val after = before.copy(carName = "Ahmed's car", carIdentity = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = true, confirmed = true))
+        assertEquals(
+            "car: Geely Emgrand -> (name set by user, 11 chars), car name confirmed: false -> true",
             ConnectionLog.describe(before, after),
         )
     }

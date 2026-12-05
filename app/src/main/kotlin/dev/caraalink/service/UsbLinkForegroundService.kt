@@ -643,11 +643,14 @@ class UsbLinkForegroundService : Service() {
             .build()
     }
 
-    private fun cableStatus(snapshot: ConnectionSnapshot): String = when (snapshot.phase) {
-        ConnectionPhase.STREAMING -> getString(R.string.fgs_connected)
-        ConnectionPhase.ERROR -> getString(R.string.fgs_problem)
-        ConnectionPhase.SNIFFING -> "Diagnostic sniffer running (${snapshot.bytesRead} bytes)"
-        else -> getString(R.string.fgs_connecting)
+    private fun cableStatus(snapshot: ConnectionSnapshot): String {
+        val car = snapshot.carName
+        return when (snapshot.phase) {
+            ConnectionPhase.STREAMING -> if (car != null) getString(R.string.fgs_connected_named, car) else getString(R.string.fgs_connected)
+            ConnectionPhase.ERROR -> getString(R.string.fgs_problem)
+            ConnectionPhase.SNIFFING -> "Diagnostic sniffer running (${snapshot.bytesRead} bytes)"
+            else -> if (car != null) getString(R.string.fgs_connecting_named, car) else getString(R.string.fgs_connecting)
+        }
     }
 
     companion object {

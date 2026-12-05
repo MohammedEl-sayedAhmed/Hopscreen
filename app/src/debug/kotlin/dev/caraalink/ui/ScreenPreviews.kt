@@ -2,6 +2,7 @@ package dev.caraalink.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import dev.caraalink.connection.CarIdentity
 import dev.caraalink.connection.CarLink
 import dev.caraalink.connection.ConnectionPhase
 import dev.caraalink.connection.ConnectionSnapshot
@@ -26,6 +27,16 @@ private fun Home(server: Boolean, snapshot: ConnectionSnapshot, search: String? 
     Home(true, ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.WIRELESS, carName = CAR))
 @Preview @Composable fun HomeCable() =
     Home(true, ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.CABLE, carName = CAR))
+// The car named itself and the driver has not answered yet; then the same car after "Yes".
+private val EMGRAND = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = false, confirmed = false)
+@Preview @Composable fun HomeCarStarting() = Home(
+    true,
+    ConnectionSnapshot(phase = ConnectionPhase.ATTACHED, link = CarLink.CABLE, carName = "Geely Emgrand", carIdentity = EMGRAND),
+)
+@Preview @Composable fun HomeCarConfirmed() = Home(
+    true,
+    ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.CABLE, carName = "Geely Emgrand", carIdentity = EMGRAND.copy(confirmed = true)),
+)
 @Preview @Composable fun HomeNotFound() = Home(
     true,
     ConnectionSnapshot(wireless = WirelessPhase.NOT_FOUND, suggestion = NearbyDevice(CAR, "02:00:00:00:00:01", isCar = true)),

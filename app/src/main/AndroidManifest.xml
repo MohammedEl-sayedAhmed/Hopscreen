@@ -30,9 +30,11 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Package visibility (API 30+): needed to launch Android Auto for the
-         one-click head-unit-server start. -->
+         one-click head-unit-server start, and to read the QDLink app's car
+         table (read-only) for the car's make and model. -->
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
+        <package android:name="com.neusoft.qdrivelink" />
     </queries>
 
     <application
