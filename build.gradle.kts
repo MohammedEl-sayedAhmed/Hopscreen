@@ -2,9 +2,10 @@ buildscript {
     dependencies {
         constraints {
             // AGP 9.5.3, the newest release, still brings these versions with
-            // high or critical advisories onto the build classpath. They do not
-            // ship in the APK. Each constraint raises one to its first patched
-            // version. Remove a line when AGP brings that version or later.
+            // known advisories onto the build classpath. They do not ship in
+            // the APK. Each constraint raises one to a patched version (the
+            // first one, or the version the build already resolves). Remove a
+            // line when AGP brings that version or later.
             classpath("com.google.guava:guava:33.7.2-jre") // GHSA-xxph-c9ww-hj94
             classpath("org.bitbucket.b_c:jose4j:0.9.6") // GHSA-3677-xxcr-wjqv
             // bcprov: GHSA-9pwp-9qqc-pr26, GHSA-qp49-qgx5-5m26. The three
