@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The mono palette of ui/theme/Theme.kt, for the screens built from XML. -->
-    <color name="caraalink_background">#F6F6F7</color>
-    <color name="caraalink_primary">#111214</color>
-    <color name="caraalink_primary_dark">#F6F6F7</color>
-    <color name="caraalink_text_primary">#111214</color>
-    <color name="caraalink_text_secondary">#4D4E53</color>
-    <color name="caraalink_surface">#FFFFFF</color>
-    <color name="caraalink_line">#D6D6DA</color>
-    <color name="caraalink_ripple">#1F111214</color>
+    <color name="hopscreen_background">#F6F6F7</color>
+    <color name="hopscreen_primary">#111214</color>
+    <color name="hopscreen_primary_dark">#F6F6F7</color>
+    <color name="hopscreen_text_primary">#111214</color>
+    <color name="hopscreen_text_secondary">#4D4E53</color>
+    <color name="hopscreen_surface">#FFFFFF</color>
+    <color name="hopscreen_line">#D6D6DA</color>
+    <color name="hopscreen_ripple">#1F111214</color>
     <color name="ic_launcher_background">#111214</color>
     <bool name="light_system_bars">true</bool>
 </resources>

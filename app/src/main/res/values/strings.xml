@@ -118,4 +118,8 @@
     <string name="settings_advanced_body">Video, audio, connection and logs</string>
     <string name="settings_version">Version %1$s</string>
     <string name="back">Back</string>
+    <string name="settings_profile_loaded">Loaded \"%1$s\". Reconnecting if Android Auto is active.</string>
+    <string name="dev_tls_stopped">Android Auto TLS receiver stopped</string>
+    <string name="dev_tls_running">Android Auto TLS receiver already running</string>
+    <string name="dev_tls_started">Android Auto TLS receiver: %1$s/%2$s</string>
 </resources>

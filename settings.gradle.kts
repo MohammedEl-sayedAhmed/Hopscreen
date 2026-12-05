@@ -12,6 +12,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CarAALink"
+rootProject.name = "Hopscreen"
 include(":app")
-include(":protocol")
