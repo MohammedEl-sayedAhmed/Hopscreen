@@ -85,6 +85,17 @@
             android:foregroundServiceType="connectedDevice|microphone|location" />
 
 
+        <!-- DownloadManager sends the download-complete broadcast to the app that queued the
+             download, from another process, so the receiver is exported. It ignores every
+             download id except the pending update (see UpdateChecker). -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

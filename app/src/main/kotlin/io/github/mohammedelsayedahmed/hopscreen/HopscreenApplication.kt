@@ -89,12 +89,18 @@ class HopscreenApplication : Application() {
                 ActivityLog.activityCreated(a.javaClass.simpleName, restored = saved != null)
             }
             override fun onActivityStarted(a: android.app.Activity) {
-                if (started++ == 0) ActivityLog.appVisible(true)
+                if (started++ == 0) {
+                    inForeground = true
+                    ActivityLog.appVisible(true)
+                }
             }
             override fun onActivityResumed(a: android.app.Activity) = ActivityLog.activityResumed(a.javaClass.simpleName)
             override fun onActivityPaused(a: android.app.Activity) = ActivityLog.activityPaused(a.javaClass.simpleName)
             override fun onActivityStopped(a: android.app.Activity) {
-                if (--started == 0) ActivityLog.appVisible(false)
+                if (--started == 0) {
+                    inForeground = false
+                    ActivityLog.appVisible(false)
+                }
             }
             override fun onActivitySaveInstanceState(a: android.app.Activity, out: android.os.Bundle) {}
             override fun onActivityDestroyed(a: android.app.Activity) {}
@@ -144,5 +150,10 @@ class HopscreenApplication : Application() {
 
     companion object {
         private const val TAG = "HopscreenApplication"
+
+        /** True while any activity of this app is on screen. False in a process that started in the background. */
+        @Volatile
+        var inForeground = false
+            private set
     }
 }
