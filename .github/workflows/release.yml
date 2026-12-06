@@ -3,9 +3,10 @@ name: Release
 #
 #   check    the tag is v + appVersionName (app/build.gradle.kts), the tag's commit is on main, the notes file
 #            docs/releases/vX.Y.Z.md has the right shape, and no keystore is tracked. Stops with the reason.
-#   build    the only job that sees the secrets. It writes the keystore and keystore.properties on the runner,
-#            builds and signs the APK, checks the signature, writes SHA256SUMS.txt and the notes, and deletes
-#            both signing files at the end. It can't write to the repository.
+#   build    calls build-apk.yml, the build that previews share (preview.yml). Its one job is the only one that
+#            sees the secrets. It writes the keystore and keystore.properties on the runner, builds and signs the
+#            APK, checks the signature, writes SHA256SUMS.txt and the notes, and deletes both signing files at
+#            the end. It can't write to the repository. The secrets are passed one by one, never `inherit`.
 #   publish  creates a draft release with exactly one .apk, SHA256SUMS.txt and the notes, checks the assets and
 #            then publishes it. It has no secrets.
 #   site     starts the Pages workflow on main, so that the website offers the new release. A release published
@@ -18,7 +19,8 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # not a preview: preview.yml publishes those, and they are not stable releases (AgDR-0009)
+    tags: ["v*", "!v*-preview.*"]
   workflow_dispatch:  # the dry run
 
 permissions: {}
@@ -87,90 +89,18 @@ jobs:
   build:
     name: Build and sign the APK
     needs: check
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
     permissions:
       contents: read
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: Name the paths
-        run: |
-          echo "KEYSTORE=$RUNNER_TEMP/hopscreen-release.p12" >> "$GITHUB_ENV"
-          echo "OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # First, so that a missing secret stops the run in seconds, before the long build.
-      - name: Write the signing files from the secrets
-        if: env.PUBLISH == 'true'
-        env:
-          HOPSCREEN_KEYSTORE_BASE64: ${{ secrets.HOPSCREEN_KEYSTORE_BASE64 }}
-          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
-          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
-          HOPSCREEN_KEY_PASSWORD: ${{ secrets.HOPSCREEN_KEY_PASSWORD }}
-        run: |
-          python3 .github/scripts/release.py write-signing --keystore "$KEYSTORE" --properties keystore.properties
-
-      - name: Set up JDK and Android SDK
-        uses: ./.github/actions/setup-android
-
-      - name: Check that the key opens
-        if: env.PUBLISH == 'true'
-        env:
-          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
-          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
-        run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-          validate-wrappers: true
-
-      # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
-      - name: Run the unit tests and build the release APK
-        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
-
-      - name: Name the APK and list its SHA-256
-        run: |
-          mkdir -p "$OUT"
-          set -- app/build/outputs/apk/release/*.apk
-          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/release, found $#."; exit 1; }
-          name="Hopscreen-$VERSION.apk"
-          [ "$PUBLISH" = true ] || name="Hopscreen-$VERSION-unsigned.apk"
-          cp "$1" "$OUT/$name"
-          (cd "$OUT" && sha256sum "$name" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
-          python3 .github/scripts/release.py notes --out "$OUT/notes.md"
-
-      - name: Check the signature
-        if: env.PUBLISH == 'true'
-        env:
-          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
-          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
-        run: |
-          python3 .github/scripts/release.py verify-apk "$OUT/Hopscreen-$VERSION.apk" --keystore "$KEYSTORE" \
-            | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Delete the keystore and its properties
-        if: always()
-        run: rm -f "$KEYSTORE" keystore.properties
-
-      - name: Upload the release files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: ${{ runner.temp }}/release
-          if-no-files-found: error
-          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
+    uses: ./.github/workflows/build-apk.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      sign: ${{ github.event_name == 'push' }}  # a real run is a tag push; anything else is the dry run
+      release-notes: true
+    secrets:
+      HOPSCREEN_KEYSTORE_BASE64: ${{ secrets.HOPSCREEN_KEYSTORE_BASE64 }}
+      HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+      HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+      HOPSCREEN_KEY_PASSWORD: ${{ secrets.HOPSCREEN_KEY_PASSWORD }}
 
   publish:
     name: Publish the release

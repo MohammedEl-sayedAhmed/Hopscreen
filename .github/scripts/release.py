@@ -6,6 +6,7 @@
   write-signing --keystore F --properties F   write the signing files from the secrets (environment variables)
   check-key --keystore F                  the key opens with the secrets' password and alias
   verify-apk APK --keystore F             the APK is signed with the release key, not the debug key
+  check-built --version V                 the APK that Gradle built says it is version V (stable or preview)
 
 Secrets arrive only through environment variables, are never printed, and the files written from them stay on the
 runner. Errors print as "::error::" lines, so GitHub shows them on the run. Exit status: 0 when fine, 1 when not.
@@ -13,6 +14,7 @@ runner. Errors print as "::error::" lines, so GitHub shows them on the run. Exit
 import argparse
 import base64
 import binascii
+import json
 import os
 import re
 import subprocess
@@ -26,11 +28,13 @@ DEBUG_KEYSTORE = "app/debug.keystore"
 DEBUG_ALIAS = "androiddebugkey"
 FIRST_SIGNED = "1.0.0"  # the first release signed with the release key: it needs the one uninstall (README, Setup)
 SECRETS = ("HOPSCREEN_KEYSTORE_BASE64", "HOPSCREEN_KEYSTORE_PASSWORD", "HOPSCREEN_KEY_ALIAS", "HOPSCREEN_KEY_PASSWORD")
-# the rules of AgDR-0006: MAJOR.MINOR.PATCH, MINOR and PATCH below 100
-VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)")
+# the rules of AgDR-0006 for a stable version: MAJOR.MINOR.PATCH, MINOR and PATCH below 100
+# (previews and the version code: AgDR-0009, .github/scripts/preview_plan.py)
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)")  # ASCII digits, as in Kotlin
 # a keystore file or the properties file that points to one; the committed debug keystore is the one exception
 KEY_FILE = re.compile(r"(?i)(?:^|/)(?:keystore\.properties|[^/]*\.(?:keystore|jks|p12|pfx|pkcs12|bks))$")
 SECTIONS = ("What's new", "Fixes")
+BUILT = "app/build/outputs/apk/release/output-metadata.json"  # written by the Android Gradle plugin next to the APK
 
 
 class ReleaseError(Exception):
@@ -283,6 +287,22 @@ def verify_apk(apk, keystore, env=None):
     return signer
 
 
+def check_built(version, root=ROOT):
+    """The APK that Gradle built carries the version name it was asked for. A commit that ignores the preview
+    property would build the stable name, and this stops the run before such a file is published."""
+    path = Path(root) / BUILT
+    try:
+        elements = json.loads(path.read_text(encoding="utf-8"))["elements"]
+        names = {str(e["versionName"]) for e in elements}
+        codes = {int(e["versionCode"]) for e in elements}
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ReleaseError(f"{BUILT} is missing or has no version. Gradle did not build the release APK.")
+    if names != {version} or len(codes) != 1:
+        raise ReleaseError(f"The built APK says version {', '.join(sorted(names))} (code {', '.join(map(str, sorted(codes)))}), "
+                           f"not {version}.")
+    return codes.pop()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -298,6 +318,7 @@ def main(argv=None):
     p = sub.add_parser("verify-apk")
     p.add_argument("apk", type=Path)
     p.add_argument("--keystore", required=True, type=Path)
+    sub.add_parser("check-built").add_argument("--version", required=True)
     args = ap.parse_args(argv)
     try:
         if args.command == "check":
@@ -315,6 +336,8 @@ def main(argv=None):
         elif args.command == "verify-apk":
             print(f"The APK is signed with the release key. Its certificate SHA-256 is "
                   f"{verify_apk(args.apk, args.keystore)}.")
+        elif args.command == "check-built":
+            print(f"The built APK is version {args.version}, versionCode {check_built(args.version)}.")
     except ReleaseError as e:
         print(f"::error::{e}".replace("\r", " ").replace("\n", " "))
         return 1

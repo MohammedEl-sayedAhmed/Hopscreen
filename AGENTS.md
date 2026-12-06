@@ -30,7 +30,7 @@ Needs JDK 17 and the Android SDK (platform 36, build-tools 36.0.0).
 
 The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. A cold build takes about 7 minutes.
 
-The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCode` is MAJOR * 10000 + MINOR * 100 + PATCH, computed by the build (AgDR-0006). Keep MINOR and PATCH below 100.
+The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCode` is MAJOR * 1,000,000 + MINOR * 10,000 + PATCH * 100 + N, computed by the build: N is 99 for a release and 1 to 98 for a nightly preview (AgDR-0009, which updates AgDR-0006). Keep MINOR and PATCH below 100.
 
 ## Project layout
 

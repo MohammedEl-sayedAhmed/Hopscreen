@@ -2,7 +2,7 @@
 
 **Ticket**: #51
 **Date**: 2026-12-06
-**Status**: accepted (PR for #51)
+**Status**: accepted (PR for #51). The version code formula is updated by [AgDR-0009](AgDR-0009-preview-version-codes.md) (#86). The published 1.0.0 keeps its code 10000.
 
 ## Context
 
@@ -20,6 +20,8 @@
 | **versionCode = MAJOR * 10000 + MINOR * 100 + PATCH, computed from versionName** | One source of truth; the code is readable; sorts like the version | MINOR and PATCH must stay below 100 |
 
 ## Decision
+
+Updated by AgDR-0009: `versionCode = MAJOR * 1,000,000 + MINOR * 10,000 + PATCH * 100 + N`, and the name may also be `MAJOR.MINOR.PATCH-preview.N`. The rules below about the name, the limits and the bump stay. Read the formula and the examples below as the first scheme, which made the code 10000 of the published 1.0.0.
 
 - Versions are `MAJOR.MINOR.PATCH`, without a prefix or a suffix. The first release is 1.0.0.
 - `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`. So 1.0.0 gives 10000, 1.2.3 gives 10203 and 2.0.0 gives 20000.

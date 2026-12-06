@@ -53,8 +53,16 @@ fun buildLabelLiteral(): String {
 val appVersionName = "1.0.0"
 
 /**
- * versionCode = MAJOR * 10000 + MINOR * 100 + PATCH, from buildSrc (VersionScheme). The build stops
- * with the reason when the name breaks a rule of the scheme. VersionSchemeTest checks the same code.
+ * The version of this build. It is [appVersionName], except for a preview build: the preview workflow
+ * passes -PpreviewVersion=X.Y.Z-preview.N (docs/agdr/AgDR-0009-preview-version-codes.md). N comes from that
+ * name, so the name and the code cannot drift apart.
+ */
+val buildVersionName: String =
+    providers.gradleProperty("previewVersion").orNull?.takeIf { it.isNotBlank() } ?: appVersionName
+
+/**
+ * versionCode = MAJOR * 1,000,000 + MINOR * 10,000 + PATCH * 100 + N, from buildSrc (VersionScheme). The
+ * build stops with the reason when the name breaks a rule of the scheme. VersionSchemeTest checks the same code.
  */
 fun versionCodeOf(name: String): Int =
     try {
@@ -71,8 +79,8 @@ android {
         applicationId = "io.github.mohammedelsayedahmed.hopscreen"
         minSdk = 29
         targetSdk = 36
-        versionName = appVersionName
-        versionCode = versionCodeOf(appVersionName)
+        versionName = buildVersionName
+        versionCode = versionCodeOf(buildVersionName)
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
         buildConfigField("String", "GIT_BRANCH", "\"${gitBranch().replace("\\", "").replace("\"", "")}\"")
         buildConfigField("String", "BUILD_TIME", "\"${commitTimeUtc()}\"")
