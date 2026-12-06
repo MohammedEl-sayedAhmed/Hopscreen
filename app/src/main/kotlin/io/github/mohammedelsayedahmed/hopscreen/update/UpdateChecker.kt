@@ -4,17 +4,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
+import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import org.json.JSONObject
@@ -33,8 +33,13 @@ object UpdateChecker {
     private const val CHANNEL_ID = "app_updates"
     private const val NOTIFICATION_ID = 4
 
+    // The pending download, in its own file so the settings change log does not see it.
+    private const val PENDING_PREFS = "update_download"
+    private const val KEY_ID = "id"
+    private const val KEY_VERSION = "version"
+
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
-    private data class UpdateInfo(val title: String, val htmlUrl: String, val apkUrl: String?)
+    private data class UpdateInfo(val version: String, val title: String, val htmlUrl: String, val apkUrl: String?)
 
     private fun logger(context: Context) = DiagnosticLogger(context, "update-checker")
 
@@ -47,7 +52,7 @@ object UpdateChecker {
     /** [manual] controls whether a "you're up to date" / error Toast shows; a found update always prompts. */
     fun checkNow(context: Context, manual: Boolean) {
         Thread({
-            val result = runCatching { checkLatestRelease() }
+            val result = runCatching { checkLatestRelease { logger(context).log("update check: $it") } }
             val outcome = result.getOrNull()
             logger(context).log("update check: ${result.exceptionOrNull() ?: outcome ?: "up to date"}")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -64,14 +69,20 @@ object UpdateChecker {
      * Returns info for a newer tagged release, else null. `/releases/latest`
      * is a hard 404 (not an empty list) when the repo has never had a single
      * Release published. That's "nothing to compare against", not a
-     * failure -- treated as up to date, no error surfaced.
+     * failure -- treated as up to date, no error surfaced. An equal or older tag, and a tag that is
+     * not a version, are also "no update"; [log] gets the reason.
      */
-    private fun checkLatestRelease(): UpdateInfo? {
+    private fun checkLatestRelease(log: (String) -> Unit): UpdateInfo? {
         val body = get("https://api.github.com/repos/$OWNER/$REPO/releases/latest") ?: return null
         val json = JSONObject(body)
-        val tag = json.getString("tag_name").removePrefix("v")
-        if (tag == BuildConfig.VERSION_NAME) return null
-        return UpdateInfo("Update available: v$tag", json.getString("html_url"), apkAssetUrl(json))
+        val tag = json.getString("tag_name")
+        when (val verdict = judgeRelease(tag, BuildConfig.VERSION_NAME)) {
+            UpdateVerdict.Newer -> Unit
+            is UpdateVerdict.NotNewer -> return null.also { log(verdict.reason) }
+            is UpdateVerdict.Unparseable -> return null.also { log("no update offered: ${verdict.reason}") }
+        }
+        val version = tag.trim().removePrefix("v")
+        return UpdateInfo(version, "Update available: v$version", json.getString("html_url"), apkAssetUrl(json))
     }
 
     /** First `.apk` asset's direct download URL, or null if the release has none attached. */
@@ -124,7 +135,7 @@ object UpdateChecker {
             )
             .setPositiveButton("Download") { _, _ ->
                 io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "download")
-                if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, info.title) else openPage(context, info.htmlUrl)
+                if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, info) else openPage(context, info.htmlUrl)
             }
             .setNegativeButton("Later") { _, _ -> io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "later") }
             .setOnCancelListener { io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "cancel") }
@@ -136,68 +147,98 @@ object UpdateChecker {
 
     /**
      * Downloads [apkUrl] via DownloadManager (so it survives the dialog
-     * closing and shows its own progress notification), then on completion
-     * either launches the system package installer directly (if this app
-     * already has the "install unknown apps" grant) or sends the user to
-     * the one-time system settings screen to grant it -- can't be skipped,
-     * Android gates this at the OS level regardless of what permission this
-     * app declares.
+     * closing and shows its own progress notification) and remembers the
+     * download id. [UpdateInstallReceiver] (a manifest receiver, so it does
+     * not depend on any activity or on the process staying alive) calls
+     * [onDownloadComplete] when the download ends.
      */
-    private fun downloadAndInstall(context: Context, apkUrl: String, title: String) {
-        val dir = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
-        val dest = File(dir, "update.apk")
+    private fun downloadAndInstall(context: Context, apkUrl: String, info: UpdateInfo) {
+        val dest = apkFile(context).apply { parentFile?.mkdirs() }
         dest.delete()
         val request = DownloadManager.Request(Uri.parse(apkUrl))
-            .setTitle(title)
+            .setTitle(info.title)
             .setDescription("Downloading Hopscreen update")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(dest))
-        val manager = context.getSystemService(DownloadManager::class.java)
-        val id = manager.enqueue(request)
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) {
-                if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return
-                context.unregisterReceiver(this)
-                if (!dest.exists()) {
-                    toast(context, "Update download failed")
-                    return
-                }
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", dest)
-                val install = Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(install)
-            }
+        val id = context.getSystemService(DownloadManager::class.java).enqueue(request)
+        // commit(), not apply(): the id must be on disk if the process ends before the download does.
+        pending(context).edit(commit = true) {
+            putLong(KEY_ID, id)
+            putString(KEY_VERSION, info.version)
         }
-        // Context.registerReceiver's 3-arg (flags) overload only exists on API
-        // 33+ -- this app's minSdk is 29, so that overload doesn't exist to
-        // call at all on older devices (not just a flag value question).
-        // ContextCompat backports it correctly across the whole range.
-        androidx.core.content.ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
-        )
-        logger(context).log("downloading update APK from $apkUrl")
+        logger(context).log("downloading update APK from $apkUrl id=$id")
+    }
+
+    private fun apkFile(context: Context) = File(File(context.getExternalFilesDir(null), "updates"), "update.apk")
+
+    private fun pending(context: Context) = context.getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * Runs when DownloadManager reports that any download of this app ended. Ignores every download
+     * but the pending update. With the app on screen it starts the system installer. In the
+     * background Android 10+ blocks that, so it posts a notification whose tap opens the installer.
+     * The system still asks once for the "install unknown apps" grant, as before.
+     */
+    internal fun onDownloadComplete(context: Context, downloadId: Long) {
+        val prefs = pending(context)
+        val dest = apkFile(context)
+        val action = decide(downloadId, prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD), dest.exists(), HopscreenApplication.inForeground)
+        val version = prefs.getString(KEY_VERSION, null).orEmpty()
+        if (action != InstallAction.IGNORE) prefs.edit(commit = true) { clear() }
+        logger(context).log("update download $downloadId ended: $action")
+        when (action) {
+            InstallAction.IGNORE -> Unit
+            InstallAction.OPEN_INSTALLER -> context.startActivity(installIntent(context, dest))
+            InstallAction.NOTIFY_INSTALL -> post(
+                context, "Update downloaded", "Hopscreen v$version is downloaded. Tap to install.",
+                // An explicit intent to our own activity, which starts the installer when the user taps.
+                PendingIntent.getActivity(context, 0, Intent(context, InstallUpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+            )
+            InstallAction.NOTIFY_FAILED -> post(context, "Update download failed", "Open Hopscreen to try again.", null)
+        }
+    }
+
+    /** Starts the system installer for the downloaded APK. Called from [InstallUpdateActivity], which is on screen. */
+    internal fun openInstaller(context: Context) {
+        val apk = apkFile(context)
+        if (!apk.exists()) {
+            logger(context).log("install tap: the downloaded APK is gone")
+            post(context, "Update download failed", "Open Hopscreen to try again.", null)
+            return
+        }
+        runCatching { context.startActivity(installIntent(context, apk)) }
+            .onFailure { logger(context).log("install tap: the installer did not start: $it") }
+    }
+
+    private fun installIntent(context: Context, apk: File): Intent {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     private fun notify(context: Context, info: UpdateInfo) {
+        // Tapping the notification re-opens the app rather than a browser --
+        // MainActivity.onCreate() runs checkIfDue() again, which re-shows the
+        // download dialog since the same newer version is still out there.
+        val intent = Intent(context, context.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        post(context, info.title, "Tap to download and install", PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    /** One update notification at a time: a newer state replaces the older one. */
+    private fun post(context: Context, title: String, text: String, tap: PendingIntent?) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
-        // Tapping the notification re-opens the app rather than a browser --
-        // MainActivity.onCreate() runs checkIfDue() again, which re-shows the
-        // download dialog since the same newer version is still out there.
-        val intent = Intent(context, context.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(io.github.mohammedelsayedahmed.hopscreen.R.drawable.ic_stat_hopscreen)
-            .setContentTitle(info.title)
+            .setContentTitle(title)
             .setSubText(context.getString(io.github.mohammedelsayedahmed.hopscreen.R.string.made_by))
-            .setContentText("Tap to download and install")
-            .setContentIntent(pendingIntent)
+            .setContentText(text)
+            .setContentIntent(tap)
             .setAutoCancel(true)
             .build()
         manager.notify(NOTIFICATION_ID, notification)
