@@ -1,3 +1,4 @@
+import io.github.mohammedelsayedahmed.hopscreen.versioning.VersionScheme
 import java.time.Instant
 import java.util.Properties
 
@@ -48,21 +49,40 @@ fun buildLabelLiteral(): String {
     return "\"" + oneLine.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+/** The release version. Change only this line: versionCode follows from it (docs/agdr/AgDR-0006-version-scheme.md). */
+val appVersionName = "1.0.0"
+
+/**
+ * versionCode = MAJOR * 10000 + MINOR * 100 + PATCH, from buildSrc (VersionScheme). The build stops
+ * with the reason when the name breaks a rule of the scheme. VersionSchemeTest checks the same code.
+ */
+fun versionCodeOf(name: String): Int =
+    try {
+        VersionScheme.codeOf(name)
+    } catch (e: IllegalArgumentException) {
+        throw GradleException(e.message ?: "bad versionName '$name'", e)
+    }
+
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.mohammedelsayedahmed.hopscreen"
         minSdk = 29
-        targetSdk = 34
-        versionCode = 7
-        versionName = "1.3.0"
+        targetSdk = 36
+        versionName = appVersionName
+        versionCode = versionCodeOf(appVersionName)
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
         buildConfigField("String", "GIT_BRANCH", "\"${gitBranch().replace("\\", "").replace("\"", "")}\"")
         buildConfigField("String", "BUILD_TIME", "\"${commitTimeUtc()}\"")
         buildConfigField("boolean", "GIT_DIRTY", "${gitDirty()}")
         buildConfigField("String", "BUILD_LABEL", buildLabelLiteral())
+    }
+
+    sourceSets {
+        // The unit tests compile the version scheme from buildSrc, the file that the build runs.
+        getByName("test").kotlin.directories.add("../buildSrc/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/versioning")
     }
 
     buildFeatures {

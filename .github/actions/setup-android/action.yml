@@ -20,4 +20,4 @@ runs:
     # build-tools version that the Android Gradle Plugin uses (AgDR-0003).
     - name: Install the SDK platform and build tools
       shell: bash
-      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;36.0.0"'
+      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'

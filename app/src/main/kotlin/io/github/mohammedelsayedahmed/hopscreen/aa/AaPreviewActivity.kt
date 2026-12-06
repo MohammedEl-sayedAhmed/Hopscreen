@@ -1,23 +1,39 @@
 package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** On-phone stand-in for the car screen: a live, interactive Android Auto session for testing without the car. */
-class AaPreviewActivity : Activity() {
+class AaPreviewActivity : ComponentActivity() {
 
     private var decoder: AaVideoDecoder? = null
     private var probe: AaSessionProbe? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The page is always black, so both bars are transparent with light icons, in light and dark mode.
+        // From Android 15 the theme's bar colours are ignored, so without this the icons are dark on black.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         showAaSession()
+        // Android 16 no longer calls onBackPressed for an app that targets it, so Back goes through the dispatcher.
+        onBackPressedDispatcher.addCallback(this) {
+            io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.tap("back", "from=car_preview")
+            finish()
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -28,6 +44,12 @@ class AaPreviewActivity : Activity() {
         val config = AaServiceDiscovery.configFromSettings(this, preview = true)
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        // Android 16 draws every window edge to edge, so keep the picture between the system bars as before.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
         val surfaceView = SurfaceView(this)
         root.addView(surfaceView, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
 
@@ -44,8 +66,8 @@ class AaPreviewActivity : Activity() {
         root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val targetW = config.resolution.width.toFloat()
             val targetH = config.resolution.height.toFloat()
-            val availW = v.width
-            val availH = v.height
+            val availW = v.width - v.paddingLeft - v.paddingRight
+            val availH = v.height - v.paddingTop - v.paddingBottom
             if (availW <= 0 || availH <= 0) return@addOnLayoutChangeListener
             val scale = maxOf(availW / targetW, availH / targetH)
             val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
@@ -122,10 +144,5 @@ class AaPreviewActivity : Activity() {
         io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.attachHud(this, root)
 
         setContentView(root)
-    }
-
-    override fun onBackPressed() {
-        io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.tap("back", "from=car_preview")
-        finish()
     }
 }

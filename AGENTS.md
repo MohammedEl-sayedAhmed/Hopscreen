@@ -8,14 +8,14 @@ Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed
 
 ## Tech stack
 
-- Kotlin 2.4.21, JVM target 17, Android min SDK 29, target SDK 34. The Android Gradle Plugin compiles Kotlin itself; the Compose compiler plugin sets the Kotlin version. Keep Kotlin below 2.4.30 until CodeQL supports newer versions, or the Kotlin scan fails.
+- Kotlin 2.4.21, JVM target 17, Android min SDK 29, target SDK 36 (compile SDK 36). The Android Gradle Plugin compiles Kotlin itself; the Compose compiler plugin sets the Kotlin version. Keep Kotlin below 2.4.30 until CodeQL supports newer versions, or the Kotlin scan fails.
 - Jetpack Compose with Material 3, AndroidX Preference
 - Gradle 9.9.3 wrapper, Android Gradle Plugin 9.5.3. The root `build.gradle.kts` raises a few build-tool packages to patched versions (constraints on the build and lint classpaths). Remove a line there when the plugin brings that version itself.
 - JUnit 4 and Mockito for unit tests. No instrumented tests.
 
 ## Commands
 
-Needs JDK 17 and the Android SDK (platform 34, build-tools 36.0.0).
+Needs JDK 17 and the Android SDK (platform 36, build-tools 36.0.0).
 
 ```bash
 # build the debug APK and run the unit tests (the same command as CI)
@@ -29,6 +29,8 @@ Needs JDK 17 and the Android SDK (platform 34, build-tools 36.0.0).
 ```
 
 The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. A cold build takes about 7 minutes.
+
+The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCode` is MAJOR * 10000 + MINOR * 100 + PATCH, computed by the build (AgDR-0006). Keep MINOR and PATCH below 100.
 
 ## Project layout
 

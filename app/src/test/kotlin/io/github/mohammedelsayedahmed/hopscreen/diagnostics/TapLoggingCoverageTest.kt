@@ -44,6 +44,8 @@ class TapLoggingCoverageTest {
             ".setPositiveButton(\"OK\") { _, _ -> go() }",
             "override fun onSupportNavigateUp(): Boolean {",
             "override fun onBackPressed() {",
+            "onBackPressedDispatcher.addCallback(this) {",
+            "val cb = onBackPressedDispatcher.addCallback { finish() }",
         )
         unlogged.forEach { assertEquals(it, listOf(0), TapSites.gaps(listOf(it, "", ""))) }
     }
@@ -58,6 +60,8 @@ class TapLoggingCoverageTest {
             listOf("// Modifier.clickable { go() } in a comment"),
             listOf(" * clickable rows in KDoc"),
             listOf("import androidx.compose.foundation.clickable"),
+            listOf("onBackPressedDispatcher.addCallback(this) {", "    ActivityLog.tap(\"back\", \"from=x\")", "    finish()", "}"),
+            listOf("video.holder.addCallback(object : SurfaceHolder.Callback {"),
             listOf("val url = \"https://example.com\" // .clickable( after a URL"),
         )
         fine.forEach { assertEquals(it.joinToString(" / "), emptyList<Int>(), TapSites.gaps(it)) }
@@ -77,7 +81,7 @@ internal object TapSites {
             """\.clickable\b""", """\bcombinedClickable\b""", """\bonClick\s*=""", """\bIconButton\(""", """\bTextButton\(""",
             """\bonCheckedChange\s*=""", """\bonValueChange\s*=""", """\.toggleable\b""", """\.selectable\b""", """\bBackHandler\b""",
             """setOnClickListener""", """set(Positive|Negative|Neutral)Button\(""", """\.setItems\(""", """setOnCheckedChangeListener""",
-            """setOnPreferenceClickListener""", """\bfun onSupportNavigateUp\(""", """\bfun onBackPressed\(""",
+            """setOnPreferenceClickListener""", """\bfun onSupportNavigateUp\(""", """\bfun onBackPressed\(""", """\bonBackPressedDispatcher\.addCallback\b""",
         ).joinToString("|"),
     )
 
