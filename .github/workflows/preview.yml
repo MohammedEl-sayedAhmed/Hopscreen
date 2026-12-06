@@ -6,7 +6,8 @@ name: Preview
 #   plan     takes the newest commit on main whose Android CI run passed, and builds nothing when the newest stable
 #            release or the newest preview already contains it. The version is X.Y.(Z+1)-preview.N: X.Y.Z is the
 #            newest stable release and N the number of commits on main since its tag. It stops with a message
-#            when N is above 98: make a release first. No secrets.
+#            when N is above 98: make a release first. It builds only a commit whose build files equal those of
+#            main (see build-apk.yml). No secrets.
 #   build    calls build-apk.yml, the build that releases share (release.yml). Its one job is the only one that
 #            sees the signing secrets, which are passed one by one, never `inherit`.
 #   publish  creates a draft pre-release with the APK, SHA256SUMS.txt and the commits since the release, checks the
@@ -146,6 +147,14 @@ jobs:
             exit 1
           fi
 
+      # A tag with this name and no release is an orphan. GitHub would use it and ignore --target, so stop.
+      - name: Stop when the tag already exists
+        run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "::error::The tag $TAG exists without a release. Delete the tag and run again."
+            exit 1
+          fi
+
       # The draft has no tag yet: publishing it creates the tag on the commit that was built.
       - name: Create the draft pre-release
         run: |
@@ -192,6 +201,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Test the preview script
+        run: python3 -m unittest discover -s .github/scripts/tests -v
 
       - name: Remove previews older than 7 days
         env:

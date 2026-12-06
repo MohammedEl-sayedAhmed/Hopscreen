@@ -32,9 +32,11 @@
 - `app/build.gradle.kts` still holds the stable version in `appVersionName`. The preview workflow passes the whole preview name as `-PpreviewVersion=X.Y.Z-preview.N`, and the build computes name and code from it, so N cannot drift from the name. Without the property the build names itself `appVersionName`, as before.
 - The published 1.0.0 keeps its code 10000. A build named 1.0.0 would now get 1,000,099, which is still above 10000. The `v1.0.0` tag is never built again, so the two codes for one name never meet on a phone.
 - `.github/workflows/build-apk.yml` holds the signed build steps for both `release.yml` and `preview.yml`. It is a reusable workflow that takes the four signing secrets one by one (never `secrets: inherit`). Its single job is the only one that sees them, as in AgDR-0007. The build ends with a check that the APK says the version it was asked for, so a commit that ignores the property cannot publish a preview with a stable name.
+- The reusable workflow file comes from the commit that started the run (the head of `main`), but the checkout, `release.py` and the setup action come from the planned commit, which can be older. So `plan` refuses a commit when files that the build uses (`.github/`, `buildSrc/`, the Gradle files) differ between that commit and the head of `main`. The next commit that passes CI is built instead. The check fails closed.
+- The signed job does not write the Gradle cache (`cache-read-only: true`), because a preview runs on `main`, where the cache is writable.
 - `release.yml` ignores tags that end in `-preview.N`. Its check still compares a stable tag with `appVersionName`.
 - A preview is published as a pre-release with `--latest=false`, so `releases/latest`, the README Download link, the app's update check and the website (which reads `releases/latest` and refuses a pre-release) show only stable releases.
-- Previews older than 7 days are deleted with their tags. The newest preview and every stable release stay.
+- Previews older than 7 days are deleted with their tags. The newest preview and every stable release stay. A tag is deleted before its release, so a failure leaves a release that the next run finds and retries, never an orphan tag that no run lists.
 
 ## Consequences
 
@@ -42,7 +44,7 @@
 - A phone that has a preview of 1.0.2 cannot install release 1.0.1 or an older preview without an uninstall. This is how Android compares codes.
 - A debug build of `main` made before the next release has the code 1,000,099 (name 1.0.0). It is above 10000 and below every preview of 1.0.1, but it is signed with the debug key and does not install over a release.
 - MAJOR 2100 and above is not possible. This is far beyond any plan for the app.
-- The app's in-app update check compares the latest release's tag with its own version name by equality. A phone with a preview can be offered an older stable release it cannot install. The Preview channel of the app is a separate ticket and fixes this.
+- The app's update check (#88) reads preview names and offers a release only when it is strictly newer than the installed version. So a phone with a preview is not offered an older stable release. The app's Preview channel is a separate ticket.
 - The version rules now live in three places: `VersionScheme.kt` (the source), a regex in `.github/scripts/release.py` for stable names, and `.github/scripts/preview_plan.py` for preview names. The build and the check of the built APK still enforce the source.
 - A scheduled workflow stops after 60 days with no activity in the repository. A run by hand wakes it.
 

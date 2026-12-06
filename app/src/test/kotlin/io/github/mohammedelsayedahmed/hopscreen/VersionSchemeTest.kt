@@ -138,7 +138,7 @@ class VersionSchemeTest {
 
     @Test
     fun `a MAJOR that would overflow the formula is rejected`() {
-        // 9223372036854 * 1,000,000 is above Long.MAX_VALUE, so the product would wrap to a small number.
+        // 9223372036855 * 1,000,000 is above Long.MAX_VALUE, so the product would wrap to a small number.
         assertRejected("9223372036855.0.0", "above the Play limit")
         assertRejected("9223372036854775807.0.0", "above the Play limit")
     }

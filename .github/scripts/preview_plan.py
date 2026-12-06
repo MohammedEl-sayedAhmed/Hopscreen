@@ -31,13 +31,17 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 API = "https://api.github.com"
-STABLE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)")
-PREVIEW = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)-preview\.([1-9]\d*)")
+# [0-9], not \d: in Python \d also matches the digits of other scripts, and the version scheme takes ASCII digits only
+STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)")
+PREVIEW = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-preview\.([1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
 MAX_N = 98  # AgDR-0009: N = 99 is a stable release
 KEEP_DAYS = 7
 CI = "android-ci.yml"  # the workflow that tests every push to main
 BRANCH = "main"
+# The files that the build takes from the built commit while build-apk.yml comes from main (see build_files_moved)
+BUILD_FILES = (".github/", "buildSrc/", "gradle/", "build.gradle.kts", "app/build.gradle.kts", "settings.gradle.kts",
+               "gradle.properties")
 SELF = ".github/scripts/preview_plan.py"  # a commit without this file can't build a preview (see plan)
 
 
@@ -140,6 +144,20 @@ def compare(repo, api, base, head):
     return api(f"/repos/{repo}/compare/{quote(base)}...{quote(head)}?per_page=1")
 
 
+def build_files_moved(comparison):
+    """The first build file that differs between a commit and the head of main, from GitHub's comparison of the
+    two, or None. The reusable workflow build-apk.yml comes from main's head, but the checkout, release.py and the
+    setup action come from the built commit, so a preview is built only when they are the same. GitHub lists at
+    most 300 files; a full list may be cut short, so it counts as a difference."""
+    files = comparison.get("files") or []
+    for f in files:
+        names = [f.get("filename", ""), f.get("previous_filename") or ""]
+        for name in names:
+            if name.startswith(BUILD_FILES):
+                return name
+    return "(more than 300 files changed)" if len(files) >= 300 else None
+
+
 def tested(run, repo):
     """A CI run that passed for a push to main of this repository. Its conclusion is that of all its jobs. A pull
     request from a fork whose branch is also called main is not one, nor is a run still going or one that failed."""
@@ -164,8 +182,13 @@ def plan(repo, api, probe=True):
     if run is None:
         return no(f"no recent commit on {BRANCH} has passed {CI}")
     commit = run["head_sha"]
-    if compare(repo, api, commit, BRANCH)["status"] not in ("ahead", "identical"):
+    moved = compare(repo, api, commit, BRANCH)
+    if moved["status"] not in ("ahead", "identical"):
         return no(f"{commit[:7]}, the newest commit whose CI passed, is no longer on {BRANCH}")
+    changed = build_files_moved(moved)
+    if changed:
+        return no(f"{commit[:7]}, the newest commit whose CI passed, has other build files than {BRANCH} "
+                  f"({changed} changed). The next commit that passes CI is built.")
     if probe:
         # a commit from before previews has no way to take a preview version, so it would build a stable name
         try:
@@ -187,8 +210,8 @@ def plan(repo, api, probe=True):
 
 
 def clean(subject):
-    """A commit subject for Markdown notes: no mention, no HTML tag."""
-    return subject.replace("@", "@​").replace("<", "&lt;").strip()
+    """A commit subject for Markdown notes, to sit in a code span: no mention, no HTML tag, no backtick."""
+    return subject.replace("@", "@\u200b").replace("<", "&lt;").replace("`", "'").strip()
 
 
 def notes(repo, api, version, commit, base):
@@ -197,7 +220,7 @@ def notes(repo, api, version, commit, base):
         raise PlanError("notes: needs a preview version, a full commit SHA and the tag of a stable release")
     url = f"https://github.com/{repo}"
     found = api(f"/repos/{repo}/compare/{quote(base)}...{commit}?per_page=100")
-    rows = [f"- `{c['sha'][:7]}` {clean(c['commit']['message'].split(chr(10), 1)[0])}" for c in reversed(found["commits"])]
+    rows = [f"- `{c['sha'][:7]}` `{clean(c['commit']['message'].split(chr(10), 1)[0])}`" for c in reversed(found["commits"])]
     if len(rows) < found["ahead_by"]:
         rows.append(f"- and {found['ahead_by'] - len(rows)} more ([the full list]({url}/compare/{base}...{commit}))")
     return "\n".join([
@@ -236,17 +259,19 @@ def stale(releases, now, days=KEEP_DAYS):
 
 
 def prune(repo, api, now, days=KEEP_DAYS, dry_run=False):
-    """Deletes the stale previews and their tags; returns their tags."""
+    """Deletes the stale previews and their tags; returns their tags. The tag goes first: when its deletion fails (a
+    tag rule, say), the release is still there and the next run tries again. The other order could leave a tag with
+    no release, which no later run would list."""
     gone = []
     for r in stale(list_releases(repo, api), now, days):
         if not dry_run:
-            api(f"/repos/{repo}/releases/{r['id']}", "DELETE")
             if not r.get("draft"):  # a draft has no tag of its own
                 try:
                     api(f"/repos/{repo}/git/refs/tags/{quote(r['tag_name'])}", "DELETE")
                 except GitHubError as e:
                     if e.status not in (404, 422):  # already gone
                         raise
+            api(f"/repos/{repo}/releases/{r['id']}", "DELETE")
         gone.append(r["tag_name"])
     return gone
 

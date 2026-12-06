@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import preview_plan as pp  # noqa: E402
+import release  # noqa: E402
 
 REPO = "owner/Hopscreen"
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
@@ -22,12 +23,13 @@ class Fake:
     """A stand-in for GitHub's API over a straight history. `history` is the list of commit numbers on main,
     oldest first; `tags` maps a tag name to a commit number; `runs` lists (commit number, conclusion)."""
 
-    def __init__(self, count=10, tags=None, releases=(), runs=(), probe=True):
+    def __init__(self, count=10, tags=None, releases=(), runs=(), probe=True, changed=None):
         self.history = list(range(1, count + 1))
         self.tags = dict(tags or {})
         self.releases = list(releases)
         self.runs = list(runs)
         self.probe = probe
+        self.changed = dict(changed or {})  # commit number -> the files that commit changes
         self.calls = []
 
     def at(self, ref):
@@ -52,7 +54,8 @@ class Fake:
             between = [n for n in self.history if base < n <= head]
             status = "identical" if base == head else "ahead" if head > base else "behind"
             commits = [{"sha": sha(n), "commit": {"message": f"change {n}\n\nbody"}} for n in between]
-            return {"status": status, "ahead_by": len(between), "commits": commits[:int(m.group(3))]}
+            files = [{"filename": name, "status": "modified"} for n in between for name in self.changed.get(n, [])]
+            return {"status": status, "ahead_by": len(between), "commits": commits[:int(m.group(3))], "files": files}
         if "/contents/" in path:
             if self.probe:
                 return {"name": "preview_plan.py"}
@@ -85,6 +88,14 @@ class VersionTests(unittest.TestCase):
                     "v1.100.0", "v01.0.0"):
             with self.subTest(bad=bad):
                 self.assertIsNone(pp.tag_version(bad))
+
+    def test_only_ascii_digits_make_a_version(self):
+        arabic = "\u0661.\u0660.\u0660"
+        self.assertIsNone(pp.order(arabic))
+        self.assertIsNone(pp.order(f"{arabic}-preview.1"))
+        self.assertIsNone(pp.tag_version("v" + arabic))
+        self.assertFalse(pp.is_release({**stable("v" + arabic)}))
+        self.assertIsNone(release.VERSION.fullmatch(arabic))
 
     def test_a_preview_is_the_next_patch_and_n(self):
         self.assertEqual(pp.preview_version("1.0.0", 1), "1.0.1-preview.1")
@@ -254,6 +265,61 @@ class PlanTests(unittest.TestCase):
         self.assertIn("older than previews", result["why"])
         self.assertTrue(self.plan(fake, probe=False)["build"])
 
+    def test_a_red_newest_commit_with_an_older_one_already_previewed_builds_nothing(self):
+        """The everyday form of acceptance criterion 3: main moved, but only to a commit that failed CI."""
+        fake = Fake(count=10, tags={"v1.0.0": 4, "v1.0.1-preview.4": 8},
+                    releases=[stable("v1.0.0"), preview("v1.0.1-preview.4", 19)],
+                    runs=[(10, "failure"), (9, None), (8, "success")])
+        result = self.plan(fake)
+        self.assertFalse(result["build"])
+        self.assertIn("already in the preview v1.0.1-preview.4", result["why"])
+
+    def test_a_red_newest_commit_with_a_new_older_green_one_builds_the_green_one(self):
+        """The owner's reading of the Scope: the newest commit whose CI passed, not only the newest commit."""
+        fake = Fake(count=10, tags={"v1.0.0": 4, "v1.0.1-preview.2": 6},
+                    releases=[stable("v1.0.0"), preview("v1.0.1-preview.2", 19)],
+                    runs=[(10, "failure"), (8, "success")])
+        result = self.plan(fake)
+        self.assertEqual(result["commit"], sha(8))
+        self.assertEqual(result["version"], "1.0.1-preview.4")
+
+    def test_a_change_to_the_build_files_after_the_commit_stops_the_build(self):
+        for name in (".github/workflows/build-apk.yml", ".github/scripts/release.py", ".github/actions/setup-android/action.yml",
+                     "buildSrc/src/main/kotlin/V.kt", "gradle/libs.versions.toml", "app/build.gradle.kts",
+                     "build.gradle.kts", "settings.gradle.kts", "gradle.properties"):
+            with self.subTest(name=name):
+                fake = Fake(count=10, tags={"v1.0.0": 4}, releases=[stable("v1.0.0")], runs=[(9, "success")],
+                            changed={10: [name]})
+                result = self.plan(fake)
+                self.assertFalse(result["build"])
+                self.assertIn("other build files than main", result["why"])
+                self.assertIn(name, result["why"])
+
+    def test_a_change_after_the_commit_that_is_not_a_build_file_does_not_stop_it(self):
+        fake = Fake(count=10, tags={"v1.0.0": 4}, releases=[stable("v1.0.0")], runs=[(9, "success")],
+                    changed={10: ["app/src/main/kotlin/Foo.kt", "docs/releasing.md", "README.md", "site/build.py"]})
+        self.assertTrue(self.plan(fake)["build"])
+
+    def test_a_change_in_or_before_the_commit_is_not_a_difference(self):
+        fake = Fake(count=10, tags={"v1.0.0": 4}, releases=[stable("v1.0.0")], runs=[(9, "success")],
+                    changed={9: [".github/workflows/preview.yml"], 5: ["buildSrc/x.kt"]})
+        self.assertTrue(self.plan(fake)["build"])
+
+    def test_the_newest_commit_itself_has_the_build_files_of_main(self):
+        fake = Fake(count=10, tags={"v1.0.0": 4}, releases=[stable("v1.0.0")], runs=[(10, "success")],
+                    changed={10: [".github/workflows/preview.yml"]})
+        self.assertTrue(self.plan(fake)["build"])
+
+    def test_a_renamed_build_file_counts(self):
+        self.assertEqual(pp.build_files_moved({"files": [{"filename": "docs/x.md", "previous_filename": ".github/a.yml"}]}),
+                         ".github/a.yml")
+
+    def test_a_cut_short_list_of_files_counts_as_a_difference(self):
+        files = [{"filename": f"app/src/F{i}.kt"} for i in range(300)]
+        self.assertIn("300", pp.build_files_moved({"files": files}))
+        self.assertIsNone(pp.build_files_moved({"files": files[:299]}))
+        self.assertIsNone(pp.build_files_moved({}))
+
     def test_makes_only_read_requests(self):
         fake = Fake(count=10, tags={"v1.0.0": 4}, releases=[stable("v1.0.0")], runs=[(10, "success")])
         self.plan(fake)
@@ -276,13 +342,25 @@ class NotesTests(unittest.TestCase):
         self.assertLess(text.index("change 7"), text.index("change 6"))
         self.assertNotIn("change 5", text)
         self.assertNotIn("\nbody", text)  # the subject line only
-        self.assertIn("`0000000` change 8", text)
+        self.assertIn("`0000000` `change 8`", text)
         self.assertIn("SHA256SUMS.txt", text)
         self.assertIn("releases/latest", text)
 
-    def test_a_subject_cannot_mention_a_user_or_open_a_tag(self):
+    def test_a_subject_cannot_mention_a_user_open_a_tag_or_leave_its_code_span(self):
         self.assertNotIn("@name", pp.clean("fix @name <b>"))
+        self.assertIn("@\u200bname", pp.clean("fix @name"))  # the zero-width space is written as an escape here
         self.assertNotIn("<b>", pp.clean("fix @name <b>"))
+        self.assertNotIn("`", pp.clean("fix `x` [a](http://example.com)"))
+
+    def test_a_subject_with_a_link_sits_in_a_code_span(self):
+        class Linked(Fake):
+            def __call__(self, path, method="GET"):
+                data = super().__call__(path, method)
+                if data and data.get("commits"):
+                    data["commits"][0]["commit"]["message"] = "see [here](http://example.com) `x`"
+                return data
+        text = pp.notes(REPO, Linked(count=8, tags={"v1.0.0": 7}), "1.0.1-preview.1", sha(8), "v1.0.0")
+        self.assertIn("`see [here](http://example.com) 'x'`", text)
 
     def test_refuses_a_bad_version_or_commit(self):
         fake = Fake(count=8, tags={"v1.0.0": 5})
@@ -347,8 +425,8 @@ class PruneTests(unittest.TestCase):
         self.assertEqual(gone, ["v1.0.1-preview.5"])
         deletes = [path for method, path in fake.calls if method == "DELETE"]
         self.assertEqual(len(deletes), 2)
-        self.assertTrue(deletes[0].startswith(f"/repos/{REPO}/releases/"))
-        self.assertEqual(deletes[1], f"/repos/{REPO}/git/refs/tags/v1.0.1-preview.5")
+        self.assertEqual(deletes[0], f"/repos/{REPO}/git/refs/tags/v1.0.1-preview.5")  # the tag first
+        self.assertTrue(deletes[1].startswith(f"/repos/{REPO}/releases/"))
 
     def test_prune_removes_a_draft_without_a_tag(self):
         releases = [self.rel("v1.0.1-preview.9", 1), self.rel("v1.0.1-preview.5", 20, draft=True)]
@@ -378,6 +456,21 @@ class PruneTests(unittest.TestCase):
 
         with self.assertRaises(pp.GitHubError):
             pp.prune(REPO, api, NOW)
+
+    def test_a_failed_tag_deletion_leaves_the_release_so_the_next_run_retries(self):
+        """The release is deleted after its tag. Then a failure never leaves a tag that no later run lists."""
+        releases = [self.rel("v1.0.1-preview.9", 1), self.rel("v1.0.1-preview.5", 8)]
+        fake = Fake(releases=releases)
+
+        def api(path, method="GET"):
+            if method == "DELETE" and "git/refs" in path:
+                raise pp.GitHubError(403, "forbidden")
+            return fake(path, method)
+
+        with self.assertRaises(pp.GitHubError):
+            pp.prune(REPO, api, NOW)
+        self.assertEqual([m for m, _ in fake.calls if m == "DELETE"], [])  # the release was not deleted
+        self.assertEqual(pp.stale(releases, NOW)[0]["tag_name"], "v1.0.1-preview.5")  # the next run finds it again
 
     def test_a_dry_run_deletes_nothing(self):
         releases = [self.rel("v1.0.1-preview.9", 1), self.rel("v1.0.1-preview.5", 8)]

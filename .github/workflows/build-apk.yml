@@ -7,6 +7,10 @@ name: Build the signed APK
 # writes SHA256SUMS.txt, and deletes both signing files at the end. It can't write to the repository. The caller
 # passes the secrets one by one (never `secrets: inherit`), and only when it signs.
 #
+# Version skew: this file comes from the commit that started the run (the head of main), but the checkout, the
+# scripts and the setup action come from the commit that is built, which is older for a preview. preview_plan.py
+# therefore builds only a commit whose build files (.github/, buildSrc/, the Gradle files) equal those of main.
+#
 # With sign=false (the release dry run) no secret is read and the APK comes out unsigned.
 
 on:
@@ -102,10 +106,13 @@ jobs:
           HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
         run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
 
+      # The job that holds the signing key never writes the cache. A preview runs on main, where the cache is
+      # writable by default; a release runs on a tag, where it is read-only (AgDR-0001).
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
+          cache-read-only: true
           validate-wrappers: true
 
       # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.

@@ -130,6 +130,17 @@ class BuiltVersionTests(unittest.TestCase):
             release.check_built("1.0.1-preview.3", self.built("1.0.0", 1000099))
         self.assertIn("not 1.0.1-preview.3", str(e.exception))
 
+    def test_stops_when_one_element_has_another_name_or_code(self):
+        """Every element must say the version: a name that is merely among them is not enough."""
+        for elements in ([{"versionCode": 1000103, "versionName": "1.0.1-preview.3"}, {"versionCode": 1000099, "versionName": "1.0.0"}],
+                         [{"versionCode": 1000103, "versionName": "1.0.1-preview.3"}, {"versionCode": 1000104, "versionName": "1.0.1-preview.3"}]):
+            root = Path(tempfile.mkdtemp())
+            (root / "app/build/outputs/apk/release").mkdir(parents=True)
+            (root / "app/build/outputs/apk/release/output-metadata.json").write_text(
+                json.dumps({"elements": elements}), encoding="utf-8")
+            with self.assertRaises(release.ReleaseError):
+                release.check_built("1.0.1-preview.3", root)
+
     def test_stops_without_the_metadata(self):
         with self.assertRaises(release.ReleaseError):
             release.check_built("1.0.0", Path(tempfile.mkdtemp()))
@@ -291,7 +302,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len([j for j in jobs if "actions: write" in j]), 1)
 
     def test_the_preview_workflow_writes_contents_to_publish_and_to_prune_only(self):
-        names = [j.split(":", 1)[0] for j in self.jobs("preview.yml") if "contents: write" in j]
+        names = [j.split(":", 1)[0].strip() for j in self.jobs("preview.yml") if "contents: write" in j]
         self.assertEqual(names, ["publish", "prune"])
 
     def test_only_the_build_job_reads_the_signing_secrets(self):
@@ -347,6 +358,22 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotRegex(text, r"--latest(?!=false)")
         self.assertRegex(text, r"\nconcurrency:\n  group: preview\n")
         self.assertIn("preview: true", text)
+
+    def test_a_preview_is_made_from_main_only(self):
+        """plan and prune carry the guard; build and publish are skipped with plan, and publish needs build."""
+        jobs = {j.split(":", 1)[0].strip(): j for j in self.jobs("preview.yml")}
+        self.assertIn("if: github.ref == 'refs/heads/main'", jobs["plan"])
+        self.assertIn("github.ref == 'refs/heads/main'", jobs["prune"])
+        self.assertIn("needs: plan", jobs["build"])
+        self.assertIn("needs.plan.outputs.build == 'true'", jobs["build"])
+        self.assertIn("needs: [plan, build]", jobs["publish"])
+        self.assertNotIn("always()", jobs["publish"])
+        self.assertNotIn("!cancelled()", jobs["publish"])
+
+    def test_the_signing_job_never_writes_the_gradle_cache(self):
+        text = self.text("build-apk.yml")
+        self.assertIn("cache-read-only: true", text)
+        self.assertNotIn("cache-read-only: false", text)
 
     def test_the_secrets_never_reach_a_command_line(self):
         for name in self.SIGNING:

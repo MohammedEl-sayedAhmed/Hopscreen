@@ -30,7 +30,7 @@ FIRST_SIGNED = "1.0.0"  # the first release signed with the release key: it need
 SECRETS = ("HOPSCREEN_KEYSTORE_BASE64", "HOPSCREEN_KEYSTORE_PASSWORD", "HOPSCREEN_KEY_ALIAS", "HOPSCREEN_KEY_PASSWORD")
 # the rules of AgDR-0006 for a stable version: MAJOR.MINOR.PATCH, MINOR and PATCH below 100
 # (previews and the version code: AgDR-0009, .github/scripts/preview_plan.py)
-VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)")
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)")  # ASCII digits, as in Kotlin
 # a keystore file or the properties file that points to one; the committed debug keystore is the one exception
 KEY_FILE = re.compile(r"(?i)(?:^|/)(?:keystore\.properties|[^/]*\.(?:keystore|jks|p12|pfx|pkcs12|bks))$")
 SECTIONS = ("What's new", "Fixes")
