@@ -159,11 +159,25 @@ def guard(root=ROOT):
 
 
 def properties_value(text):
-    """A value for a Java .properties file: backslashes doubled, a leading space kept."""
+    """A value for a Java .properties file. Gradle reads the file with Properties.load(InputStream), which decodes
+    ISO-8859-1, so every character outside printable ASCII becomes a \\uXXXX escape (a pair for a character above
+    U+FFFF). Backslashes are doubled and a leading space is kept."""
     if re.search(r"[\r\n]", text):
         raise ReleaseError("A secret holds a line break, which the signing properties can't carry.")
-    text = text.replace("\\", "\\\\")
-    return "\\" + text if text[:1] in " \t" else text
+    out = []
+    for char in text:
+        code = ord(char)
+        if char == "\\":
+            out.append("\\\\")
+        elif 32 <= code < 127 or char == "\t":
+            out.append(char)
+        elif code > 0xFFFF:
+            code -= 0x10000
+            out.append(f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}")
+        else:
+            out.append(f"\\u{code:04x}")
+    value = "".join(out)
+    return "\\" + value if value[:1] in " \t" else value
 
 
 def private_file(path, data):
@@ -196,7 +210,7 @@ def write_signing(keystore, properties, env=None):
              "storePassword": secret["HOPSCREEN_KEYSTORE_PASSWORD"],
              "keyAlias": secret["HOPSCREEN_KEY_ALIAS"],
              "keyPassword": secret["HOPSCREEN_KEY_PASSWORD"]}
-    private_file(properties, "".join(f"{k}={properties_value(v)}\n" for k, v in lines.items()).encode("utf-8"))
+    private_file(properties, "".join(f"{k}={properties_value(v)}\n" for k, v in lines.items()).encode("ascii"))
 
 
 def fingerprint(text):

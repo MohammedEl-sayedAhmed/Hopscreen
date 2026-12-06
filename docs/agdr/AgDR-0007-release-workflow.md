@@ -36,6 +36,8 @@
 - Release notes come from `docs/releases/vX.Y.Z.md`: a summary, `## What's new` and `## Fixes`. The release adds the Download section. `.github/scripts/release.py` checks the shape and builds the notes.
 - The release script has offline unit tests. `release-checks.yml` runs them on every pull request, together with a check that no keystore other than `app/debug.keystore` is tracked.
 - `.gitignore` also blocks `*.p12` and `*.pfx`, because the release key is PKCS12.
+- Both workflows set `defaults.run.shell: bash`, so every step runs with `-eo pipefail`. Without it a failing `verify-apk | tee` would pass the step.
+- Secret values are written to `keystore.properties` as ASCII with `\uXXXX` escapes, because Gradle reads that file as ISO-8859-1.
 - No secret is printed. Secrets reach the script through environment variables of single steps, never through a command line or a `${{ }}` inside a script.
 
 ## Consequences

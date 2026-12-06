@@ -23,6 +23,11 @@ on:
 
 permissions: {}
 
+# bash with -eo pipefail: a failing command at the start of a pipe fails the step
+defaults:
+  run:
+    shell: bash
+
 # one release at a time, and one that has started is allowed to finish
 concurrency:
   group: release

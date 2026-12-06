@@ -11,6 +11,11 @@ on:
 
 permissions: {}
 
+# bash with -eo pipefail: a failing command at the start of a pipe fails the step
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: release-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

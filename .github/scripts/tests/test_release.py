@@ -17,6 +17,22 @@ SECRETS = {"HOPSCREEN_KEYSTORE_BASE64": base64.b64encode(b"made-up keystore byte
            "HOPSCREEN_KEY_PASSWORD": "made\\up pw"}
 
 
+def java_unescape(raw):
+    """What Java's Properties.load gives for the value part of a line: backslash escapes, \\uXXXX included."""
+    out, i = [], 0
+    while i < len(raw):
+        if raw[i] != "\\":
+            out.append(raw[i])
+            i += 1
+        elif raw[i + 1] == "u":
+            out.append(chr(int(raw[i + 2:i + 6], 16)))
+            i += 6
+        else:
+            out.append(raw[i + 1])
+            i += 2
+    return "".join(out).encode("utf-16", "surrogatepass").decode("utf-16")
+
+
 def make_repo(version="1.0.0", notes=NOTES, files=()):
     """A git repository in a new temporary folder with a build file, the notes and the given extra files."""
     root = Path(tempfile.mkdtemp())
@@ -158,6 +174,19 @@ class SigningTests(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.write_signing(folder / "k", folder / "p", {**SECRETS, "HOPSCREEN_KEY_PASSWORD": "a\nb"})
 
+    def test_non_ascii_secrets_survive_the_latin_1_properties_file(self):
+        """Gradle reads keystore.properties as ISO-8859-1, so the file must be plain ASCII with \\uXXXX escapes."""
+        for value in ("p\u00e4ssw\u00f6rd", "\u0645\u0631\u062d\u0628\u0627", "a\U0001F512b", "x\\u00e4y", " lead", "tab\there"):
+            with self.subTest(value=value):
+                escaped = release.properties_value(value)
+                self.assertTrue(escaped.isascii())
+                self.assertEqual(java_unescape(escaped), value)
+        folder = Path(tempfile.mkdtemp())
+        release.write_signing(folder / "k", folder / "p", {**SECRETS, "HOPSCREEN_KEY_PASSWORD": "p\u00e4ssw\u00f6rd"})
+        raw = (folder / "p").read_bytes()
+        self.assertTrue(raw.isascii())
+        self.assertIn(b"keyPassword=p\\u00e4ssw\\u00f6rd\n", raw)
+
     def test_a_leading_space_is_kept(self):
         self.assertEqual(release.properties_value(" a"), "\\ a")
 
@@ -224,6 +253,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(len([j for j in jobs if f"secrets.{name}" in j]), 1, name)
         self.assertEqual(len([j for j in jobs if "contents: write" in j]), 1)
         self.assertEqual(len([j for j in jobs if "actions: write" in j]), 1)
+
+    def test_a_failing_command_at_the_start_of_a_pipe_fails_the_step(self):
+        """GitHub runs `bash -e {0}` with no pipefail unless a shell is named. `verify-apk | tee` once passed an
+        APK with a bad signature. Every release workflow names bash, which GitHub runs with -eo pipefail."""
+        import re
+        for name in ("release.yml", "release-checks.yml"):
+            with self.subTest(name):
+                self.assertRegex(self.text(name), r"\ndefaults:\n  run:\n    shell: bash\n")
+                self.assertNotRegex(self.text(name), r"\n\s+shell: (?!bash\s)")
 
     def test_the_tag_starts_it_and_a_published_release_starts_pages(self):
         text = self.text()
