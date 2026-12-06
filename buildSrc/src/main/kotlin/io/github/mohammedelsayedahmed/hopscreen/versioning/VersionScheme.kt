@@ -24,6 +24,8 @@ object VersionScheme {
         }
         val (major, minor, patch) = parts
         require(minor <= 99 && patch <= 99) { "versionName '$name': MINOR and PATCH must be 99 or lower" }
+        // Check MAJOR first: a very large MAJOR makes major * 10000 overflow a Long.
+        require(major <= PLAY_LIMIT / 10000) { "versionName '$name' gives a versionCode above the Play limit" }
         val code = major * 10000 + minor * 100 + patch
         require(code <= PLAY_LIMIT) { "versionName '$name' gives a versionCode above the Play limit" }
         return code.toInt()

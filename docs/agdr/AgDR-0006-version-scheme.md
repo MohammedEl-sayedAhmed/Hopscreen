@@ -26,6 +26,7 @@
 - The only place that holds the version is `appVersionName` in `app/build.gradle.kts`. The build computes `versionCode` from it.
 - The build stops with a clear message when the name is not `MAJOR.MINOR.PATCH`, when MINOR or PATCH is above 99, or when the code would pass Google Play's limit of 2100000000.
 - The formula and its checks live in `buildSrc/.../VersionScheme.kt`. The build script and the unit tests both use that file.
+- We use `buildSrc` because it is the one place that both the build script and the app's unit tests can read without a published library. The cost is one small extra build step and the `kotlin-dsl` plugin download, from hosts the build already uses.
 - `VersionSchemeTest` checks the built `versionCode` against it, the formula on fixed values, and every rejected case (bad format, MINOR or PATCH above 99, the Play limit).
 - Bump rules: PATCH for fixes, MINOR for new features that keep current settings working, MAJOR for a change that breaks a setting or a user flow.
 - A release tag is `v` plus the version, for example `v1.0.0`.
