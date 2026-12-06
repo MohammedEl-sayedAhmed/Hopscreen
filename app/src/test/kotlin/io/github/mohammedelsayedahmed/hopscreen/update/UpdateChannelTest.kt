@@ -123,6 +123,39 @@ class UpdateChannelTest {
         assertEquals("v1.0.1", offered(list(release("v1.0.1")), UpdateChannel.STABLE, "1.0.1-preview.3"))
     }
 
+    /** The real list on GitHub today: one pre-release with an APK, and the stable 1.0.0. */
+    private fun liveList() = list(release("v1.0.1-preview.3", prerelease = true), release("v1.0.0"))
+
+    @Test
+    fun `an installed preview gets no offer on Stable because the stable release is older`() {
+        val reasons = mutableListOf<String>()
+        assertNull(chooseOffer(liveList(), UpdateChannel.STABLE, "1.0.1-preview.3") { reasons += it })
+        assertEquals(1, reasons.size)
+        assertTrue(reasons[0].contains("v1.0.0 is not newer"))
+    }
+
+    @Test
+    fun `an installed preview gets no offer on Preview when it is already the newest`() {
+        val reasons = mutableListOf<String>()
+        assertNull(chooseOffer(liveList(), UpdateChannel.PREVIEW, "1.0.1-preview.3") { reasons += it })
+        assertEquals(1, reasons.size)
+        assertTrue(reasons[0].contains("v1.0.1-preview.3 is not newer"))
+    }
+
+    @Test
+    fun `the real list gives a phone on 1_0_0 the preview only on Preview`() {
+        assertNull(offered(liveList(), UpdateChannel.STABLE, "1.0.0"))
+        assertEquals("v1.0.1-preview.3", offered(liveList(), UpdateChannel.PREVIEW, "1.0.0"))
+    }
+
+    @Test
+    fun `an offer with neither an APK nor a page has no target`() {
+        val noPage = """[{"tag_name":"v1.0.1","draft":false,"prerelease":false,"assets":[]}]"""
+        assertEquals(false, chooseOffer(parseReleases(noPage), UpdateChannel.STABLE, "1.0.0")?.hasTarget)
+        assertEquals(true, chooseOffer(list(release("v1.0.1", apk = false)), UpdateChannel.STABLE, "1.0.0")?.hasTarget)
+        assertEquals(true, chooseOffer(list(release("v1.0.1")), UpdateChannel.STABLE, "1.0.0")?.hasTarget)
+    }
+
     @Test
     fun `a tag that is not a version is skipped and an empty list offers nothing`() {
         val releases = list(release("nightly"), release("v1.0.1"))

@@ -146,5 +146,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.11.0")
     // The Android jar only stubs org.json, so a unit test that parses JSON needs the real one.
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20260814")
 }

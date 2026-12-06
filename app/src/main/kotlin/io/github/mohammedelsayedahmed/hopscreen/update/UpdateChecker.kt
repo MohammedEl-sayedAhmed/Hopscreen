@@ -39,7 +39,7 @@ object UpdateChecker {
     private const val KEY_ID = "id"
     private const val KEY_VERSION = "version"
 
-    private const val RELEASES_URL = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=50"
+    private const val RELEASES_URL = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=$RELEASES_PAGE_SIZE"
 
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
     private data class UpdateInfo(val version: String, val isPreview: Boolean, val htmlUrl: String, val apkUrl: String?) {
@@ -68,7 +68,7 @@ object UpdateChecker {
             logger(context).log("update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} $shown")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 when {
-                    result.isFailure -> if (manual) toast(context, context.getString(R.string.update_check_failed, result.exceptionOrNull()?.message.orEmpty()))
+                    result.isFailure -> if (manual) toast(context, failureText(context, result.exceptionOrNull()))
                     outcome != null -> promptUpdate(context, outcome)
                     manual -> toast(context, context.getString(R.string.update_up_to_date))
                 }
@@ -77,18 +77,21 @@ object UpdateChecker {
     }
 
     /**
-     * Returns info for the build to offer on [channel], else null (see [chooseOffer]). A 404 is
-     * "nothing to compare against", not a failure: no update, no error surfaced. [log] gets the
-     * reason when nothing is offered.
+     * Returns info for the build to offer on [channel], else null (see [chooseOffer]). [log] gets
+     * the reason when nothing is offered. A repository with no releases answers 200 with an empty
+     * list, so a 404 means that the repository is missing or private: it throws, like any other
+     * failed request. An offer with neither an APK nor a page throws too.
      */
     private fun checkReleases(channel: UpdateChannel, log: (String) -> Unit): UpdateInfo? {
-        val body = get(RELEASES_URL) ?: return null
-        val offer = chooseOffer(parseReleases(body), channel, BuildConfig.VERSION_NAME, log) ?: return null
+        val releases = parseReleases(get(RELEASES_URL))
+        if (releases.size >= RELEASES_PAGE_SIZE) log("the release list is full ($RELEASES_PAGE_SIZE entries): an older release may be missing")
+        val offer = chooseOffer(releases, channel, BuildConfig.VERSION_NAME, log) ?: return null
+        check(offer.hasTarget) { "release ${offer.release.tag} has no APK and no page" }
         return UpdateInfo(offer.versionText, offer.isPreview, offer.release.htmlUrl, offer.release.apkUrl)
     }
 
-    /** null on a 404 (nothing there to compare against); throws on any other non-2xx. */
-    private fun get(url: String): String? {
+    /** The answer's body; throws on any non-2xx, a 404 included. */
+    private fun get(url: String): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 5000
             readTimeout = 5000
@@ -97,12 +100,17 @@ object UpdateChecker {
         return try {
             when (conn.responseCode) {
                 in 200..299 -> conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                404 -> null
                 else -> error("HTTP ${conn.responseCode}")
             }
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** The failure toast. The reason is platform text, in English, so it stays in one left-to-right run inside Arabic text. */
+    private fun failureText(context: Context, error: Throwable?): String {
+        val reason = error?.message?.takeIf { it.isNotBlank() } ?: return context.getString(R.string.update_check_failed_plain)
+        return context.getString(R.string.update_check_failed, BidiFormatter.getInstance().unicodeWrap(reason))
     }
 
     private fun toast(context: Context, text: String) =

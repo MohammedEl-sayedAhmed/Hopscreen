@@ -23,10 +23,10 @@
 
 ## Decision
 
-- Add `testImplementation("org.json:json:20250517")` to `app/build.gradle.kts`.
+- Add `testImplementation("org.json:json:20260814")` to `app/build.gradle.kts`.
 - Use `testImplementation` only. It is not on the `implementation` classpath, so it never ships in the APK. The app keeps using the `org.json` classes of the Android system.
-- The `org.json` of the test classpath comes before the stubs in `android.jar`, so the tests run real code. `UpdateChannelTest` shows it: 14 tests parse release lists.
-- Licence: Public Domain. The POM of 20250517 lists it, and the project's LICENSE file says so. Older versions had the "JSON License", with its "Good, not Evil" clause. Do not go below 20180130.
+- The `org.json` of the test classpath comes before the stubs in `android.jar`, so the tests run real code. `UpdateChannelTest` shows it: 16 of its 18 tests parse release lists.
+- Licence: Public Domain. The Maven Central POM of 20260814 lists it, and the project's LICENSE file says so. The POMs of 20180130, 20180813 and 20220320 list "The JSON License", with its "Good, not Evil" clause. The first POM that lists Public Domain is 20220924. Do not go below 20220924. (Read from Maven Central on 2026-12-06.)
 
 ## Consequences
 

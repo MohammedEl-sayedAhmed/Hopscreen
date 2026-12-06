@@ -190,6 +190,7 @@
     <string name="update_no_apk">No APK attached to this release. Opening its GitHub page instead.</string>
     <string name="update_download">Download</string>
     <string name="update_later">Later</string>
+    <string name="update_check_failed_plain">Update check failed</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_up_to_date">Already on the latest release</string>
     <string name="update_downloading">Downloading Hopscreen update</string>

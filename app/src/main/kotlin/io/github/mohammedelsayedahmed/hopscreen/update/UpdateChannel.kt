@@ -19,6 +19,9 @@ internal enum class UpdateChannel(val stored: String) {
     }
 }
 
+/** How many releases one request asks for. The release workflow prunes old previews, so the newest stable release stays inside. */
+internal const val RELEASES_PAGE_SIZE = 50
+
 /** One entry of GitHub's release list, with only the fields the update check uses. */
 internal data class ReleaseEntry(
     val tag: String,
@@ -32,6 +35,9 @@ internal data class ReleaseEntry(
 /** A release the check offers, with its parsed version. */
 internal data class Offer(val release: ReleaseEntry, val version: ReleaseVersion) {
     val isPreview: Boolean get() = version.preview != null
+
+    /** False if the release has neither an APK nor a page, so the user could do nothing with the offer. */
+    val hasTarget: Boolean get() = release.apkUrl != null || release.htmlUrl.isNotEmpty()
 
     /** The version as shown to the user, without the leading `v`. */
     val versionText: String get() = release.tag.trim().removePrefix("v")

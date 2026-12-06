@@ -170,7 +170,7 @@
     <string name="update_channel_stable">مستقرة</string>
     <string name="update_channel_stable_body">الإصدارات المختبرة فقط.</string>
     <string name="update_channel_preview">معاينة</string>
-    <string name="update_channel_preview_body">يعرض أيضًا أحدث نسخة معاينة. قد تحتوي على أخطاء.</string>
+    <string name="update_channel_preview_body">تعرض أيضًا أحدث نسخة معاينة. قد تحتوي على أخطاء.</string>
     <string name="update_channel_note">العودة إلى المستقرة تُبقي نسخة المعاينة حتى يصدر إصدار مستقر أحدث.</string>
     <string name="update_channel_cancel">إلغاء</string>
 
@@ -181,6 +181,7 @@
     <string name="update_no_apk">لا يوجد ملف APK مرفق بهذا الإصدار. سيتم فتح صفحته على GitHub بدلًا من ذلك.</string>
     <string name="update_download">تنزيل</string>
     <string name="update_later">لاحقًا</string>
+    <string name="update_check_failed_plain">تعذّر البحث عن تحديث</string>
     <string name="update_check_failed">تعذّر البحث عن تحديث: %1$s</string>
     <string name="update_up_to_date">أنت تستخدم أحدث إصدار بالفعل</string>
     <string name="update_downloading">جارٍ تنزيل تحديث Hopscreen</string>
