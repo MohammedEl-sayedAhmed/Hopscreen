@@ -1,8 +1,9 @@
 """Checks the merged manifests of the two build flavors (AgDR-0011).
 
 The GitHub flavor updates itself, so its manifest must declare the update pieces: the permission to install an
-APK, the screenless install activity and the download receiver. The Play flavor has no update code, so its
-manifest must declare none of them, and no component of the update package. Both flavors keep the FileProvider,
+APK, the permission that keeps the daily job after a restart, the screenless install activity, the download
+receiver and the daily job service (with the system-only bind permission). The Play flavor has no update code,
+so its manifest must declare none of them, and no component of the update package. Both flavors keep the FileProvider,
 because "Send logs" uses it.
 
   python3 .github/scripts/check_manifests.py [--root DIR] [--variant debug|release]
@@ -25,8 +26,13 @@ TARGET = "{http://schemas.android.com/apk/res/android}targetActivity"
 # Every tag that grants a permission. uses-permission-sdk-23 and uses-permission-sdk-m apply from API 23, and
 # the app's minSdk is 29, so each of them grants the permission just like uses-permission.
 PERMISSION_TAGS = ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")
+PERMISSION = "{http://schemas.android.com/apk/res/android}permission"
 INSTALL_PERMISSION = "android.permission.REQUEST_INSTALL_PACKAGES"
-UPDATE_CLASSES = ("InstallUpdateActivity", "UpdateInstallReceiver")  # simple names of the update components
+BOOT_PERMISSION = "android.permission.RECEIVE_BOOT_COMPLETED"  # keeps the persisted daily job after a restart
+UPDATE_PERMISSIONS = (INSTALL_PERMISSION, BOOT_PERMISSION)
+JOB_SERVICE = "UpdateJobService"
+BIND_JOB_SERVICE = "android.permission.BIND_JOB_SERVICE"
+UPDATE_CLASSES = ("InstallUpdateActivity", "UpdateInstallReceiver", JOB_SERVICE)  # simple names of the update components
 UPDATE_PACKAGE = ".update."  # every class of the update feature lives in a package that ends with "update"
 FILE_PROVIDER = "androidx.core.content.FileProvider"
 FLAVORS = ("github", "play")
@@ -56,24 +62,35 @@ def read(path):
     return permissions, classes, targets
 
 
+def read_service_permissions(path):
+    """The permission that each <service> requires, by the class's simple name (None when it requires none)."""
+    try:
+        tree = ET.parse(path)
+    except (OSError, ET.ParseError) as e:
+        raise ManifestError(f"{path} is missing or is not a manifest ({e}). Run the processManifest task first.")
+    return {simple(e.get(ANDROID)): e.get(PERMISSION) for e in tree.iter("service") if e.get(ANDROID)}
+
+
 def simple(name):
     return name.rsplit(".", 1)[-1]
 
 
-def problems(flavor, permissions, classes, targets=frozenset()):
+def problems(flavor, permissions, classes, targets=frozenset(), service_permissions=None):
     """What is wrong in the manifest of one flavor: a list of sentences, empty when it is right."""
     found = []
     simple_names = {simple(c) for c in classes}
     if FILE_PROVIDER not in classes:
         found.append(f"The {flavor} manifest has no {FILE_PROVIDER}. \"Send logs\" needs it.")
     if flavor == "github":
-        if INSTALL_PERMISSION not in permissions:
-            found.append(f"The github manifest does not declare {INSTALL_PERMISSION}. The in-app update needs it.")
+        found += [f"The github manifest does not declare {p}. The in-app update needs it."
+                  for p in UPDATE_PERMISSIONS if p not in permissions]
         found += [f"The github manifest does not declare {name}. The in-app update needs it."
                   for name in UPDATE_CLASSES if name not in simple_names]
+        if service_permissions is not None and JOB_SERVICE in service_permissions and service_permissions[JOB_SERVICE] != BIND_JOB_SERVICE:
+            found.append(f"The github manifest declares {JOB_SERVICE} without {BIND_JOB_SERVICE}. Only the system may start the job.")
     elif flavor == "play":
-        if INSTALL_PERMISSION in permissions:
-            found.append(f"The play manifest declares {INSTALL_PERMISSION}. The Play flavor has no update code.")
+        found += [f"The play manifest declares {p}. The Play flavor has no update code."
+                  for p in UPDATE_PERMISSIONS if p in permissions]
         found += [f"The play manifest declares {name}. The Play flavor has no update code."
                   for name in UPDATE_CLASSES if name in simple_names]
         found += [f"The play manifest has an activity alias that targets {t}. The Play flavor has no update code."
@@ -89,8 +106,9 @@ def check(root, variant="debug"):
     """Every problem in the manifests of both flavors. Raises ManifestError when one of them can't be read."""
     found = []
     for flavor in FLAVORS:
-        permissions, classes, targets = read(manifest_path(root, flavor, variant))
-        found += problems(flavor, permissions, classes, targets)
+        path = manifest_path(root, flavor, variant)
+        permissions, classes, targets = read(path)
+        found += problems(flavor, permissions, classes, targets, read_service_permissions(path))
     return found
 
 
@@ -107,7 +125,7 @@ def main(argv=None):
     for line in found:
         print(f"::error::{line}")
     if not found:
-        print(f"The {args.variant} manifests are right: github has the update pieces, play has none, both keep the FileProvider.")
+        print(f"The {args.variant} manifests are right: github has the update pieces (install, daily job), play has none, both keep the FileProvider.")
     return 1 if found else 0
 
 

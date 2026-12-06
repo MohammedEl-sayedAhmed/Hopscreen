@@ -75,7 +75,7 @@ class NoPublicCopyTest {
     fun `the file provider offers exactly the zip folder, and in the GitHub flavor also the update folder`() {
         // Any other entry, even a wider one such as path=".", would expose the logs. The GitHub file replaces the one of main.
         val reports = listOf("cache-path", "reports", "reports/")
-        val updates = listOf("external-files-path", "updates", "updates/")
+        val updates = listOf("files-path", "updates", "updates/")
         val (shared, sharedCount) = providerEntries(File(main, "res/xml/file_paths.xml"))
         assertEquals(setOf(reports), shared)
         assertEquals("every element of the file is one of those entries", 1, sharedCount)

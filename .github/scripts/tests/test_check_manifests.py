@@ -14,6 +14,9 @@ INSTALL = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PAC
 ACTIVITY = f'<activity android:name="{PKG}.update.InstallUpdateActivity" android:exported="false" />'
 RECEIVER = f'<receiver android:name="{PKG}.update.UpdateInstallReceiver" android:exported="true" />'
 PROVIDER = '<provider android:name="androidx.core.content.FileProvider" android:authorities="x" android:exported="false" />'
+BOOT = '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />'
+JOB = f'<service android:name="{PKG}.update.UpdateJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />'
+JOB_OPEN = f'<service android:name="{PKG}.update.UpdateJobService" android:exported="true" />'
 INSTALL_SDK23 = '<uses-permission-sdk-23 android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 INSTALL_SDK_M = '<uses-permission-sdk-m android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 MAIN = f'<activity android:name="{PKG}.MainActivity" android:exported="true" />'
@@ -35,7 +38,7 @@ def project(github, play, variant="debug"):
     return root
 
 
-GITHUB = manifest(INSTALL, MAIN, ACTIVITY, RECEIVER, PROVIDER)
+GITHUB = manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER)
 PLAY = manifest(MAIN, PROVIDER)
 
 
@@ -101,7 +104,25 @@ class PlayManifestFails(unittest.TestCase):
         self.assertIn("DownloadService", found[0])
 
     def test_names_every_problem(self):
-        self.assertEqual(len(self.failing(manifest(INSTALL, MAIN, ACTIVITY, RECEIVER, PROVIDER))), 3)
+        self.assertEqual(len(self.failing(manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER))), 5)
+
+    def test_fails_with_the_daily_job_service(self):
+        found = self.failing(manifest(MAIN, JOB, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("UpdateJobService", found[0])
+
+    def test_fails_with_the_boot_permission(self):
+        found = self.failing(manifest(BOOT, MAIN, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("play manifest declares android.permission.RECEIVE_BOOT_COMPLETED", found[0])
+
+    def test_fails_with_a_new_component_of_the_update_package(self):
+        # A job, a receiver or a service added later to the update package is caught without a change to the script.
+        for tag in ("service", "receiver", "activity", "provider"):
+            other = f'<{tag} android:name="{PKG}.update.NextThing" />'
+            found = self.failing(manifest(MAIN, other, PROVIDER))
+            self.assertEqual(len(found), 1, tag)
+            self.assertIn("NextThing", found[0])
 
     def test_fails_without_the_file_provider(self):
         found = self.failing(manifest(MAIN))
@@ -114,25 +135,40 @@ class GithubManifestFails(unittest.TestCase):
         return check_manifests.check(project(github, PLAY))
 
     def test_passes_when_github_declares_the_permission_in_the_sdk_23_form(self):
-        self.assertEqual(self.failing(manifest(INSTALL_SDK23, MAIN, ACTIVITY, RECEIVER, PROVIDER)), [])
+        self.assertEqual(self.failing(manifest(INSTALL_SDK23, BOOT, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER)), [])
 
     def test_fails_without_the_install_permission(self):
-        found = self.failing(manifest(MAIN, ACTIVITY, RECEIVER, PROVIDER))
+        found = self.failing(manifest(BOOT, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER))
         self.assertEqual(len(found), 1)
         self.assertIn("REQUEST_INSTALL_PACKAGES", found[0])
 
+    def test_fails_without_the_boot_permission(self):
+        found = self.failing(manifest(INSTALL, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("RECEIVE_BOOT_COMPLETED", found[0])
+
+    def test_fails_without_the_daily_job_service(self):
+        found = self.failing(manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("UpdateJobService", found[0])
+
+    def test_fails_when_the_daily_job_service_has_no_bind_permission(self):
+        found = self.failing(manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, JOB_OPEN, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("BIND_JOB_SERVICE", found[0])
+
     def test_fails_without_the_install_activity(self):
-        self.assertIn("InstallUpdateActivity", self.failing(manifest(INSTALL, MAIN, RECEIVER, PROVIDER))[0])
+        self.assertIn("InstallUpdateActivity", self.failing(manifest(INSTALL, BOOT, MAIN, RECEIVER, JOB, PROVIDER))[0])
 
     def test_fails_without_the_install_receiver(self):
-        self.assertIn("UpdateInstallReceiver", self.failing(manifest(INSTALL, MAIN, ACTIVITY, PROVIDER))[0])
+        self.assertIn("UpdateInstallReceiver", self.failing(manifest(INSTALL, BOOT, MAIN, ACTIVITY, JOB, PROVIDER))[0])
 
     def test_fails_without_the_file_provider(self):
-        self.assertIn("FileProvider", self.failing(manifest(INSTALL, MAIN, ACTIVITY, RECEIVER))[0])
+        self.assertIn("FileProvider", self.failing(manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, JOB))[0])
 
     def test_fails_when_the_update_pieces_are_only_in_a_comment(self):
-        comment = "<!-- REQUEST_INSTALL_PACKAGES InstallUpdateActivity UpdateInstallReceiver -->"
-        self.assertEqual(len(self.failing(manifest(MAIN, PROVIDER, comment=comment))), 3)
+        comment = "<!-- REQUEST_INSTALL_PACKAGES RECEIVE_BOOT_COMPLETED InstallUpdateActivity UpdateInstallReceiver UpdateJobService -->"
+        self.assertEqual(len(self.failing(manifest(MAIN, PROVIDER, comment=comment))), 5)
 
 
 class CommandLine(unittest.TestCase):

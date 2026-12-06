@@ -7,7 +7,7 @@
     <string name="adv_updates">Updates</string>
     <string name="adv_updates_body">Update checks</string>
     <string name="adv_check_auto">Check automatically</string>
-    <string name="adv_check_auto_body">Once each time the app opens. Tells you only when a newer version exists.</string>
+    <string name="adv_check_auto_body">Once a day and when the app opens. Downloads on Wi-Fi and tells you only when a newer version is ready.</string>
     <string name="adv_check_now">Check now</string>
     <string name="adv_check_now_body">Looks for a newer version now.</string>
     <string name="adv_update_channel">Update channel</string>
@@ -28,10 +28,17 @@
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_up_to_date">Already on the latest release</string>
     <string name="update_downloading">Downloading Hopscreen update</string>
-    <string name="update_notify_text">Tap to download and install</string>
-    <string name="update_downloaded_title">Update downloaded</string>
-    <string name="update_downloaded_text">Hopscreen %1$s is downloaded. Tap to install.</string>
     <string name="update_download_failed_title">Update download failed</string>
     <string name="update_download_failed_text">Open Hopscreen to try again.</string>
     <string name="update_notification_channel">App updates</string>
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_ready_text">Hopscreen %1$s is ready. Tap to install.</string>
+    <string name="update_ready_preview_title">Preview ready</string>
+    <string name="update_ready_preview_text">Hopscreen Preview %1$s is ready. It may have bugs. Tap to install.</string>
+    <string name="update_unreadable_tag">The newest release has a version tag that this app cannot read.</string>
+    <string name="update_rejected_text">The downloaded update did not pass the safety check. It was deleted.</string>
+    <string name="update_waits_for_car">Update found. It downloads when the car session ends.</string>
+    <string name="update_already_downloading">The update is already downloading.</string>
+    <string name="update_restarted_any_network">The update was waiting for Wi-Fi. Downloading it now on any network.</string>
+    <string name="update_found_in_session">An update was found. Open its page after the car session ends.</string>
 </resources>
