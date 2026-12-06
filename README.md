@@ -36,7 +36,7 @@ The two pages the car screen shows:
 
 ## Download
 
-Hopscreen has no release yet. Until the first one, build it from source (see [Building](#building)). Releases will appear on the [Releases](../../releases) page, and the app checks for updates by itself.
+Download the APK of the [latest release](../../releases/latest). Each release also has `SHA256SUMS.txt`, so you can check the file you downloaded. After you install it, the app checks for updates by itself. To build the app yourself, see [Building](#building).
 
 If Hopscreen works in your car, star this repo. It helps other owners find it.
 
