@@ -79,11 +79,29 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
 
+        <!-- No screen. The update notification opens it, and it starts the system installer. -->
+        <activity
+            android:name=".update.InstallUpdateActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".service.UsbLinkForegroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone|location" />
 
+
+        <!-- DownloadManager sends the download-complete broadcast to the app that queued the
+             download, from another process, so the receiver is exported. It ignores every
+             download id except the pending update (see UpdateChecker). -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
