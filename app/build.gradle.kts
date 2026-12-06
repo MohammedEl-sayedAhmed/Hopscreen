@@ -1,3 +1,4 @@
+import io.github.mohammedelsayedahmed.hopscreen.versioning.VersionScheme
 import java.time.Instant
 import java.util.Properties
 
@@ -52,18 +53,15 @@ fun buildLabelLiteral(): String {
 val appVersionName = "1.0.0"
 
 /**
- * versionCode = MAJOR * 10000 + MINOR * 100 + PATCH. The build stops on a name that is not
- * MAJOR.MINOR.PATCH, or on MINOR or PATCH above 99, because two versions would then share one code.
+ * versionCode = MAJOR * 10000 + MINOR * 100 + PATCH, from buildSrc (VersionScheme). The build stops
+ * with the reason when the name breaks a rule of the scheme. VersionSchemeTest checks the same code.
  */
-fun versionCodeOf(name: String): Int {
-    val m = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""").matchEntire(name)
-        ?: throw GradleException("versionName '$name' is not MAJOR.MINOR.PATCH")
-    val (major, minor, patch) = m.destructured.toList().map { it.toLong() }
-    if (minor > 99 || patch > 99) throw GradleException("versionName '$name': MINOR and PATCH must be 99 or lower")
-    val code = major * 10000 + minor * 100 + patch
-    if (code > 2_100_000_000L) throw GradleException("versionName '$name' gives a versionCode above the Play limit")
-    return code.toInt()
-}
+fun versionCodeOf(name: String): Int =
+    try {
+        VersionScheme.codeOf(name)
+    } catch (e: IllegalArgumentException) {
+        throw GradleException(e.message ?: "bad versionName '$name'", e)
+    }
 
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
@@ -80,6 +78,11 @@ android {
         buildConfigField("String", "BUILD_TIME", "\"${commitTimeUtc()}\"")
         buildConfigField("boolean", "GIT_DIRTY", "${gitDirty()}")
         buildConfigField("String", "BUILD_LABEL", buildLabelLiteral())
+    }
+
+    sourceSets {
+        // The unit tests compile the version scheme from buildSrc, the file that the build runs.
+        getByName("test").kotlin.directories.add("../buildSrc/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/versioning")
     }
 
     buildFeatures {

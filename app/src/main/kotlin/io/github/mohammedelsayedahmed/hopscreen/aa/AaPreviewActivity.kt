@@ -8,7 +8,9 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -20,6 +22,12 @@ class AaPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The page is always black, so both bars are transparent with light icons, in light and dark mode.
+        // From Android 15 the theme's bar colours are ignored, so without this the icons are dark on black.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         showAaSession()
         // Android 16 no longer calls onBackPressed for an app that targets it, so Back goes through the dispatcher.
         onBackPressedDispatcher.addCallback(this) {
