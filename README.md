@@ -101,6 +101,8 @@ The version is `appVersionName` in `app/build.gradle.kts`. The build computes `v
 
 Release builds are signed only when `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) is in the project root. It is gitignored.
 
+To make a release, see [How to make a release](docs/releasing.md).
+
 ## Credits
 
 Hopscreen is based on [AA Bridge](https://github.com/alimorgaan/AA-Bridge) by Ali Morgan, which is based on [CarAALink](https://github.com/JObersi10/CarAALink) by JObersi10. The Android Auto head unit certificate comes from aasdk, see [PROVENANCE.md](app/src/main/assets/aa/PROVENANCE.md).

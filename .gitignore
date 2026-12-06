@@ -16,6 +16,8 @@ captures/
 .cxx/
 *.keystore
 *.jks
+*.p12
+*.pfx
 keystore.properties
 # Exception: a shared, non-secret DEBUG-only key committed on purpose so
 # local builds and CI produce the same signature (see app/build.gradle.kts).
