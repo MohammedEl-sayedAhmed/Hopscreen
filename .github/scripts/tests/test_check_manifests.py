@@ -113,7 +113,7 @@ class GithubManifestFails(unittest.TestCase):
     def failing(self, github):
         return check_manifests.check(project(github, PLAY))
 
-    def test_the_sdk_23_form_of_the_permission_counts_for_github(self):
+    def test_passes_when_github_declares_the_permission_in_the_sdk_23_form(self):
         self.assertEqual(self.failing(manifest(INSTALL_SDK23, MAIN, ACTIVITY, RECEIVER, PROVIDER)), [])
 
     def test_fails_without_the_install_permission(self):
