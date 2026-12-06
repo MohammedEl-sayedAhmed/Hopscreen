@@ -79,6 +79,13 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
 
+        <!-- No screen. The update notification opens it, and it starts the system installer. -->
+        <activity
+            android:name=".update.InstallUpdateActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".service.UsbLinkForegroundService"
             android:exported="false"

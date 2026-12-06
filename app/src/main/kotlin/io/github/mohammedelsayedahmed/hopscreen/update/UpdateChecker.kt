@@ -191,10 +191,23 @@ object UpdateChecker {
             InstallAction.OPEN_INSTALLER -> context.startActivity(installIntent(context, dest))
             InstallAction.NOTIFY_INSTALL -> post(
                 context, "Update downloaded", "Hopscreen v$version is downloaded. Tap to install.",
-                PendingIntent.getActivity(context, 0, installIntent(context, dest), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                // An explicit intent to our own activity, which starts the installer when the user taps.
+                PendingIntent.getActivity(context, 0, Intent(context, InstallUpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
             InstallAction.NOTIFY_FAILED -> post(context, "Update download failed", "Open Hopscreen to try again.", null)
         }
+    }
+
+    /** Starts the system installer for the downloaded APK. Called from [InstallUpdateActivity], which is on screen. */
+    internal fun openInstaller(context: Context) {
+        val apk = apkFile(context)
+        if (!apk.exists()) {
+            logger(context).log("install tap: the downloaded APK is gone")
+            post(context, "Update download failed", "Open Hopscreen to try again.", null)
+            return
+        }
+        runCatching { context.startActivity(installIntent(context, apk)) }
+            .onFailure { logger(context).log("install tap: the installer did not start: $it") }
     }
 
     private fun installIntent(context: Context, apk: File): Intent {
