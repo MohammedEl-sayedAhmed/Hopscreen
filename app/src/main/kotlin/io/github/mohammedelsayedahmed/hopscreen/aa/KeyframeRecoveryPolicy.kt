@@ -147,3 +147,49 @@ class KeyframeRecoveryPolicy(
         private const val MAX_DOUBLINGS = 10
     }
 }
+
+/**
+ * The time around our own focus cycle (#83). The phone may answer our NATIVE release with a
+ * `VIDEO_FOCUS_REQUEST` of its own, and the session handler ends the session on such a request in
+ * NATIVE mode. Inside this window the handler stays PROJECTED and keeps the session.
+ *
+ * The window opens when the cycle starts and lasts until [afterRetakeMs] after the PROJECTED
+ * message went out. If the retake never goes out, the window still closes at
+ * [maxCycleMs] + [afterRetakeMs] after the start, so a failed cycle cannot keep the old
+ * behaviour off for good. Thread safe.
+ */
+class FocusCycleWindow(
+    private val maxCycleMs: Long = MAX_CYCLE_MS,
+    private val afterRetakeMs: Long = AFTER_RETAKE_MS,
+) {
+    private var openUntil = Long.MIN_VALUE
+
+    /** The cycle starts now: the NATIVE release is about to go out. */
+    @Synchronized
+    fun begin(nowMs: Long) {
+        openUntil = maxOf(openUntil, nowMs + maxCycleMs + afterRetakeMs)
+    }
+
+    /** The PROJECTED message went out now. */
+    @Synchronized
+    fun retaken(nowMs: Long) {
+        openUntil = nowMs + afterRetakeMs
+    }
+
+    @Synchronized
+    fun isOpen(nowMs: Long): Boolean = nowMs < openUntil
+
+    /**
+     * Whether a `VIDEO_FOCUS_REQUEST` ends the session. NATIVE (2) is the driver's Exit, unless the
+     * reason is PHONE_SCREEN_OFF (1). Phones also send one at startup, so it counts only after video
+     * arrived on this connection. Inside our own focus cycle it never ends the session.
+     */
+    fun endsSession(mode: Long?, reason: Long?, videoThisConnection: Boolean, nowMs: Long): Boolean =
+        mode == 2L && reason != 1L && videoThisConnection && !isOpen(nowMs)
+
+    companion object {
+        /** The gap between release and retake is 400 ms. This leaves room for a slow sender thread. */
+        const val MAX_CYCLE_MS = 1_500L
+        const val AFTER_RETAKE_MS = 2_000L
+    }
+}

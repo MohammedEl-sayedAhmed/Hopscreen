@@ -248,6 +248,7 @@ class AaSessionProbe(
 
     @Volatile
     private var keyframePolicy: KeyframeRecoveryPolicy? = null
+    private val focusCycleWindow = FocusCycleWindow()
     private var recoveryTask: ScheduledFuture<*>? = null
 
     private fun monotonicMs() = System.nanoTime() / 1_000_000
@@ -307,12 +308,18 @@ class AaSessionProbe(
             "KEYFRAME request #$number (${trigger.text}: $detail): release video focus, " +
                 "retake it after $KEYFRAME_FOCUS_GAP_MS ms",
         )
+        // The window opens before the release, so a VIDEO_FOCUS_REQUEST that the phone sends in
+        // answer is not taken for the driver's Exit.
+        focusCycleWindow.begin(monotonicMs())
         runCatching {
             recoveryExecutor.execute {
                 sendVideoFocus(channel, native = true, tag = "release")
                 runCatching {
                     recoveryExecutor.schedule(
-                        { sendVideoFocus(channel, native = false, tag = "retake") },
+                        {
+                            sendVideoFocus(channel, native = false, tag = "retake")
+                            focusCycleWindow.retaken(monotonicMs())
+                        },
                         KEYFRAME_FOCUS_GAP_MS, TimeUnit.MILLISECONDS,
                     )
                 }
@@ -801,7 +808,12 @@ class AaSessionProbe(
                         val mode = fields.firstOrNull { it.number == 2 }?.varint
                         val reason = fields.firstOrNull { it.number == 3 }?.varint
                         logger.log("RX VIDEO_FOCUS_REQUEST mode=$mode reason=$reason")
-                        if (mode == 2L && reason != 1L && videoThisConnection) stop() else {
+                        val insideOurCycle = mode == 2L && reason != 1L && focusCycleWindow.isOpen(monotonicMs())
+                        if (insideOurCycle) {
+                            // Our own NATIVE release can provoke this request. Stay PROJECTED.
+                            logger.log("KEYFRAME VIDEO_FOCUS_REQUEST inside our focus cycle: staying PROJECTED, session kept")
+                        }
+                        if (focusCycleWindow.endsSession(mode, reason, videoThisConnection, monotonicMs())) stop() else {
                             val focus = AaProtobuf.Writer().int(1, 1).bool(2, false).build() // PROJECTED
                             channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_VIDEO_FOCUS_NOTIFICATION, focus)
                         }

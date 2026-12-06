@@ -38,6 +38,7 @@
 - Neither event asks before the decoder has shown its first frame. A stream that is still starting does not need a restart.
 - The wait after a request is 3 s. It doubles for each request that the picture did not answer, up to 30 s. A recovery resets it.
 - Every request and every recovery goes to the activity log with its time.
+- The session handler ends the session on a `VIDEO_FOCUS_REQUEST` in NATIVE mode (the driver's Exit). Our own NATIVE release could provoke such a request. For the time from the release until 2 s after the PROJECTED message, the handler logs the request and stays PROJECTED. The window closes by itself at most 3.5 s after the start, even if the retake never goes out. Outside the window the old behaviour stays.
 - The logic is in `KeyframeRecoveryPolicy`, which has no clock and no Android types. A unit test drives it with a fake clock.
 
 ## Consequences
@@ -45,4 +46,5 @@
 - The cycle restarts the video stream on the phone side. If one phone and car pair reacts badly, the car test shows it as a slow or frozen picture right after a `KEYFRAME request` line.
 - The numbers above come from another project and another phone. The car test of #83 is the first measurement on this app.
 - The phone's reply to the release (a video sink stop) is only logged. The app does not act on it.
+- The sources do not show that the phone sends a `VIDEO_FOCUS_REQUEST` after our release. The window is a guard against that case. The cost: a real Exit request from the driver, inside that short window, does not end the session.
 - If the car test shows that the cycle does not help, remove the request and keep the detection and the log lines.
