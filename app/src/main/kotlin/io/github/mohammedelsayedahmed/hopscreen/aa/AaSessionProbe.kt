@@ -4,12 +4,15 @@ import android.content.Context
 import android.os.Process
 import android.util.Log
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats
 import java.io.DataInputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLEngineResult
@@ -67,6 +70,15 @@ class AaSessionProbe(
         private const val TAG = "AaSessionProbe"
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 1_000L
         private const val SENSOR_NIGHT_MODE = 10L
+
+        /** How often the stall check runs. */
+        private const val RECOVERY_TICK_MS = 500L
+
+        /**
+         * Time between releasing and retaking video focus. The same gap headunit-revived uses
+         * (`WarmRelaunchKeyframePolicy.FOCUS_CYCLE_GAP_MS`).
+         */
+        private const val KEYFRAME_FOCUS_GAP_MS = 400L
 
         @Volatile
         var active: AaSessionProbe? = null
@@ -228,6 +240,105 @@ class AaSessionProbe(
     // A separate thread means one falling behind can't stall the other.
     private val audioExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "AaSessionProbe-audio").apply { isDaemon = true } }
 
+    // Keyframe recovery (#83). One thread sends the focus messages and runs the stall check, so the
+    // receive loop never waits for them.
+    private val recoveryExecutor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "AaSessionProbe-recovery").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var keyframePolicy: KeyframeRecoveryPolicy? = null
+    private val focusCycleWindow = FocusCycleWindow()
+    private var recoveryTask: ScheduledFuture<*>? = null
+
+    private fun monotonicMs() = System.nanoTime() / 1_000_000
+
+    /** Starts the recovery logic for one session: drops on the video channel and the stall check. */
+    private fun startKeyframeRecovery(channel: AaTlsChannel) {
+        val policy = KeyframeRecoveryPolicy()
+        keyframePolicy = policy
+        channel.onDrop = { drop ->
+            val number = if (drop.channelId == AaServiceDiscovery.CHANNEL_MEDIA_SINK_VIDEO) policy.onVideoLoss(monotonicMs()) else 0
+            if (number > 0) {
+                requestKeyframe(
+                    channel, KeyframeRecoveryPolicy.Trigger.VIDEO_LOSS, number,
+                    "dropped ${drop.frames} frame(s) ${drop.bytes}B: ${drop.reason.text}",
+                )
+            }
+        }
+        recoveryTask = runCatching {
+            recoveryExecutor.scheduleWithFixedDelay(
+                { recoveryTick(channel, policy) }, RECOVERY_TICK_MS, RECOVERY_TICK_MS, TimeUnit.MILLISECONDS,
+            )
+        }.getOrNull()
+    }
+
+    private fun stopKeyframeRecovery() {
+        recoveryTask?.cancel(false)
+        recoveryTask = null
+        keyframePolicy = null
+    }
+
+    private fun recoveryTick(channel: AaTlsChannel, policy: KeyframeRecoveryPolicy) {
+        // An uncaught exception would end a scheduled task for good.
+        runCatching {
+            // The drops that the log limit counted: written here when its second is over.
+            channel.flushDropLog()
+            policy.takeSkipNote()?.let { logger.log("KEYFRAME request skipped: $it") }
+            if (!running.get() || !isConnectionActive) return
+            when (val action = policy.check(monotonicMs(), PerfStats.aaFedTotal(), PerfStats.aaDecodedTotal())) {
+                is KeyframeRecoveryPolicy.Action.Request -> requestKeyframe(
+                    channel, action.trigger, action.number, "no new picture for ${action.stalledMs} ms",
+                )
+                is KeyframeRecoveryPolicy.Action.Recovered -> logger.log(
+                    "KEYFRAME picture back after ${action.tookMs} ms " +
+                        "(${action.trigger.text}, ${action.requests} request(s))",
+                )
+                KeyframeRecoveryPolicy.Action.None -> Unit
+            }
+        }.onFailure { logger.log("KEYFRAME check failed: $it") }
+    }
+
+    /**
+     * Asks the phone's Android Auto for a new keyframe. The protocol has no keyframe request
+     * message. The one lever that works is a focus cycle: tell the phone the head unit shows its
+     * own screen (VideoFocusNotification NATIVE), then give the focus back (PROJECTED, unsolicited).
+     * The phone stops and restarts its video stream, which starts with a keyframe. Sources are in
+     * the PR for #83: headunit-revived `KeyframeCycleEscalationPolicy`, measured there as 0.52-0.78 s.
+     * A focus gain alone is measured as no use there, so it is not sent alone.
+     */
+    private fun requestKeyframe(channel: AaTlsChannel, trigger: KeyframeRecoveryPolicy.Trigger, number: Int, detail: String) {
+        logger.log(
+            "KEYFRAME request #$number (${trigger.text}: $detail): release video focus, " +
+                "retake it after $KEYFRAME_FOCUS_GAP_MS ms",
+        )
+        // The window opens before the release, so a VIDEO_FOCUS_REQUEST that the phone sends in
+        // answer is not taken for the driver's Exit.
+        focusCycleWindow.begin(monotonicMs())
+        runCatching {
+            recoveryExecutor.execute {
+                sendVideoFocus(channel, native = true, tag = "release")
+                runCatching {
+                    recoveryExecutor.schedule(
+                        {
+                            sendVideoFocus(channel, native = false, tag = "retake")
+                            focusCycleWindow.retaken(monotonicMs())
+                        },
+                        KEYFRAME_FOCUS_GAP_MS, TimeUnit.MILLISECONDS,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun sendVideoFocus(channel: AaTlsChannel, native: Boolean, tag: String) {
+        // VideoFocusNotification{focus=PROJECTED(1) | NATIVE(2), unsolicited}: the release is
+        // answered, the retake is not.
+        val focus = AaProtobuf.Writer().int(1, if (native) 2 else 1).bool(2, !native).build()
+        runCatching { channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_MEDIA_SINK_VIDEO, AaFraming.MSG_MEDIA_VIDEO_FOCUS_NOTIFICATION, focus) }
+            .onFailure { logger.log("KEYFRAME $tag send failed: $it") }
+    }
+
     /**
      * Sends one touch event on the INPUT_SOURCE channel: `InputReport{
      * timestamp=1, touch_event=3 {touch_location=1 (repeated) [{x,y,
@@ -355,6 +466,7 @@ class AaSessionProbe(
             touchExecutor.shutdownNow()
             mediaExecutor.shutdownNow()
             audioExecutor.shutdownNow()
+            recoveryExecutor.shutdownNow()
         }, "AaSessionProbe-stop").apply { isDaemon = true }.start()
     }
 
@@ -470,6 +582,7 @@ class AaSessionProbe(
             // send unprompted here -- we listen and decode.
             val channel = AaTlsChannel(engine, input, output, logger)
             activeChannel = channel
+            startKeyframeRecovery(channel)
 
             // AUTH_COMPLETE (PLAIN) immediately after the handshake.
             // openauto's AndroidAutoEntity::onHandshake() does exactly this:
@@ -632,7 +745,10 @@ class AaSessionProbe(
                             var ts = 0L
                             for (i in 0 until 8) ts = (ts shl 8) or (chBody[i].toLong() and 0xFF)
                             val frame = chBody.copyOfRange(8, chBody.size)
-                            if (containsIdr(frame)) cachedKeyframe = frame
+                            if (containsIdr(frame)) {
+                                cachedKeyframe = frame
+                                keyframePolicy?.onKeyframe()
+                            }
                             lastVideoFrameAt = System.currentTimeMillis()
                             hasReceivedVideo = true
                             videoThisConnection = true
@@ -696,7 +812,12 @@ class AaSessionProbe(
                         val mode = fields.firstOrNull { it.number == 2 }?.varint
                         val reason = fields.firstOrNull { it.number == 3 }?.varint
                         logger.log("RX VIDEO_FOCUS_REQUEST mode=$mode reason=$reason")
-                        if (mode == 2L && reason != 1L && videoThisConnection) stop() else {
+                        val insideOurCycle = mode == 2L && reason != 1L && focusCycleWindow.isOpen(monotonicMs())
+                        if (insideOurCycle) {
+                            // Our own NATIVE release can provoke this request. Stay PROJECTED.
+                            logger.log("KEYFRAME VIDEO_FOCUS_REQUEST inside our focus cycle: staying PROJECTED, session kept")
+                        }
+                        if (focusCycleWindow.endsSession(mode, reason, videoThisConnection, monotonicMs())) stop() else {
                             val focus = AaProtobuf.Writer().int(1, 1).bool(2, false).build() // PROJECTED
                             channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_VIDEO_FOCUS_NOTIFICATION, focus)
                         }
@@ -818,6 +939,9 @@ class AaSessionProbe(
         } finally {
             meter.flush()
             isConnectionActive = false
+            stopKeyframeRecovery()
+            // No drop may stay unwritten when the session ends.
+            runCatching { activeChannel?.flushDropLog(force = true) }
             activeChannel = null
             cachedCodecConfig = null
             cachedKeyframe = null

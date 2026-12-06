@@ -33,6 +33,12 @@ class AaTlsChannel(
     )
 
     private var pending = ByteArray(0)
+    private val assembler = AaMessageAssembler()
+    private val dropLimiter = DropLogLimiter()
+
+    /** Called on the receive thread for each drop of the assembler, before the log line. */
+    @Volatile
+    var onDrop: ((AaMessageAssembler.Drop) -> Unit)? = null
     private val appOut = ByteBuffer.allocate(engine.session.applicationBufferSize.coerceAtLeast(64 * 1024))
     private val netOut = ByteBuffer.allocate(engine.session.packetBufferSize)
 
@@ -87,29 +93,21 @@ class AaTlsChannel(
         output.flush()
     }
 
-    /** Reads frames until one full message has been assembled and decrypted. */
+    /**
+     * Reads frames until one full message has been assembled and decrypted. Each frame is decrypted
+     * on arrival, because the TLS records of all channels form one sequence. The decrypted bytes go
+     * to the open message of the frame's own channel ([AaMessageAssembler], #83), so a frame of
+     * another channel between the parts of a video message does not touch that message.
+     */
     fun receiveMessage(): Message {
-        var channelId = -1
-        var messageType = AaFraming.MESSAGE_SPECIFIC
-        var expectedTotal = -1
-        var frames = 0
-        val acc = ByteArrayOutputStream()
-
         while (true) {
             val frame = readFrame()
-            frames++
-            if (channelId < 0) {
-                channelId = frame.channelId
-                messageType = frame.messageType
-            }
-            if (frame.isFirst) expectedTotal = frame.totalSize
 
             val plain = if (frame.encryption == AaFraming.ENCRYPTION_ENCRYPTED) {
                 unwrap(frame.payload)
             } else {
                 frame.payload
             }
-            acc.write(plain)
 
             // DiagnosticLogger.log() does a synchronous file open+append per
             // call. Video (and once active, mic) frames arrive dozens of
@@ -129,16 +127,46 @@ class AaTlsChannel(
                 )
             }
 
-            // A message ends at its LAST frame. Do NOT compare accumulated
-            // plaintext length against totalSize on encrypted frames: totalSize
-            // counts ciphertext, so the plaintext is always shorter (TLS
-            // overhead) and the loop would block forever waiting for bytes that
-            // already arrived.
-            if (frame.isLast) break
-            if (frames > 512) error("message did not terminate after $frames frames")
+            // A message ends at its LAST frame. The assembler does not compare the plaintext
+            // length with totalSize on encrypted frames: totalSize counts ciphertext, so the
+            // plaintext is always shorter (TLS overhead).
+            val result = assembler.accept(frame.channelId, frame.frameType, frame.messageType, plain)
+            for (drop in result.drops) reportDrop(drop)
+            result.message?.let { return Message(it.channelId, it.messageType, it.payload, it.frames) }
         }
+    }
 
-        return Message(channelId, messageType, acc.toByteArray(), frames)
+    private fun monotonicMs() = System.nanoTime() / 1_000_000
+
+    /**
+     * One line for a drop, at most one a second. The drops in between are counted and written by
+     * [flushDropLog]. The line comes before [onDrop], so the log shows the drop before the request
+     * that it causes.
+     */
+    private fun reportDrop(drop: AaMessageAssembler.Drop) {
+        if (dropLimiter.offer(monotonicMs(), drop)) {
+            logger.log(
+                "DROP on ${AaFraming.channelName(drop.channelId)}: ${drop.reason.text} " +
+                    "(frames=${drop.frames} bytes=${drop.bytes})",
+            )
+        }
+        runCatching { onDrop?.invoke(drop) }
+    }
+
+    /**
+     * Writes the drops that the one-line-a-second limit counted. A timer calls this about every
+     * 500 ms. [force] is true at the end of a session, so no drop is lost.
+     */
+    fun flushDropLog(force: Boolean = false) {
+        val now = monotonicMs()
+        val summary = (if (force) dropLimiter.flushAll(now) else dropLimiter.flushIfDue(now)) ?: return
+        val kinds = summary.byKind.entries.joinToString(", ") { (kind, n) ->
+            "${AaFraming.channelName(kind.first)} ${kind.second.name} x$n"
+        }
+        logger.log(
+            "DROP summary: ${summary.count} more drop(s) in ${summary.spanMs} ms, " +
+                "the first ${summary.firstAgoMs} ms ago: $kinds",
+        )
     }
 
     /**
