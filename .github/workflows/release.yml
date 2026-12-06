@@ -1,0 +1,241 @@
+name: Release
+# Builds the signed APK and publishes a GitHub release when a version tag is pushed (docs/releasing.md).
+#
+#   check    the tag is v + appVersionName (app/build.gradle.kts), the tag's commit is on main, the notes file
+#            docs/releases/vX.Y.Z.md has the right shape, and no keystore is tracked. Stops with the reason.
+#   build    the only job that sees the secrets. It writes the keystore and keystore.properties on the runner,
+#            builds and signs the APK, checks the signature, writes SHA256SUMS.txt and the notes, and deletes
+#            both signing files at the end. It can't write to the repository.
+#   publish  creates a draft release with exactly one .apk, SHA256SUMS.txt and the notes, checks the assets and
+#            then publishes it. It has no secrets.
+#   site     starts the Pages workflow on main, so that the website offers the new release. A release published
+#            with this workflow's token starts no other workflow, so the "release" trigger of pages.yml does not
+#            fire; a started workflow (workflow_dispatch) is the one trigger that the token may use.
+#
+# A run by hand is a dry run: it builds an UNSIGNED APK and the notes from the chosen branch and publishes nothing.
+#   gh workflow run release.yml --ref <branch>
+# Run again after a failed tag run, once the cause is fixed: delete the tag, fix, tag again.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:  # the dry run
+
+permissions: {}
+
+# one release at a time, and one that has started is allowed to finish
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # a real run is a tag push; anything else is the dry run
+  PUBLISH: ${{ github.event_name == 'push' }}
+
+jobs:
+  check:
+    name: Check the version and the notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      apk: ${{ steps.check.outputs.apk }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # every branch, to know that the tag's commit is on main
+          persist-credentials: false
+
+      - name: Test the release script
+        run: python3 -m unittest discover -s .github/scripts/tests -v
+
+      - name: Check the tag, the version, the notes and the keystores
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            python3 .github/scripts/release.py check --tag "$TAG" --require-main
+          else
+            python3 .github/scripts/release.py check
+          fi
+
+      - name: Show the release notes
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          python3 .github/scripts/release.py notes --out "$RUNNER_TEMP/notes.md"
+          {
+            echo "### The notes of v$VERSION"
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build and sign the APK
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Name the paths
+        run: |
+          echo "KEYSTORE=$RUNNER_TEMP/hopscreen-release.p12" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # First, so that a missing secret stops the run in seconds, before the long build.
+      - name: Write the signing files from the secrets
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_BASE64: ${{ secrets.HOPSCREEN_KEYSTORE_BASE64 }}
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+          HOPSCREEN_KEY_PASSWORD: ${{ secrets.HOPSCREEN_KEY_PASSWORD }}
+        run: |
+          python3 .github/scripts/release.py write-signing --keystore "$KEYSTORE" --properties keystore.properties
+
+      - name: Set up JDK and Android SDK
+        uses: ./.github/actions/setup-android
+
+      - name: Check that the key opens
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+        run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          validate-wrappers: true
+
+      # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
+      - name: Run the unit tests and build the release APK
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Name the APK and list its SHA-256
+        run: |
+          mkdir -p "$OUT"
+          set -- app/build/outputs/apk/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/release, found $#."; exit 1; }
+          name="Hopscreen-$VERSION.apk"
+          [ "$PUBLISH" = true ] || name="Hopscreen-$VERSION-unsigned.apk"
+          cp "$1" "$OUT/$name"
+          (cd "$OUT" && sha256sum "$name" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+          python3 .github/scripts/release.py notes --out "$OUT/notes.md"
+
+      - name: Check the signature
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+        run: |
+          python3 .github/scripts/release.py verify-apk "$OUT/Hopscreen-$VERSION.apk" --keystore "$KEYSTORE" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the keystore and its properties
+        if: always()
+        run: rm -f "$KEYSTORE" keystore.properties
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
+
+  publish:
+    name: Publish the release
+    needs: [check, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write  # the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      APK: ${{ needs.check.outputs.apk }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Stop when the release is already published
+        run: |
+          if gh release view "$TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft" 2> "$RUNNER_TEMP/error"; then
+            if [ "$(cat "$RUNNER_TEMP/draft")" = true ]; then
+              echo "::notice::Deleting the draft that an earlier run left for $TAG."
+              gh release delete "$TAG" --yes
+            else
+              echo "::error::$TAG is already published. Releases are not replaced; make a new version."
+              exit 1
+            fi
+          elif ! grep -qi "not found" "$RUNNER_TEMP/error"; then
+            echo "::error::The release $TAG could not be read: $(cat "$RUNNER_TEMP/error")"
+            exit 1
+          fi
+
+      - name: Create the draft release
+        run: |
+          gh release create "$TAG" "release/$APK" release/SHA256SUMS.txt \
+            --draft --verify-tag --title "Hopscreen $TAG" --notes-file release/notes.md
+
+      - name: Check the assets (exactly one APK, the website takes it)
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/assets"
+          printf '%s\n' "$APK" SHA256SUMS.txt | sort > "$RUNNER_TEMP/expected"
+          diff "$RUNNER_TEMP/expected" "$RUNNER_TEMP/assets" \
+            || { echo "::error::The draft's assets are not exactly $APK and SHA256SUMS.txt."; exit 1; }
+
+      - name: Publish
+        run: gh release edit "$TAG" --draft=false --latest
+
+  site:
+    name: Start the website build
+    needs: [check, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write  # start the Pages workflow
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Start the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
