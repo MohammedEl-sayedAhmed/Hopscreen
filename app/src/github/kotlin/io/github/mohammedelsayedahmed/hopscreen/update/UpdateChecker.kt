@@ -19,6 +19,8 @@ import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.settings.updateAutoCheck
+import io.github.mohammedelsayedahmed.hopscreen.settings.updateChannel
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL

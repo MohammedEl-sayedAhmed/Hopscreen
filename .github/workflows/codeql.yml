@@ -64,10 +64,11 @@ jobs:
 
       # CodeQL reads the Kotlin sources while they compile, so the build must
       # really compile: no build cache, and the Kotlin compiler runs inside
-      # Gradle instead of in its own daemon.
+      # Gradle instead of in its own daemon. Both flavors, so that CodeQL sees
+      # the update code of src/github and the seam of src/play (AgDR-0011).
       - name: Build for CodeQL
         if: matrix.build-mode == 'manual'
-        run: ./gradlew --no-daemon --no-build-cache -Pkotlin.compiler.execution.strategy=in-process assembleDebug
+        run: ./gradlew --no-daemon --no-build-cache -Pkotlin.compiler.execution.strategy=in-process assembleGithubDebug assemblePlayDebug
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

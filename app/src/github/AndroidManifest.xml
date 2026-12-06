@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the GitHub flavor has: the in-app update (AgDR-0011). The Play flavor has none of it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Installing the downloaded update APK ourselves (instead of just
+         opening the release page and making the user do it) needs this on
+         API 26+, same as any app distributed outside the Play Store. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+
+        <!-- No screen. The update notification opens it, and it starts the system installer. -->
+        <activity
+            android:name=".update.InstallUpdateActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- DownloadManager sends the download-complete broadcast to the app that queued the
+             download, from another process, so the receiver is exported. It ignores every
+             download id except the pending update (see UpdateChecker). -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

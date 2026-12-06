@@ -114,7 +114,7 @@ class NotesTests(unittest.TestCase):
 class BuiltVersionTests(unittest.TestCase):
     def built(self, name, code=1000199):
         root = Path(tempfile.mkdtemp())
-        folder = root / "app/build/outputs/apk/release"
+        folder = root / "app/build/outputs/apk/github/release"
         folder.mkdir(parents=True)
         (folder / "output-metadata.json").write_text(
             json.dumps({"elements": [{"versionCode": code, "versionName": name}]}), encoding="utf-8")
@@ -135,8 +135,8 @@ class BuiltVersionTests(unittest.TestCase):
         for elements in ([{"versionCode": 1000103, "versionName": "1.0.1-preview.3"}, {"versionCode": 1000099, "versionName": "1.0.0"}],
                          [{"versionCode": 1000103, "versionName": "1.0.1-preview.3"}, {"versionCode": 1000104, "versionName": "1.0.1-preview.3"}]):
             root = Path(tempfile.mkdtemp())
-            (root / "app/build/outputs/apk/release").mkdir(parents=True)
-            (root / "app/build/outputs/apk/release/output-metadata.json").write_text(
+            (root / "app/build/outputs/apk/github/release").mkdir(parents=True)
+            (root / "app/build/outputs/apk/github/release/output-metadata.json").write_text(
                 json.dumps({"elements": elements}), encoding="utf-8")
             with self.assertRaises(release.ReleaseError):
                 release.check_built("1.0.1-preview.3", root)

@@ -15,7 +15,7 @@ import java.io.File
  */
 class TapLoggingCoverageTest {
 
-    private val sources = listOf(File("src/main/kotlin"), File("src/debug/kotlin"))
+    private val sources = listOf(File("src/main/kotlin"), File("src/debug/kotlin"), File("src/github/kotlin"), File("src/play/kotlin"))
 
     private fun kotlinFiles() = sources.filter { it.isDirectory }
         .flatMap { dir -> dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { dir to it } }

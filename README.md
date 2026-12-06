@@ -94,8 +94,10 @@ Plugging in the cable while connected wirelessly switches over without restartin
 Needs JDK 17 and the Android SDK.
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleGithubDebug
 ```
+
+The app has two flavors with the same app ID: `github`, which updates itself from GitHub Releases, and `play`, which has no update code. `assemblePlayDebug` builds the second one. See [AgDR-0011](docs/agdr/AgDR-0011-github-and-play-flavors.md).
 
 The version is `appVersionName` in `app/build.gradle.kts`. The build computes `versionCode` from it. The scheme is in [AgDR-0006](docs/agdr/AgDR-0006-version-scheme.md), updated by [AgDR-0009](docs/agdr/AgDR-0009-preview-version-codes.md) for previews.
 

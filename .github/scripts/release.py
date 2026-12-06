@@ -34,7 +34,7 @@ VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)")  # AS
 # a keystore file or the properties file that points to one; the committed debug keystore is the one exception
 KEY_FILE = re.compile(r"(?i)(?:^|/)(?:keystore\.properties|[^/]*\.(?:keystore|jks|p12|pfx|pkcs12|bks))$")
 SECTIONS = ("What's new", "Fixes")
-BUILT = "app/build/outputs/apk/release/output-metadata.json"  # written by the Android Gradle plugin next to the APK
+BUILT = "app/build/outputs/apk/github/release/output-metadata.json"  # written by the Android Gradle plugin next to the APK of the github flavor (AgDR-0011)
 
 
 class ReleaseError(Exception):

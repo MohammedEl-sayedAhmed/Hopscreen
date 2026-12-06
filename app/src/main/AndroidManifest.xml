@@ -24,10 +24,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Installing the downloaded update APK ourselves (instead of just
-         opening the release page and making the user do it) needs this on
-         API 26+, same as any app distributed outside the Play Store. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Package visibility (API 30+): needed to launch Android Auto for the
          one-click head-unit-server start, and to read the QDLink app's car
@@ -78,30 +74,10 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
-
-        <!-- No screen. The update notification opens it, and it starts the system installer. -->
-        <activity
-            android:name=".update.InstallUpdateActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <service
             android:name=".service.UsbLinkForegroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone|location" />
-
-
-        <!-- DownloadManager sends the download-complete broadcast to the app that queued the
-             download, from another process, so the receiver is exported. It ignores every
-             download id except the pending update (see UpdateChecker). -->
-        <receiver
-            android:name=".update.UpdateInstallReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
-            </intent-filter>
-        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

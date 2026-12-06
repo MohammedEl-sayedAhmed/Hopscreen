@@ -25,7 +25,6 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.AdvancedScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.CarPictureScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.DeveloperToolsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SoundMicScreen
-import io.github.mohammedelsayedahmed.hopscreen.ui.UpdatesScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.backTarget
 import io.github.mohammedelsayedahmed.hopscreen.ui.HelpScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.HomeScreen
@@ -33,6 +32,7 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.NearbyCarsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SettingsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SetupScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
+import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
 enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER }
 
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         io.github.mohammedelsayedahmed.hopscreen.diagnostics.CrashMarker.consumeLastCrash(this)?.let { summary ->
             Toast.makeText(this, "Restarted after a crash: $summary", Toast.LENGTH_LONG).show()
         }
-        io.github.mohammedelsayedahmed.hopscreen.update.UpdateChecker.checkIfDue(this)
+        AppUpdates.checkIfDue(this)
         maybeAutoStartOnAttach(intent, recreated = savedInstanceState != null)
         maybeStartAaTls(intent)
         val firstScreen = if (AppSettings.setupComplete(this)) Screen.HOME else Screen.SETUP
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     )
                     Screen.CAR_PICTURE -> CarPictureScreen(onBack = back)
                     Screen.SOUND_MIC -> SoundMicScreen(onBack = back)
-                    Screen.UPDATES -> UpdatesScreen(onBack = back)
+                    Screen.UPDATES -> AppUpdates.UpdatesScreen(onBack = back)
                     Screen.DEVELOPER -> DeveloperToolsScreen(onBack = back)
                     Screen.HELP -> HelpScreen(onBack = back, onRunSetup = { fromSettings = false; screen = Screen.SETUP })
                     Screen.ABOUT -> AboutScreen(onBack = back)

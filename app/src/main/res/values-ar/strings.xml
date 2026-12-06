@@ -73,7 +73,6 @@
     <string name="nearby_permission_body">يحتاج Hopscreen إلى إذن الأجهزة القريبة للعثور على سيارتك.</string>
     <string name="settings_wireless_car">السيارة اللاسلكية</string>
     <string name="settings_forget">إزالة</string>
-    <string name="settings_updates">البحث عن تحديثات</string>
     <string name="settings_about">حول التطبيق</string>
     <string name="settings_advanced">إعدادات متقدمة</string>
     <string name="help_blank_q">شاشة السيارة لا تعرض شيئًا</string>
@@ -108,7 +107,7 @@
     <string name="setup_step">الخطوة %1$d من %2$d</string>
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_group_experts">للخبراء</string>
-    <string name="settings_advanced_body">الصورة والصوت والتحديثات</string>
+    <string name="settings_advanced_body">الصورة والصوت</string>
     <string name="settings_version">الإصدار %1$s</string>
     <string name="about_build">الـ commit:‏ %1$s</string>
     <string name="about_build_label">الـ commit:‏ %1$s · %2$s</string>
@@ -123,8 +122,6 @@
     <string name="adv_car_picture_body">حجم الصورة وملاءمتها وحجم النص على شاشة السيارة</string>
     <string name="adv_sound">الصوت والميكروفون</string>
     <string name="adv_sound_body">أين يعمل الصوت والموسيقى</string>
-    <string name="adv_updates">التحديثات</string>
-    <string name="adv_updates_body">البحث عن تحديثات</string>
     <string name="adv_dev">أدوات المطوّر</string>
     <string name="adv_dev_body">السجلات وإعدادات الاختبار</string>
     <string name="adv_auto">تلقائي</string>
@@ -160,37 +157,6 @@
     <string name="adv_route_bt_body">يستخدم جهاز بلوتوث متصلًا، وإن لم يوجد فالهاتف.</string>
     <string name="adv_route_device">سماعة الهاتف وميكروفونه</string>
     <string name="adv_route_device_body">دائمًا سماعة الهاتف وميكروفونه.</string>
-
-    <string name="adv_check_auto">البحث تلقائيًا</string>
-    <string name="adv_check_auto_body">مرة عند كل فتح للتطبيق. ينبّهك فقط عند وجود إصدار أحدث.</string>
-    <string name="adv_check_now">ابحث الآن</string>
-    <string name="adv_check_now_body">يبحث عن إصدار أحدث الآن.</string>
-
-    <string name="adv_update_channel">قناة التحديث</string>
-    <string name="update_channel_stable">مستقرة</string>
-    <string name="update_channel_stable_body">الإصدارات المختبرة فقط.</string>
-    <string name="update_channel_preview">معاينة</string>
-    <string name="update_channel_preview_body">تعرض أيضًا أحدث نسخة معاينة. قد تحتوي على أخطاء.</string>
-    <string name="update_channel_note">العودة إلى المستقرة تُبقي نسخة المعاينة حتى يصدر إصدار مستقر أحدث.</string>
-    <string name="update_channel_cancel">إلغاء</string>
-
-    <string name="update_title">تحديث متاح: %1$s</string>
-    <string name="update_preview_title">نسخة المعاينة %1$s متاحة</string>
-    <string name="update_message">هل تريد التنزيل والتثبيت الآن؟</string>
-    <string name="update_preview_message">هذه نسخة معاينة وقد تحتوي على أخطاء. هل تريد التنزيل والتثبيت الآن؟</string>
-    <string name="update_no_apk">لا يوجد ملف APK مرفق بهذا الإصدار. سيتم فتح صفحته على GitHub بدلًا من ذلك.</string>
-    <string name="update_download">تنزيل</string>
-    <string name="update_later">لاحقًا</string>
-    <string name="update_check_failed_plain">تعذّر البحث عن تحديث</string>
-    <string name="update_check_failed">تعذّر البحث عن تحديث: %1$s</string>
-    <string name="update_up_to_date">أنت تستخدم أحدث إصدار بالفعل</string>
-    <string name="update_downloading">جارٍ تنزيل تحديث Hopscreen</string>
-    <string name="update_notify_text">اضغط للتنزيل والتثبيت</string>
-    <string name="update_downloaded_title">تم تنزيل التحديث</string>
-    <string name="update_downloaded_text">تم تنزيل Hopscreen %1$s. اضغط للتثبيت.</string>
-    <string name="update_download_failed_title">فشل تنزيل التحديث</string>
-    <string name="update_download_failed_text">افتح Hopscreen وحاول مرة أخرى.</string>
-    <string name="update_notification_channel">تحديثات التطبيق</string>
 
     <string name="profiles_title">ملفات السيارات</string>
     <string name="profiles_save_new">+ حفظ الإعدادات الحالية باسم…</string>

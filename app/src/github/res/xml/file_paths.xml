@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces the file of main in the GitHub flavor: the same folders, and the folder of the downloaded update APK. -->
+<paths>
+    <external-files-path name="updates" path="updates/" />
+    <cache-path name="reports" path="reports/" />
+</paths>

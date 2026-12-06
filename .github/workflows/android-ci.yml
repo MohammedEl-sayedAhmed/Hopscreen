@@ -49,12 +49,21 @@ jobs:
           cache-provider: basic
           validate-wrappers: true
 
-      - name: Build debug APK and run unit tests
-        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+      # Both flavors (AgDR-0011): github has the in-app update, play has none.
+      - name: Build both flavors and run their unit tests
+        run: ./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest --no-daemon
 
-      - name: Upload debug APK
+      # Fails when the play manifest has an update piece, or the github manifest lacks one. The release
+      # manifests come from the manifest tasks only: no release build, so the extra time is a few seconds.
+      - name: Check the merged manifests of both flavors
+        run: |
+          ./gradlew processGithubReleaseManifest processPlayReleaseManifest --no-daemon
+          python3 .github/scripts/check_manifests.py
+          python3 .github/scripts/check_manifests.py --variant release
+
+      - name: Upload the GitHub debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-github-debug
+          path: app/build/outputs/apk/github/debug/app-github-debug.apk
           retention-days: 14

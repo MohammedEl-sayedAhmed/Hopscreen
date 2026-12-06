@@ -2,6 +2,8 @@
 
 A release is a tag. Pushing a tag `vX.Y.Z` starts [`release.yml`](../.github/workflows/release.yml). It builds the signed APK and publishes a GitHub release. The website then offers the new version.
 
+The app has two build flavors, `github` and `play` ([AgDR-0011](agdr/AgDR-0011-github-and-play-flavors.md)). A release and a preview build the `github` flavor only (`assembleGithubRelease`). Its APK is `app/build/outputs/apk/github/release/*.apk`. The `play` flavor has no update code and is not published here. The Play release is a later ticket (#21).
+
 ## One-time setup (the owner)
 
 The release key never enters the repository. Make it on your own machine and keep a backup that is not on that machine.
@@ -55,7 +57,7 @@ gh workflow run release.yml --ref <branch>
 | Job | What it does | Secrets | Token |
 |---|---|---|---|
 | `check` | Checks the tag, the version, the notes and the tracked files. Tests the release script. | none | read |
-| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK, checks the signature and the version in the APK, writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
+| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK of the `github` flavor, checks the signature and the version in the APK, writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
 | `publish` | Creates a draft release, checks that it has exactly one `.apk` and `SHA256SUMS.txt`, then publishes it. | none | write contents |
 | `site` | Starts the Pages workflow on `main`. A release published with the workflow's own token starts no other workflow, so the `release` trigger of `pages.yml` does not fire. A started workflow is the one trigger that the token may use. | none | write actions |
 

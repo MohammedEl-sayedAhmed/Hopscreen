@@ -2,7 +2,7 @@
 
 **Ticket**: #20
 **Date**: 2026-12-06
-**Status**: accepted (PR for #20)
+**Status**: accepted (PR for #20). The build has two flavors since [AgDR-0011](AgDR-0011-github-and-play-flavors.md) (#17): a release builds `assembleGithubRelease`, and its APK is in `app/build/outputs/apk/github/release/`.
 
 ## Context
 
