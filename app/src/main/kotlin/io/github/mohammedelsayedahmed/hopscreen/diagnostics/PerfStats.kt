@@ -81,6 +81,8 @@ object PerfStats {
         aaBunched.record(nowNs)
     }
     fun aaDecodedTotal(): Long = aaDecoded.total
+    /** Every AA frame that went into a live decoder since the app started (#83 stall check). */
+    fun aaFedTotal(): Long = aa.total
 
     /**
      * `AA 30fps/1200kbps decoded 30fps shown 29fps | total decoded 5200 shown 5190 bunched 40`.
