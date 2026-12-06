@@ -166,6 +166,31 @@
     <string name="adv_check_now">ابحث الآن</string>
     <string name="adv_check_now_body">يبحث عن إصدار أحدث الآن.</string>
 
+    <string name="adv_update_channel">قناة التحديث</string>
+    <string name="update_channel_stable">مستقرة</string>
+    <string name="update_channel_stable_body">الإصدارات المختبرة فقط.</string>
+    <string name="update_channel_preview">معاينة</string>
+    <string name="update_channel_preview_body">يعرض أيضًا أحدث نسخة معاينة. قد تحتوي على أخطاء.</string>
+    <string name="update_channel_note">العودة إلى المستقرة تُبقي نسخة المعاينة حتى يصدر إصدار مستقر أحدث.</string>
+    <string name="update_channel_cancel">إلغاء</string>
+
+    <string name="update_title">تحديث متاح: %1$s</string>
+    <string name="update_preview_title">نسخة المعاينة %1$s متاحة</string>
+    <string name="update_message">هل تريد التنزيل والتثبيت الآن؟</string>
+    <string name="update_preview_message">هذه نسخة معاينة وقد تحتوي على أخطاء. هل تريد التنزيل والتثبيت الآن؟</string>
+    <string name="update_no_apk">لا يوجد ملف APK مرفق بهذا الإصدار. سيتم فتح صفحته على GitHub بدلًا من ذلك.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_check_failed">تعذّر البحث عن تحديث: %1$s</string>
+    <string name="update_up_to_date">أنت تستخدم أحدث إصدار بالفعل</string>
+    <string name="update_downloading">جارٍ تنزيل تحديث Hopscreen</string>
+    <string name="update_notify_text">اضغط للتنزيل والتثبيت</string>
+    <string name="update_downloaded_title">تم تنزيل التحديث</string>
+    <string name="update_downloaded_text">تم تنزيل Hopscreen %1$s. اضغط للتثبيت.</string>
+    <string name="update_download_failed_title">فشل تنزيل التحديث</string>
+    <string name="update_download_failed_text">افتح Hopscreen وحاول مرة أخرى.</string>
+    <string name="update_notification_channel">تحديثات التطبيق</string>
+
     <string name="profiles_title">ملفات السيارات</string>
     <string name="profiles_save_new">+ حفظ الإعدادات الحالية باسم…</string>
     <string name="profiles_close">إغلاق</string>

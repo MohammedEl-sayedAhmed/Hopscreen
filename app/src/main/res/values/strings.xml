@@ -175,6 +175,31 @@
     <string name="adv_check_now">Check now</string>
     <string name="adv_check_now_body">Looks for a newer version now.</string>
 
+    <string name="adv_update_channel">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_stable_body">Tested releases only.</string>
+    <string name="update_channel_preview">Preview</string>
+    <string name="update_channel_preview_body">Also offers the newest preview. It may have bugs.</string>
+    <string name="update_channel_note">Going back to Stable keeps the preview until a newer stable release.</string>
+    <string name="update_channel_cancel">Cancel</string>
+
+    <string name="update_title">Update available: %1$s</string>
+    <string name="update_preview_title">Preview %1$s is available</string>
+    <string name="update_message">Download and install now?</string>
+    <string name="update_preview_message">This is a preview build. It may have bugs. Download and install now?</string>
+    <string name="update_no_apk">No APK attached to this release. Opening its GitHub page instead.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_up_to_date">Already on the latest release</string>
+    <string name="update_downloading">Downloading Hopscreen update</string>
+    <string name="update_notify_text">Tap to download and install</string>
+    <string name="update_downloaded_title">Update downloaded</string>
+    <string name="update_downloaded_text">Hopscreen %1$s is downloaded. Tap to install.</string>
+    <string name="update_download_failed_title">Update download failed</string>
+    <string name="update_download_failed_text">Open Hopscreen to try again.</string>
+    <string name="update_notification_channel">App updates</string>
+
     <string name="profiles_title">Car profiles</string>
     <string name="profiles_save_new">+ Save current settings as…</string>
     <string name="profiles_close">Close</string>
