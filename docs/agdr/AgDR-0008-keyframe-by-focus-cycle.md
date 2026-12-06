@@ -37,8 +37,9 @@
 - Two events ask: the message assembler dropped data on the video channel, and the decoder shows no new frame for 2 s while frames go in.
 - Neither event asks before the decoder has shown its first frame. A stream that is still starting does not need a restart.
 - The wait after a request is 3 s. It doubles for each request that the picture did not answer, up to 30 s. A recovery resets it.
+- The upstream source limits its cycles because a release across a healthy stream once caused a lasting slow picture on some pairs. This app also has a limit: at most 3 cycles in any 10 minutes, and 3 s from a recovery to the next request, so two cycles never overlap. A request that the budget refuses is noted in the log once for each 30 s.
 - Every request and every recovery goes to the activity log with its time.
-- The session handler ends the session on a `VIDEO_FOCUS_REQUEST` in NATIVE mode (the driver's Exit). Our own NATIVE release could provoke such a request. For the time from the release until 2 s after the PROJECTED message, the handler logs the request and stays PROJECTED. The window closes by itself at most 3.5 s after the start, even if the retake never goes out. Outside the window the old behaviour stays.
+- The session handler ends the session on a `VIDEO_FOCUS_REQUEST` in NATIVE mode (the driver's Exit). Our own NATIVE release could provoke such a request. For the time from the release until 2 s after the PROJECTED message, the handler logs the request and stays PROJECTED. The window ends 2 s after the retake. If the retake never goes out, it ends 3.5 s after the start. Outside the window the old behaviour stays.
 - The logic is in `KeyframeRecoveryPolicy`, which has no clock and no Android types. A unit test drives it with a fake clock.
 
 ## Consequences

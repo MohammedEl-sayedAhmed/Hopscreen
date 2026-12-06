@@ -11,8 +11,13 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  * - [onVideoLoss]: the message assembler dropped something on the video channel.
  * - [check] sees a stall: frames go into a live decoder, but it shows no new frame for [stallMs].
  *
- * Requests are rate limited. The wait after a request is [baseIntervalMs]. It doubles for each
- * request that the picture did not answer, up to [maxIntervalMs]. A recovery resets it.
+ * Requests are rate limited:
+ * - The wait after a request is [baseIntervalMs]. It doubles for each request that the picture did
+ *   not answer, up to [maxIntervalMs]. A recovery resets the doubling.
+ * - The next request also waits [baseIntervalMs] after a recovery, so two focus cycles never overlap.
+ * - At most [maxCycles] requests in any [budgetWindowMs]. A release across a healthy stream is a
+ *   known risk on some phones (see AgDR-0008), so the number of cycles has an end. A request that
+ *   the budget refuses is noted once for each [SKIP_NOTE_INTERVAL_MS], see [takeSkipNote].
  *
  * Thread safe: the receive thread calls [onVideoLoss] and [onKeyframe], a timer thread calls [check].
  */
@@ -20,6 +25,8 @@ class KeyframeRecoveryPolicy(
     private val stallMs: Long = STALL_MS,
     private val baseIntervalMs: Long = BASE_INTERVAL_MS,
     private val maxIntervalMs: Long = MAX_INTERVAL_MS,
+    private val maxCycles: Int = MAX_CYCLES,
+    private val budgetWindowMs: Long = BUDGET_WINDOW_MS,
 ) {
 
     enum class Trigger(val text: String) {
@@ -38,6 +45,10 @@ class KeyframeRecoveryPolicy(
     }
 
     private var lastRequestAt = Long.MIN_VALUE
+    private var lastRecoveryAt = Long.MIN_VALUE
+    private val cycleTimes = ArrayDeque<Long>()
+    private var skipNote: String? = null
+    private var lastSkipNoteAt = Long.MIN_VALUE
     private var requestsSinceRecovery = 0
     private var pendingTrigger: Trigger? = null
     private var pendingSince = 0L
@@ -51,16 +62,20 @@ class KeyframeRecoveryPolicy(
     private var everProgressed = false
 
     /**
-     * The assembler dropped video data. Returns true when the caller must ask for a keyframe now.
-     * Before the decoder shows its first frame the answer is false: the stream is still starting,
-     * and a focus cycle then would only restart it.
+     * The assembler dropped video data. Returns the number of the request when the caller must ask
+     * for a keyframe now, else 0. Before the decoder shows its first frame the answer is 0: the
+     * stream is still starting, and a focus cycle then would only restart it.
      */
     @Synchronized
-    fun onVideoLoss(nowMs: Long): Boolean {
-        if (!everProgressed || !canRequest(nowMs)) return false
+    fun onVideoLoss(nowMs: Long): Int {
+        if (!everProgressed || !canRequest(nowMs)) return 0
         markRequest(nowMs, Trigger.VIDEO_LOSS)
-        return true
+        return requestsSinceRecovery
     }
+
+    /** A note about a request that the cycle budget refused, at most one for each interval. Else null. */
+    @Synchronized
+    fun takeSkipNote(): String? = skipNote.also { skipNote = null }
 
     /** A keyframe arrived from the phone. */
     @Synchronized
@@ -96,6 +111,7 @@ class KeyframeRecoveryPolicy(
                 pendingTrigger = null
                 keyframeSinceRequest = false
                 requestsSinceRecovery = 0
+                lastRecoveryAt = nowMs
                 return action
             }
             return Action.None
@@ -114,19 +130,28 @@ class KeyframeRecoveryPolicy(
         return Action.None
     }
 
-    /** The number of the request that [onVideoLoss] just allowed, for the log line. */
-    @Synchronized
-    fun requestNumber(): Int = requestsSinceRecovery
-
     private fun canRequest(nowMs: Long): Boolean {
-        if (requestsSinceRecovery == 0) return true
-        val doublings = (requestsSinceRecovery - 1).coerceAtMost(MAX_DOUBLINGS)
+        val doublings = (requestsSinceRecovery - 1).coerceIn(0, MAX_DOUBLINGS)
         val wait = minOf(baseIntervalMs shl doublings, maxIntervalMs)
-        return nowMs - lastRequestAt >= wait
+        if (lastRequestAt != Long.MIN_VALUE && nowMs - lastRequestAt < wait) return false
+        if (lastRecoveryAt != Long.MIN_VALUE && nowMs - lastRecoveryAt < baseIntervalMs) return false
+        while (cycleTimes.isNotEmpty() && nowMs - cycleTimes.first() >= budgetWindowMs) cycleTimes.removeFirst()
+        if (cycleTimes.size >= maxCycles) {
+            if (lastSkipNoteAt == Long.MIN_VALUE || nowMs - lastSkipNoteAt >= SKIP_NOTE_INTERVAL_MS) {
+                lastSkipNoteAt = nowMs
+                val oldest = cycleTimes.firstOrNull()
+                val freeInMs = if (oldest == null) 0L else budgetWindowMs - (nowMs - oldest)
+                skipNote = "$maxCycles focus cycles in the last ${budgetWindowMs / 60_000} min, " +
+                    "next one possible in ${freeInMs / 1000} s"
+            }
+            return false
+        }
+        return true
     }
 
     private fun markRequest(nowMs: Long, trigger: Trigger) {
         lastRequestAt = nowMs
+        cycleTimes.addLast(nowMs)
         requestsSinceRecovery++
         if (pendingTrigger == null) {
             pendingSince = nowMs
@@ -141,6 +166,11 @@ class KeyframeRecoveryPolicy(
         const val STALL_MS = 2_000L
         const val BASE_INTERVAL_MS = 3_000L
         const val MAX_INTERVAL_MS = 30_000L
+
+        /** At most this many focus cycles in any [BUDGET_WINDOW_MS]. The upstream source allows 3 for each session. */
+        const val MAX_CYCLES = 3
+        const val BUDGET_WINDOW_MS = 10 * 60_000L
+        const val SKIP_NOTE_INTERVAL_MS = 30_000L
 
         /** No new input frame for this long means the screen is still, not that the decoder stalled. */
         const val IDLE_MS = 1_000L

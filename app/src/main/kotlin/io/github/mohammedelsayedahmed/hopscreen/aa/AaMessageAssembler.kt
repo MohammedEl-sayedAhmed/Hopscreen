@@ -145,21 +145,64 @@ class AaMessageAssembler(
 }
 
 /**
- * Lets the first drop through at once, then one report each [intervalMs]. A report that follows
- * suppressed drops says how many were hidden. Video frames can arrive dozens of times a second,
- * so a fault must not write a line for each of them.
+ * Keeps the drop log short without losing a drop. Video frames can arrive dozens of times a second,
+ * so a fault must not write a line for each of them. The rules:
+ * - [offer] lets the first drop of a quiet period through. Drops inside [intervalMs] after a line
+ *   are counted, with their channel and reason, and their time span.
+ * - [flushIfDue] returns the counted drops as one [Summary] once [intervalMs] has passed since the
+ *   last line. A timer calls it, so the last drops of a burst reach the log even when no later drop
+ *   comes.
+ * - [flushAll] returns what is left at once. The session end calls it.
+ *
+ * The caller passes a monotonic clock. Thread safe: the receive thread calls [offer], a timer thread
+ * calls [flushIfDue].
  */
 class DropLogLimiter(private val intervalMs: Long = 1_000L) {
-    private var lastReportAt = Long.MIN_VALUE
-    private var suppressed = 0
 
-    /** Returns the number of hidden drops to put in the line, or null when the line must stay out. */
-    fun report(nowMs: Long): Int? {
-        if (lastReportAt != Long.MIN_VALUE && nowMs - lastReportAt < intervalMs) {
-            suppressed++
-            return null
+    /** [count] drops were hidden. [byKind] counts them by channel and reason. */
+    data class Summary(
+        val count: Int,
+        val byKind: Map<Pair<Int, AaMessageAssembler.DropReason>, Int>,
+        val firstAgoMs: Long,
+        val spanMs: Long,
+    )
+
+    private var lastLineAt = Long.MIN_VALUE
+    private val hidden = LinkedHashMap<Pair<Int, AaMessageAssembler.DropReason>, Int>()
+    private var hiddenCount = 0
+    private var firstHiddenAt = 0L
+    private var lastHiddenAt = 0L
+
+    /** True when this drop gets its own log line. False means it was counted. */
+    @Synchronized
+    fun offer(nowMs: Long, drop: AaMessageAssembler.Drop): Boolean {
+        if (lastLineAt == Long.MIN_VALUE || nowMs - lastLineAt >= intervalMs) {
+            lastLineAt = nowMs
+            return true
         }
-        lastReportAt = nowMs
-        return suppressed.also { suppressed = 0 }
+        if (hiddenCount == 0) firstHiddenAt = nowMs
+        lastHiddenAt = nowMs
+        hiddenCount++
+        hidden.merge(drop.channelId to drop.reason, 1, Int::plus)
+        return false
+    }
+
+    /** The counted drops when [intervalMs] has passed since the last line, else null. */
+    @Synchronized
+    fun flushIfDue(nowMs: Long): Summary? {
+        if (hiddenCount == 0 || nowMs - lastLineAt < intervalMs) return null
+        return take(nowMs)
+    }
+
+    /** The counted drops, whatever the time. Null when there are none. */
+    @Synchronized
+    fun flushAll(nowMs: Long): Summary? = if (hiddenCount == 0) null else take(nowMs)
+
+    private fun take(nowMs: Long): Summary {
+        val summary = Summary(hiddenCount, LinkedHashMap(hidden), nowMs - firstHiddenAt, lastHiddenAt - firstHiddenAt)
+        hidden.clear()
+        hiddenCount = 0
+        lastLineAt = nowMs
+        return summary
     }
 }

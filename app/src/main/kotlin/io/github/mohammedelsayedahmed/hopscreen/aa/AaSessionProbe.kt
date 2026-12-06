@@ -258,9 +258,10 @@ class AaSessionProbe(
         val policy = KeyframeRecoveryPolicy()
         keyframePolicy = policy
         channel.onDrop = { drop ->
-            if (drop.channelId == AaServiceDiscovery.CHANNEL_MEDIA_SINK_VIDEO && policy.onVideoLoss(monotonicMs())) {
+            val number = if (drop.channelId == AaServiceDiscovery.CHANNEL_MEDIA_SINK_VIDEO) policy.onVideoLoss(monotonicMs()) else 0
+            if (number > 0) {
                 requestKeyframe(
-                    channel, KeyframeRecoveryPolicy.Trigger.VIDEO_LOSS, policy.requestNumber(),
+                    channel, KeyframeRecoveryPolicy.Trigger.VIDEO_LOSS, number,
                     "dropped ${drop.frames} frame(s) ${drop.bytes}B: ${drop.reason.text}",
                 )
             }
@@ -281,6 +282,9 @@ class AaSessionProbe(
     private fun recoveryTick(channel: AaTlsChannel, policy: KeyframeRecoveryPolicy) {
         // An uncaught exception would end a scheduled task for good.
         runCatching {
+            // The drops that the log limit counted: written here when its second is over.
+            channel.flushDropLog()
+            policy.takeSkipNote()?.let { logger.log("KEYFRAME request skipped: $it") }
             if (!running.get() || !isConnectionActive) return
             when (val action = policy.check(monotonicMs(), PerfStats.aaFedTotal(), PerfStats.aaDecodedTotal())) {
                 is KeyframeRecoveryPolicy.Action.Request -> requestKeyframe(
@@ -936,6 +940,8 @@ class AaSessionProbe(
             meter.flush()
             isConnectionActive = false
             stopKeyframeRecovery()
+            // No drop may stay unwritten when the session ends.
+            runCatching { activeChannel?.flushDropLog(force = true) }
             activeChannel = null
             cachedCodecConfig = null
             cachedKeyframe = null

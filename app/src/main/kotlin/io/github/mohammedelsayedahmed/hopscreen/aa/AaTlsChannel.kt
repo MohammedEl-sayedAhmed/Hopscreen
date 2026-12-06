@@ -136,14 +136,36 @@ class AaTlsChannel(
         }
     }
 
-    /** One line for a drop, at most one a second (video frames come dozens of times a second). */
+    private fun monotonicMs() = System.nanoTime() / 1_000_000
+
+    /**
+     * One line for a drop, at most one a second. The drops in between are counted and written by
+     * [flushDropLog]. The line comes before [onDrop], so the log shows the drop before the request
+     * that it causes.
+     */
     private fun reportDrop(drop: AaMessageAssembler.Drop) {
+        if (dropLimiter.offer(monotonicMs(), drop)) {
+            logger.log(
+                "DROP on ${AaFraming.channelName(drop.channelId)}: ${drop.reason.text} " +
+                    "(frames=${drop.frames} bytes=${drop.bytes})",
+            )
+        }
         runCatching { onDrop?.invoke(drop) }
-        val hidden = dropLimiter.report(System.currentTimeMillis()) ?: return
-        val more = if (hidden > 0) " (+$hidden more drops since the last line)" else ""
+    }
+
+    /**
+     * Writes the drops that the one-line-a-second limit counted. A timer calls this about every
+     * 500 ms. [force] is true at the end of a session, so no drop is lost.
+     */
+    fun flushDropLog(force: Boolean = false) {
+        val now = monotonicMs()
+        val summary = (if (force) dropLimiter.flushAll(now) else dropLimiter.flushIfDue(now)) ?: return
+        val kinds = summary.byKind.entries.joinToString(", ") { (kind, n) ->
+            "${AaFraming.channelName(kind.first)} ${kind.second.name} x$n"
+        }
         logger.log(
-            "DROP on ${AaFraming.channelName(drop.channelId)}: ${drop.reason.text} " +
-                "(frames=${drop.frames} bytes=${drop.bytes})$more",
+            "DROP summary: ${summary.count} more drop(s) in ${summary.spanMs} ms, " +
+                "the first ${summary.firstAgoMs} ms ago: $kinds",
         )
     }
 

@@ -7,6 +7,7 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.AaFraming.FRAME_MIDDLE
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaMessageAssembler.DropReason
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -168,14 +169,43 @@ class AaMessageAssemblerTest {
         assertEquals(3, done.message!!.frames)
     }
 
+    private fun orphan(channel: Int = video) = AaMessageAssembler.Drop(channel, DropReason.ORPHAN_CONTINUATION, 1, 10)
+
     @Test
-    fun `the drop log limiter lets the first through, hides the rest and reports the count`() {
+    fun `a burst of 3 drops gives one line at once and one summary with the other 2 when the second ends`() {
         val limiter = DropLogLimiter(intervalMs = 1_000)
-        assertEquals(0, limiter.report(0))
-        assertNull(limiter.report(100))
-        assertNull(limiter.report(900))
-        assertEquals(2, limiter.report(1_000))
-        assertEquals(0, limiter.report(2_500))
+        assertTrue(limiter.offer(0, orphan()))
+        assertFalse(limiter.offer(5, orphan()))
+        assertFalse(limiter.offer(12, orphan(status)))
+        assertNull(limiter.flushIfDue(999))
+
+        val summary = limiter.flushIfDue(1_000)!!
+        assertEquals(2, summary.count)
+        assertEquals(1, summary.byKind[video to DropReason.ORPHAN_CONTINUATION])
+        assertEquals(1, summary.byKind[status to DropReason.ORPHAN_CONTINUATION])
+        assertEquals(7, summary.spanMs)
+        assertEquals(995, summary.firstAgoMs)
+        assertNull(limiter.flushIfDue(5_000))
+    }
+
+    @Test
+    fun `nothing is lost at session end`() {
+        val limiter = DropLogLimiter(intervalMs = 1_000)
+        assertTrue(limiter.offer(0, orphan()))
+        assertFalse(limiter.offer(50, orphan()))
+        val summary = limiter.flushAll(60)!!
+        assertEquals(1, summary.count)
+        assertEquals(10, summary.firstAgoMs)
+        assertNull(limiter.flushAll(70))
+    }
+
+    @Test
+    fun `a drop after a quiet second gets its own line again and the counted drops stay for the flush`() {
+        val limiter = DropLogLimiter(intervalMs = 1_000)
+        assertTrue(limiter.offer(0, orphan()))
+        assertFalse(limiter.offer(100, orphan()))
+        assertTrue(limiter.offer(2_000, orphan()))
+        assertEquals(1, limiter.flushIfDue(2_000 + 1_000)!!.count)
     }
 
     @Test
