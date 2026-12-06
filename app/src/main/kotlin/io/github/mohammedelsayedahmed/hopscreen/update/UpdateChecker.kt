@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.text.BidiFormatter
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -15,16 +16,16 @@ import androidx.core.content.edit
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
+import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Checks GitHub's latest tagged Release for something newer than this install,
- * downloads its APK asset and hands it to the system installer.
+ * Checks GitHub's tagged Releases for something newer than this install, on the chosen
+ * [UpdateChannel], downloads its APK asset and hands it to the system installer.
  */
 object UpdateChecker {
 
@@ -38,8 +39,16 @@ object UpdateChecker {
     private const val KEY_ID = "id"
     private const val KEY_VERSION = "version"
 
+    private const val RELEASES_URL = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=$RELEASES_PAGE_SIZE"
+
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
-    private data class UpdateInfo(val version: String, val title: String, val htmlUrl: String, val apkUrl: String?)
+    private data class UpdateInfo(val version: String, val isPreview: Boolean, val htmlUrl: String, val apkUrl: String?) {
+        /** The version with its `v`, kept in one left-to-right run inside Arabic text. */
+        fun shownVersion(): String = BidiFormatter.getInstance().unicodeWrap("v$version")
+
+        fun title(context: Context): String =
+            context.getString(if (isPreview) R.string.update_preview_title else R.string.update_title, shownVersion())
+    }
 
     private fun logger(context: Context) = DiagnosticLogger(context, "update-checker")
 
@@ -51,52 +60,38 @@ object UpdateChecker {
 
     /** [manual] controls whether a "you're up to date" / error Toast shows; a found update always prompts. */
     fun checkNow(context: Context, manual: Boolean) {
+        val channel = AppSettings.updateChannel(context)
         Thread({
-            val result = runCatching { checkLatestRelease { logger(context).log("update check: $it") } }
+            val result = runCatching { checkReleases(channel) { logger(context).log("update check: $it") } }
             val outcome = result.getOrNull()
-            logger(context).log("update check: ${result.exceptionOrNull() ?: outcome ?: "up to date"}")
+            val shown = result.exceptionOrNull()?.let { "failed: $it" } ?: "offered=${outcome?.version ?: "none"}"
+            logger(context).log("update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} $shown")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 when {
-                    result.isFailure -> if (manual) toast(context, "Update check failed: ${result.exceptionOrNull()?.message}")
+                    result.isFailure -> if (manual) toast(context, failureText(context, result.exceptionOrNull()))
                     outcome != null -> promptUpdate(context, outcome)
-                    manual -> toast(context, "Already on the latest release")
+                    manual -> toast(context, context.getString(R.string.update_up_to_date))
                 }
             }
         }, "UpdateChecker").start()
     }
 
     /**
-     * Returns info for a newer tagged release, else null. `/releases/latest`
-     * is a hard 404 (not an empty list) when the repo has never had a single
-     * Release published. That's "nothing to compare against", not a
-     * failure -- treated as up to date, no error surfaced. An equal or older tag, and a tag that is
-     * not a version, are also "no update"; [log] gets the reason.
+     * Returns info for the build to offer on [channel], else null (see [chooseOffer]). [log] gets
+     * the reason when nothing is offered. A repository with no releases answers 200 with an empty
+     * list, so a 404 means that the repository is missing or private: it throws, like any other
+     * failed request. An offer with neither an APK nor a page throws too.
      */
-    private fun checkLatestRelease(log: (String) -> Unit): UpdateInfo? {
-        val body = get("https://api.github.com/repos/$OWNER/$REPO/releases/latest") ?: return null
-        val json = JSONObject(body)
-        val tag = json.getString("tag_name")
-        when (val verdict = judgeRelease(tag, BuildConfig.VERSION_NAME)) {
-            UpdateVerdict.Newer -> Unit
-            is UpdateVerdict.NotNewer -> return null.also { log(verdict.reason) }
-            is UpdateVerdict.Unparseable -> return null.also { log("no update offered: ${verdict.reason}") }
-        }
-        val version = tag.trim().removePrefix("v")
-        return UpdateInfo(version, "Update available: v$version", json.getString("html_url"), apkAssetUrl(json))
+    private fun checkReleases(channel: UpdateChannel, log: (String) -> Unit): UpdateInfo? {
+        val releases = parseReleases(get(RELEASES_URL))
+        if (releases.size >= RELEASES_PAGE_SIZE) log("the release list is full ($RELEASES_PAGE_SIZE entries): an older release may be missing")
+        val offer = chooseOffer(releases, channel, BuildConfig.VERSION_NAME, log) ?: return null
+        check(offer.hasTarget) { "release ${offer.release.tag} has no APK and no page" }
+        return UpdateInfo(offer.versionText, offer.isPreview, offer.release.htmlUrl, offer.release.apkUrl)
     }
 
-    /** First `.apk` asset's direct download URL, or null if the release has none attached. */
-    private fun apkAssetUrl(release: JSONObject): String? {
-        val assets = release.optJSONArray("assets") ?: return null
-        for (i in 0 until assets.length()) {
-            val asset = assets.getJSONObject(i)
-            if (asset.getString("name").endsWith(".apk")) return asset.getString("browser_download_url")
-        }
-        return null
-    }
-
-    /** null on a 404 (nothing there to compare against); throws on any other non-2xx. */
-    private fun get(url: String): String? {
+    /** The answer's body; throws on any non-2xx, a 404 included. */
+    private fun get(url: String): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 5000
             readTimeout = 5000
@@ -105,12 +100,17 @@ object UpdateChecker {
         return try {
             when (conn.responseCode) {
                 in 200..299 -> conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                404 -> null
                 else -> error("HTTP ${conn.responseCode}")
             }
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** The failure toast. The reason is platform text, in English, so it stays in one left-to-right run inside Arabic text. */
+    private fun failureText(context: Context, error: Throwable?): String {
+        val reason = error?.message?.takeIf { it.isNotBlank() } ?: return context.getString(R.string.update_check_failed_plain)
+        return context.getString(R.string.update_check_failed, BidiFormatter.getInstance().unicodeWrap(reason))
     }
 
     private fun toast(context: Context, text: String) =
@@ -129,15 +129,21 @@ object UpdateChecker {
         if (activity.isFinishing || activity.isDestroyed) return
         io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", null)
         MaterialAlertDialogBuilder(activity)
-            .setTitle(info.title)
+            .setTitle(info.title(activity))
             .setMessage(
-                if (info.apkUrl != null) "Download and install now?" else "No APK attached to this release -- opening its GitHub page instead.",
+                activity.getString(
+                    when {
+                        info.apkUrl == null -> R.string.update_no_apk
+                        info.isPreview -> R.string.update_preview_message
+                        else -> R.string.update_message
+                    },
+                ),
             )
-            .setPositiveButton("Download") { _, _ ->
+            .setPositiveButton(R.string.update_download) { _, _ ->
                 io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "download")
                 if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, info) else openPage(context, info.htmlUrl)
             }
-            .setNegativeButton("Later") { _, _ -> io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "later") }
+            .setNegativeButton(R.string.update_later) { _, _ -> io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "later") }
             .setOnCancelListener { io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.dialog("update_available", "cancel") }
             .show()
     }
@@ -156,8 +162,8 @@ object UpdateChecker {
         val dest = apkFile(context).apply { parentFile?.mkdirs() }
         dest.delete()
         val request = DownloadManager.Request(Uri.parse(apkUrl))
-            .setTitle(info.title)
-            .setDescription("Downloading Hopscreen update")
+            .setTitle(info.title(context))
+            .setDescription(context.getString(R.string.update_downloading))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(dest))
         val id = context.getSystemService(DownloadManager::class.java).enqueue(request)
@@ -190,11 +196,12 @@ object UpdateChecker {
             InstallAction.IGNORE -> Unit
             InstallAction.OPEN_INSTALLER -> context.startActivity(installIntent(context, dest))
             InstallAction.NOTIFY_INSTALL -> post(
-                context, "Update downloaded", "Hopscreen v$version is downloaded. Tap to install.",
+                context, context.getString(R.string.update_downloaded_title),
+                context.getString(R.string.update_downloaded_text, BidiFormatter.getInstance().unicodeWrap("v$version")),
                 // An explicit intent to our own activity, which starts the installer when the user taps.
                 PendingIntent.getActivity(context, 0, Intent(context, InstallUpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
-            InstallAction.NOTIFY_FAILED -> post(context, "Update download failed", "Open Hopscreen to try again.", null)
+            InstallAction.NOTIFY_FAILED -> postDownloadFailed(context)
         }
     }
 
@@ -203,7 +210,7 @@ object UpdateChecker {
         val apk = apkFile(context)
         if (!apk.exists()) {
             logger(context).log("install tap: the downloaded APK is gone")
-            post(context, "Update download failed", "Open Hopscreen to try again.", null)
+            postDownloadFailed(context)
             return
         }
         runCatching { context.startActivity(installIntent(context, apk)) }
@@ -222,21 +229,24 @@ object UpdateChecker {
         // MainActivity.onCreate() runs checkIfDue() again, which re-shows the
         // download dialog since the same newer version is still out there.
         val intent = Intent(context, context.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        post(context, info.title, "Tap to download and install", PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+        post(context, info.title(context), context.getString(R.string.update_notify_text), PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
     }
+
+    private fun postDownloadFailed(context: Context) =
+        post(context, context.getString(R.string.update_download_failed_title), context.getString(R.string.update_download_failed_text), null)
 
     /** One update notification at a time: a newer state replaces the older one. */
     private fun post(context: Context, title: String, text: String, tap: PendingIntent?) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.update_notification_channel), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(io.github.mohammedelsayedahmed.hopscreen.R.drawable.ic_stat_hopscreen)
+            .setSmallIcon(R.drawable.ic_stat_hopscreen)
             .setContentTitle(title)
-            .setSubText(context.getString(io.github.mohammedelsayedahmed.hopscreen.R.string.made_by))
+            .setSubText(context.getString(R.string.made_by))
             .setContentText(text)
             .setContentIntent(tap)
             .setAutoCancel(true)

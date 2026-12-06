@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
+import io.github.mohammedelsayedahmed.hopscreen.update.UpdateChannel
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
 import androidx.core.content.edit
@@ -221,6 +222,12 @@ object AppSettings {
 
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)
+
+    /** Which builds the update check offers. Stable until the user picks another channel. */
+    internal fun updateChannel(context: Context): UpdateChannel =
+        UpdateChannel.fromStored(prefs(context).getString(UpdateChannel.KEY, null))
+
+    internal fun setUpdateChannel(context: Context, channel: UpdateChannel) = putString(context, UpdateChannel.KEY, channel.stored)
 
     /**
      * Keys that change what Android Auto is asked for. A running session has no way to change them
