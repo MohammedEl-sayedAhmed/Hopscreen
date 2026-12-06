@@ -64,20 +64,7 @@
         </activity>
 
         <activity
-            android:name=".settings.SettingsActivity"
-            android:label="@string/settings_advanced"
-            android:theme="@style/Theme.Hopscreen.Advanced"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
-
-        <activity
             android:name=".diagnostics.ConnectionDiagnosticsActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
-        <activity
-            android:name=".diagnostics.DeveloperToolsActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
 

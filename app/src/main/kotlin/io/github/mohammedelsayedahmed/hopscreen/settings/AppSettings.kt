@@ -6,18 +6,48 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 /**
- * Typed reads over the preferences declared in res/xml/root_preferences.xml.
- * Nothing in the capture/protocol pipeline consumes these yet — they're wired
- * up as that code lands (see claude/roadmap.md Phase 2/3). Keys here must
- * stay in sync with root_preferences.xml.
+ * Typed reads and writes of the app's settings. The Advanced screens (ui/AdvancedScreens.kt and
+ * ui/DeveloperToolsScreen.kt) edit these keys; the keys are stored values, so a key changes only
+ * with a one-time move.
  */
 object AppSettings {
 
     enum class ResolutionMode { AUTO, CUSTOM }
-    enum class UsbRoleOverride { AUTO, FORCE_ACCESSORY, FORCE_HOST }
-    enum class AaAudioRoute { BT_PREFERRED, DEVICE_ONLY, PHONE_DIRECT }
-    enum class CarOrientation { AUTO, LANDSCAPE, PORTRAIT }
+    enum class AaAudioRoute(val stored: String) { BT_PREFERRED("bt_preferred"), DEVICE_ONLY("device_only"), PHONE_DIRECT("phone_direct") }
+    enum class CarOrientation(val stored: String) { AUTO("auto"), LANDSCAPE("landscape"), PORTRAIT("portrait") }
     enum class AaFillMode { FIT, FILL }
+
+    // The value in effect for a setting that has no stored value. The readers below and
+    // PROFILE_DEFAULTS use these, so a default is written once.
+    private const val DEFAULT_RESOLUTION_MODE = "auto"
+    private const val DEFAULT_CAR_ORIENTATION = "auto"
+    private const val DEFAULT_FRAME_RATE = 30
+    private const val DEFAULT_BITRATE_KBPS = 6000
+    private const val DEFAULT_DPI_AUTO = true
+    private const val DEFAULT_DPI_MANUAL = 160
+    private const val DEFAULT_AUTO_CROP = true
+    private const val DEFAULT_PICTURE_SIZE = "auto"
+    private const val DEFAULT_FILL_MODE = "fit"
+    private const val DEFAULT_AUDIO_ROUTE = "phone_direct"
+
+    /**
+     * The value in effect for every key that a car profile keeps, when nothing is stored.
+     * A custom width or height has no default: an empty value reads as not set.
+     */
+    internal val PROFILE_DEFAULTS: Map<String, Any> = mapOf(
+        "car_orientation" to DEFAULT_CAR_ORIENTATION,
+        "video_resolution_mode" to DEFAULT_RESOLUTION_MODE,
+        "video_resolution_custom_width" to "",
+        "video_resolution_custom_height" to "",
+        "video_frame_rate" to DEFAULT_FRAME_RATE.toString(),
+        "video_bitrate_kbps" to DEFAULT_BITRATE_KBPS.toString(),
+        "video_dpi_auto" to DEFAULT_DPI_AUTO,
+        "video_dpi_manual" to DEFAULT_DPI_MANUAL.toString(),
+        "aa_fill_mode" to DEFAULT_FILL_MODE,
+        "aa_auto_crop" to DEFAULT_AUTO_CROP,
+        "aa_picture_size" to DEFAULT_PICTURE_SIZE,
+        "aa_audio_route" to DEFAULT_AUDIO_ROUTE,
+    )
 
     private fun prefs(context: Context) =
         PreferenceManager.getDefaultSharedPreferences(context)
@@ -39,7 +69,7 @@ object AppSettings {
         .putString("wireless_car_name", car?.name).putString("wireless_car_address", car?.address).apply()
 
     fun resolutionMode(context: Context): ResolutionMode =
-        when (prefs(context).getString("video_resolution_mode", "auto")) {
+        when (prefs(context).getString("video_resolution_mode", DEFAULT_RESOLUTION_MODE)) {
             "custom" -> ResolutionMode.CUSTOM
             else -> ResolutionMode.AUTO
         }
@@ -60,17 +90,17 @@ object AppSettings {
      * car is wrong/unavailable.
      */
     fun carOrientation(context: Context): CarOrientation =
-        when (prefs(context).getString("car_orientation", "auto")) {
+        when (prefs(context).getString("car_orientation", DEFAULT_CAR_ORIENTATION)) {
             "landscape" -> CarOrientation.LANDSCAPE
             "portrait" -> CarOrientation.PORTRAIT
             else -> CarOrientation.AUTO
         }
 
     fun frameRate(context: Context): Int =
-        prefs(context).getString("video_frame_rate", "30")?.toIntOrNull() ?: 30
+        prefs(context).getString("video_frame_rate", DEFAULT_FRAME_RATE.toString())?.toIntOrNull() ?: DEFAULT_FRAME_RATE
 
     fun videoBitrateKbps(context: Context): Int =
-        prefs(context).getString("video_bitrate_kbps", "6000")?.toIntOrNull() ?: 6000
+        prefs(context).getString("video_bitrate_kbps", DEFAULT_BITRATE_KBPS.toString())?.toIntOrNull() ?: DEFAULT_BITRATE_KBPS
 
     /**
      * Auto-detect replicates the exact formula CarDisplay.attach() already
@@ -81,34 +111,18 @@ object AppSettings {
      * `density` value.
      */
     fun videoDpi(context: Context, width: Int, height: Int): Int {
-        if (videoDpiAuto(context)) {
-            return (minOf(width, height) / 720f * 213).toInt().coerceIn(120, 320)
-        }
+        if (videoDpiAuto(context)) return autoVideoDpi(width, height)
         return manualVideoDpi(context)
     }
 
+    /** The density Auto sends for a video of [width] x [height]. */
+    fun autoVideoDpi(width: Int, height: Int): Int = (minOf(width, height) / 720f * 213).toInt().coerceIn(120, 320)
+
     /** True if the auto-DPI formula is in use; false means a manual value was set. */
-    fun videoDpiAuto(context: Context): Boolean = prefs(context).getBoolean("video_dpi_auto", true)
+    fun videoDpiAuto(context: Context): Boolean = prefs(context).getBoolean("video_dpi_auto", DEFAULT_DPI_AUTO)
 
     fun manualVideoDpi(context: Context): Int =
-        prefs(context).getString("video_dpi_manual", "160")?.toIntOrNull() ?: 160
-
-    fun audioSampleRateHz(context: Context): Int =
-        prefs(context).getString("audio_sample_rate", "48000")?.toIntOrNull() ?: 48000
-
-    fun audioStereo(context: Context): Boolean =
-        prefs(context).getBoolean("audio_stereo", true)
-
-    fun autoReconnectUsb(context: Context): Boolean =
-        prefs(context).getBoolean("auto_reconnect_usb", true)
-
-    /** Debug-only. USB role is CONFIRMED (phone = accessory) — see claude/roadmap.md. */
-    fun usbRoleOverride(context: Context): UsbRoleOverride =
-        when (prefs(context).getString("usb_role_override", "auto")) {
-            "accessory" -> UsbRoleOverride.FORCE_ACCESSORY
-            "host" -> UsbRoleOverride.FORCE_HOST
-            else -> UsbRoleOverride.AUTO
-        }
+        prefs(context).getString("video_dpi_manual", DEFAULT_DPI_MANUAL.toString())?.toIntOrNull() ?: DEFAULT_DPI_MANUAL
 
     fun verboseLogging(context: Context): Boolean =
         prefs(context).getBoolean("debug_verbose_logging", false)
@@ -126,16 +140,27 @@ object AppSettings {
      * -- turn this off if a live test shows the crop going the wrong way.
      */
     fun aaAutoCrop(context: Context): Boolean =
-        prefs(context).getBoolean("aa_auto_crop", true)
+        prefs(context).getBoolean("aa_auto_crop", DEFAULT_AUTO_CROP)
 
     /** Picture size Android Auto draws at, when no Custom resolution is set. */
-    enum class AaSize { AUTO, P720, P1080 }
+    enum class AaSize(val stored: String) { AUTO("auto"), P720("720"), P1080("1080") }
 
-    /** Removes the saved value of a setting the app no longer has, so the settings log does not list it. */
+    /**
+     * Settings the app no longer has. Nothing read the first four (#44), the last was the crash-log
+     * copy to a public folder. Their stored values are removed once, so the settings log does not list them.
+     */
+    internal val REMOVED_KEYS = listOf(
+        "audio_sample_rate", "audio_stereo", "usb_role_override", "auto_reconnect_usb", "auto_save_crash_log",
+    )
+
+    /** The keys in [stored] that belong to a removed setting. */
+    internal fun removedKeysIn(stored: Set<String>): List<String> = REMOVED_KEYS.filter { it in stored }
+
+    /** Removes the saved value of every setting the app no longer has. */
     fun dropRemovedSettings(context: Context) {
         val p = prefs(context)
-        // The setting that copied a crash log to a public folder (removed in the change that keeps logs in the app).
-        if (p.contains("auto_save_crash_log")) p.edit { remove("auto_save_crash_log") }
+        val stale = removedKeysIn(p.all.keys)
+        if (stale.isNotEmpty()) p.edit { stale.forEach { remove(it) } }
     }
 
     /**
@@ -143,7 +168,7 @@ object AppSettings {
      * smaller screens. 720p on a wide screen is stretched and looks soft (#41).
      */
     fun aaSize(context: Context): AaSize =
-        when (prefs(context).getString("aa_picture_size", "auto")) {
+        when (prefs(context).getString("aa_picture_size", DEFAULT_PICTURE_SIZE)) {
             "720" -> AaSize.P720
             "1080" -> AaSize.P1080
             else -> AaSize.AUTO
@@ -182,13 +207,13 @@ object AppSettings {
      * clipping some of AA's UI off the top/bottom or sides.
      */
     fun aaFillMode(context: Context): AaFillMode =
-        when (prefs(context).getString("aa_fill_mode", "fit")) {
+        when (prefs(context).getString("aa_fill_mode", DEFAULT_FILL_MODE)) {
             "fill" -> AaFillMode.FILL
             else -> AaFillMode.FIT
         }
 
     fun aaAudioRoute(context: Context): AaAudioRoute =
-        when (prefs(context).getString("aa_audio_route", "phone_direct")) {
+        when (prefs(context).getString("aa_audio_route", DEFAULT_AUDIO_ROUTE)) {
             "device_only" -> AaAudioRoute.DEVICE_ONLY
             "bt_preferred" -> AaAudioRoute.BT_PREFERRED
             else -> AaAudioRoute.PHONE_DIRECT
@@ -196,4 +221,55 @@ object AppSettings {
 
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)
+
+    /**
+     * Keys that change what Android Auto is asked for. A running session has no way to change them
+     * mid-session (see AaReconnectBus), so a change to one of them reconnects it.
+     */
+    val VIDEO_SETTING_KEYS = setOf(
+        "car_orientation", "video_resolution_mode", "video_resolution_custom_width",
+        "video_resolution_custom_height", "video_frame_rate", "video_dpi_auto", "video_dpi_manual",
+        "aa_auto_crop", "aa_fill_mode", "aa_picture_size",
+    )
+
+    /**
+     * The one "Fit to screen" choice. It stands for two stored values, so no stored value moved:
+     * - [BEST]: Android Auto crops to the car screen's shape (fit, auto-crop on);
+     * - [WHOLE]: all of the picture, with black bars (fit, auto-crop off);
+     * - [FILL]: edge to edge, the edges are cut off (fill; auto-crop has no effect).
+     */
+    enum class FitChoice(val fillMode: String, val autoCrop: Boolean?) {
+        BEST("fit", true), WHOLE("fit", false), FILL("fill", null);
+
+        companion object {
+            fun of(fill: AaFillMode, autoCrop: Boolean): FitChoice = when {
+                fill == AaFillMode.FILL -> FILL
+                autoCrop -> BEST
+                else -> WHOLE
+            }
+        }
+    }
+
+    fun fitChoice(context: Context): FitChoice = FitChoice.of(aaFillMode(context), aaAutoCrop(context))
+
+    fun setFitChoice(context: Context, choice: FitChoice) = prefs(context).edit {
+        putString("aa_fill_mode", choice.fillMode)
+        choice.autoCrop?.let { putBoolean("aa_auto_crop", it) }
+    }
+
+    /** A typed number inside [range], or null when [text] is not a whole number. A number outside the range is moved to its edge. */
+    fun parseNumber(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.coerceIn(range)
+
+    /** The 60 fps bar is on for 60 or more; every other stored value (24, 30) is 30 fps, as AaServiceDiscovery reads it. */
+    fun frameRateIs60(context: Context): Boolean = frameRate(context) >= 60
+
+    /** Developer tools stay hidden until About's version is tapped 7 times (#44). */
+    fun developerToolsUnlocked(context: Context): Boolean = prefs(context).getBoolean("developer_tools_unlocked", false)
+    fun setDeveloperToolsUnlocked(context: Context) = prefs(context).edit { putBoolean("developer_tools_unlocked", true) }
+
+    // Plain reads and writes for the Advanced screens, which edit one stored value per control.
+    fun sharedPreferences(context: Context) = prefs(context)
+    fun string(context: Context, key: String, default: String = ""): String = prefs(context).getString(key, default) ?: default
+    fun putString(context: Context, key: String, value: String) = prefs(context).edit { putString(key, value) }
+    fun putBoolean(context: Context, key: String, value: Boolean) = prefs(context).edit { putBoolean(key, value) }
 }

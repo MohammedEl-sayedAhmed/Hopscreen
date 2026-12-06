@@ -6,7 +6,7 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  * own protocol docs): changing resolution, orientation, frame rate or DPI
  * requires tearing the session down and reconnecting. [CarSession] sets
  * [onVideoSettingsChanged] while an AA session is active and clears it when
- * not, so [io.github.mohammedelsayedahmed.hopscreen.settings.SettingsActivity] can trigger an automatic
+ * not, so the Advanced screens can trigger an automatic
  * reconnect without either side needing a direct reference to the other
  * (there's no app-wide singleton for the active `CarSession`).
  */

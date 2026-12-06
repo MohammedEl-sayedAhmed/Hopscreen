@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.ui
 
+import io.github.mohammedelsayedahmed.hopscreen.Screen
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.WirelessPhase
@@ -49,4 +50,13 @@ fun SetupProgress.currentStep(): Int = when {
     !serverRunning -> 3
     !carConnectedOnce -> 4
     else -> 5
+}
+
+/** Where Back goes from [screen]. The Advanced sub-screens go to Advanced, and Advanced to Settings. */
+fun backTarget(screen: Screen, fromSettings: Boolean, nearbyFrom: Screen): Screen = when (screen) {
+    Screen.NEARBY -> nearbyFrom
+    Screen.CAR_PICTURE, Screen.SOUND_MIC, Screen.UPDATES, Screen.DEVELOPER -> Screen.ADVANCED
+    Screen.ADVANCED -> Screen.SETTINGS
+    Screen.HELP, Screen.ABOUT -> if (fromSettings) Screen.SETTINGS else Screen.HOME
+    else -> Screen.HOME
 }

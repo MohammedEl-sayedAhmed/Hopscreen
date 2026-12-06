@@ -38,9 +38,10 @@ class NoPublicCopyTest {
     }
 
     @Test
-    fun `the crash-log setting is gone from the preference screen`() {
-        val xml = File(main, "res/xml/root_preferences.xml").readText()
-        assertTrue(!xml.contains("auto_save_crash_log"))
+    fun `the crash-log setting is gone from every screen`() {
+        // Only the list of removed keys in AppSettings names it, so the stored value is dropped once.
+        val named = sources("kt", "java", "xml").filter { "auto_save_crash_log" in it.readText() }.map { it.name }
+        assertEquals(listOf("AppSettings.kt"), named)
     }
 
     @Test

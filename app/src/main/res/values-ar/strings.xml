@@ -108,7 +108,7 @@
     <string name="setup_step">الخطوة %1$d من %2$d</string>
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_group_experts">للخبراء</string>
-    <string name="settings_advanced_body">الفيديو والصوت والاتصال والسجلات</string>
+    <string name="settings_advanced_body">الصورة والصوت والتحديثات</string>
     <string name="settings_version">الإصدار %1$s</string>
     <string name="about_build">الـ commit:‏ %1$s</string>
     <string name="about_build_label">الـ commit:‏ %1$s · %2$s</string>
@@ -117,4 +117,101 @@
     <string name="dev_tls_stopped">تم إيقاف مستقبل TLS الخاص بـ Android Auto</string>
     <string name="dev_tls_running">مستقبل TLS الخاص بـ Android Auto يعمل بالفعل</string>
     <string name="dev_tls_started">مستقبل TLS الخاص بـ Android Auto:‏ %1$s/%2$s</string>
+
+    <!-- Advanced: the page with the sub-screens, and the sub-screens (#44) -->
+    <string name="adv_car_picture">صورة السيارة</string>
+    <string name="adv_car_picture_body">حجم الصورة وملاءمتها وحجم النص على شاشة السيارة</string>
+    <string name="adv_sound">الصوت والميكروفون</string>
+    <string name="adv_sound_body">أين يعمل الصوت والموسيقى</string>
+    <string name="adv_updates">التحديثات</string>
+    <string name="adv_updates_body">البحث عن تحديثات</string>
+    <string name="adv_dev">أدوات المطوّر</string>
+    <string name="adv_dev_body">السجلات وإعدادات الاختبار</string>
+    <string name="adv_auto">تلقائي</string>
+    <string name="adv_reconnecting">جارٍ إعادة اتصال Android&#160;Auto بالإعداد الجديد…</string>
+
+    <string name="adv_picture_size">حجم الصورة</string>
+    <string name="adv_picture_size_body">التلقائي يستخدم 1080p على شاشات السيارة العريضة و720p على الصغيرة.</string>
+    <string name="adv_fit">ملاءمة الشاشة</string>
+    <string name="adv_fit_body">كيف تملأ الصورة شاشة السيارة.</string>
+    <string name="adv_fit_best">أفضل ملاءمة</string>
+    <string name="adv_fit_best_body">يرسم Android&#160;Auto الصورة بشكل شاشة السيارة.</string>
+    <string name="adv_fit_whole">الصورة كاملة</string>
+    <string name="adv_fit_whole_body">يعرض كل شيء مع أشرطة سوداء.</string>
+    <string name="adv_fit_fill">ملء الشاشة</string>
+    <string name="adv_fit_fill_body">من الحافة إلى الحافة، وتُقصّ الحواف.</string>
+    <string name="adv_text_size">حجم النص</string>
+    <string name="adv_text_size_body">تلقائي، أو رقم DPI. الرقم الأعلى يجعل النص أصغر.</string>
+    <string name="adv_text_number">رقم DPI</string>
+    <string name="adv_text_auto_now">التلقائي الآن: %1$d</string>
+    <string name="adv_shape">شكل شاشة السيارة</string>
+    <string name="adv_shape_body">يُكتشف من السيارة. غيّره فقط إذا كان خاطئًا.</string>
+    <string name="adv_shape_wide">عريضة</string>
+    <string name="adv_shape_tall">طويلة</string>
+    <string name="adv_group_cars">السيارات</string>
+    <string name="adv_profiles">ملفات السيارات</string>
+    <string name="adv_profiles_body">احفظ هذه الإعدادات وحمّلها لكل سيارة.</string>
+
+    <string name="adv_route">الميكروفون والسماعة</string>
+    <string name="adv_route_body">أي جهاز يشغّل صوت Android&#160;Auto ويسمعك.</string>
+    <string name="adv_route_phone">بلوتوث الهاتف نفسه</string>
+    <string name="adv_route_phone_body">الهاتف يشغّل الموسيقى والتنبيهات الصوتية بنفسه ويرسلها إلى السيارة عبر البلوتوث الخاص به.</string>
+    <string name="adv_route_bt">البلوتوث إن كان متصلًا</string>
+    <string name="adv_route_bt_body">يستخدم جهاز بلوتوث متصلًا، وإن لم يوجد فالهاتف.</string>
+    <string name="adv_route_device">سماعة الهاتف وميكروفونه</string>
+    <string name="adv_route_device_body">دائمًا سماعة الهاتف وميكروفونه.</string>
+
+    <string name="adv_check_auto">البحث تلقائيًا</string>
+    <string name="adv_check_auto_body">مرة عند كل فتح للتطبيق. ينبّهك فقط عند وجود إصدار أحدث.</string>
+    <string name="adv_check_now">ابحث الآن</string>
+    <string name="adv_check_now_body">يبحث عن إصدار أحدث الآن.</string>
+
+    <string name="profiles_title">ملفات السيارات</string>
+    <string name="profiles_save_new">+ حفظ الإعدادات الحالية باسم…</string>
+    <string name="profiles_close">إغلاق</string>
+    <string name="profiles_save_title">حفظ الإعدادات الحالية باسم</string>
+    <string name="profiles_name_hint">مثال: سيارتي</string>
+    <string name="profiles_save">حفظ</string>
+    <string name="profiles_cancel">إلغاء</string>
+    <string name="profiles_load">تحميل</string>
+    <string name="profiles_delete">حذف</string>
+    <string name="profiles_saved">تم حفظ «%1$s»</string>
+    <string name="profiles_deleted">تم حذف «%1$s»</string>
+
+    <string name="dev_group_tools">الأدوات</string>
+    <string name="dev_clear_logs">مسح السجلات</string>
+    <string name="dev_logs_cleared">تم مسح السجلات</string>
+    <string name="dev_car_preview">معاينة السيارة</string>
+    <string name="dev_car_preview_body">يشغّل جلسة Android&#160;Auto حقيقية على هذا الهاتف مع اللمس، دون الحاجة إلى سيارة.</string>
+    <string name="dev_diagnostics">تشخيص الاتصال</string>
+    <string name="dev_group_pages">صفحات السيارة</string>
+    <string name="dev_page_waiting">في الانتظار</string>
+    <string name="dev_page_starting">جارٍ البدء</string>
+    <string name="dev_page_not_responding">لا تستجيب</string>
+    <string name="dev_page_closed">مغلقة</string>
+    <string name="dev_group_picture">اختبارات الصورة</string>
+    <string name="dev_custom_size">حجم مخصص</string>
+    <string name="dev_custom_size_body">يستبدل حجم الصورة، ويستخدم أقرب حجم يقدّمه Android&#160;Auto.</string>
+    <string name="dev_width">العرض (بكسل)</string>
+    <string name="dev_height">الارتفاع (بكسل)</string>
+    <string name="dev_frame_rate">معدل الإطارات</string>
+    <string name="dev_frame_rate_body">30 أو 60 إطارًا في الثانية. 60 قد يكون أبطأ.</string>
+    <string name="dev_bitrate">معدل بيانات الفيديو</string>
+    <string name="dev_bitrate_body">بالكيلوبت في الثانية. يُستخدم فقط عندما لا تطلب السيارة معدلًا.</string>
+    <string name="dev_group_logging">السجلات</string>
+    <string name="dev_sniffer">مراقب البروتوكول</string>
+    <string name="dev_sniffer_body">يسجّل كل رسالة بين الهاتف ورابط السيارة مع معاينة بالنظام السداسي العشري. ضجيجه كبير.</string>
+    <string name="dev_overlay">طبقة التصحيح</string>
+    <string name="dev_overlay_body">تعرض معدل الإطارات ومعدل البيانات والإطارات المفقودة فوق الصورة والتطبيق.</string>
+
+    <string name="about_dev_on">أدوات المطوّر مفعّلة. افتحها من الإعدادات المتقدمة.</string>
+    <string name="about_dev_already">أدوات المطوّر مفعّلة بالفعل.</string>
+    <plurals name="about_dev_taps_left">
+        <item quantity="zero">بقيت %1$d ضغطة لفتح أدوات المطوّر</item>
+        <item quantity="one">بقيت ضغطة واحدة لفتح أدوات المطوّر</item>
+        <item quantity="two">بقيت ضغطتان لفتح أدوات المطوّر</item>
+        <item quantity="few">بقيت %1$d ضغطات لفتح أدوات المطوّر</item>
+        <item quantity="many">بقيت %1$d ضغطة لفتح أدوات المطوّر</item>
+        <item quantity="other">بقيت %1$d ضغطة لفتح أدوات المطوّر</item>
+    </plurals>
 </resources>

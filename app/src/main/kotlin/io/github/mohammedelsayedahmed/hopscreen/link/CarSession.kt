@@ -354,7 +354,7 @@ class CarSession(
         aaWatchdog.postDelayed(aaWatchdogTick, AA_WATCHDOG_CHECK_MS)
         // No mid-session resolution/DPI renegotiation exists in AA (confirmed,
         // see roadmap.md) -- the only way to apply a changed video setting is
-        // a full reconnect, so arm the bus SettingsActivity signals through.
+        // a full reconnect, so arm the bus the Advanced screens signal through.
         io.github.mohammedelsayedahmed.hopscreen.aa.AaReconnectBus.onVideoSettingsChanged = {
             logger.log("Android Auto video settings changed -- reconnecting session")
             // A tick before the reopen would take the stopped session for an exit and stay on Closed.

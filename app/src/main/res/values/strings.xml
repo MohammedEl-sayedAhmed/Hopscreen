@@ -114,7 +114,7 @@
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="settings_group_app">App</string>
     <string name="settings_group_experts">For experts</string>
-    <string name="settings_advanced_body">Video, audio, connection and logs</string>
+    <string name="settings_advanced_body">Picture, sound and updates</string>
     <string name="settings_version">Version %1$s</string>
     <string name="about_build">Commit %1$s</string>
     <string name="about_build_label">Commit %1$s · %2$s</string>
@@ -123,4 +123,103 @@
     <string name="dev_tls_stopped">Android Auto TLS receiver stopped</string>
     <string name="dev_tls_running">Android Auto TLS receiver already running</string>
     <string name="dev_tls_started">Android Auto TLS receiver: %1$s/%2$s</string>
+
+    <!-- Advanced: the page with the sub-screens, and the sub-screens (#44) -->
+    <string name="adv_car_picture">Car picture</string>
+    <string name="adv_car_picture_body">Size, fit and text size on the car screen</string>
+    <string name="adv_sound">Sound and mic</string>
+    <string name="adv_sound_body">Where voice and music play</string>
+    <string name="adv_updates">Updates</string>
+    <string name="adv_updates_body">Update checks</string>
+    <string name="adv_dev">Developer tools</string>
+    <string name="adv_dev_body">Logs and test settings</string>
+    <string name="adv_auto">Auto</string>
+    <string name="adv_720p" translatable="false">720p</string>
+    <string name="adv_1080p" translatable="false">1080p</string>
+    <string name="adv_reconnecting">Reconnecting Android&#160;Auto with the new setting…</string>
+
+    <string name="adv_picture_size">Picture size</string>
+    <string name="adv_picture_size_body">Auto uses 1080p on wide car screens and 720p on small ones.</string>
+    <string name="adv_fit">Fit to screen</string>
+    <string name="adv_fit_body">How the picture fills the car screen.</string>
+    <string name="adv_fit_best">Best fit</string>
+    <string name="adv_fit_best_body">Android&#160;Auto draws to the shape of the car screen.</string>
+    <string name="adv_fit_whole">Whole picture</string>
+    <string name="adv_fit_whole_body">Shows everything, with black bars.</string>
+    <string name="adv_fit_fill">Fill the screen</string>
+    <string name="adv_fit_fill_body">Edge to edge. The edges are cut off.</string>
+    <string name="adv_text_size">Text size</string>
+    <string name="adv_text_size_body">Auto, or a DPI number. A higher number makes text smaller.</string>
+    <string name="adv_text_number">DPI number</string>
+    <string name="adv_text_auto_now">Auto now: %1$d</string>
+    <string name="adv_dpi_label" translatable="false">DPI</string>
+    <string name="adv_shape">Car screen shape</string>
+    <string name="adv_shape_body">Found from the car. Change it only if it is wrong.</string>
+    <string name="adv_shape_wide">Wide</string>
+    <string name="adv_shape_tall">Tall</string>
+    <string name="adv_group_cars">Cars</string>
+    <string name="adv_profiles">Car profiles</string>
+    <string name="adv_profiles_body">Save and load these settings for each car.</string>
+
+    <string name="adv_route">Mic and speaker</string>
+    <string name="adv_route_body">Which device plays Android&#160;Auto sound and hears you.</string>
+    <string name="adv_route_phone">Phone’s own Bluetooth</string>
+    <string name="adv_route_phone_body">The phone plays music and voice prompts itself and sends them to the car over its own Bluetooth.</string>
+    <string name="adv_route_bt">Bluetooth if connected</string>
+    <string name="adv_route_bt_body">Uses a connected Bluetooth device. If none, the phone.</string>
+    <string name="adv_route_device">Phone speaker and mic</string>
+    <string name="adv_route_device_body">Always the phone’s own speaker and mic.</string>
+
+    <string name="adv_check_auto">Check automatically</string>
+    <string name="adv_check_auto_body">Once each time the app opens. Tells you only when a newer version exists.</string>
+    <string name="adv_check_now">Check now</string>
+    <string name="adv_check_now_body">Looks for a newer version now.</string>
+
+    <string name="profiles_title">Car profiles</string>
+    <string name="profiles_save_new">+ Save current settings as…</string>
+    <string name="profiles_close">Close</string>
+    <string name="profiles_save_title">Save current settings as</string>
+    <string name="profiles_name_hint">For example: My car</string>
+    <string name="profiles_save">Save</string>
+    <string name="profiles_cancel">Cancel</string>
+    <string name="profiles_load">Load</string>
+    <string name="profiles_delete">Delete</string>
+    <string name="profiles_saved">Saved \"%1$s\"</string>
+    <string name="profiles_deleted">Deleted \"%1$s\"</string>
+
+    <string name="dev_group_tools">Tools</string>
+    <string name="dev_clear_logs">Clear logs</string>
+    <string name="dev_logs_cleared">Logs cleared</string>
+    <string name="dev_car_preview">Car Preview</string>
+    <string name="dev_car_preview_body">Runs a real Android&#160;Auto session on this phone, with touch. No car needed.</string>
+    <string name="dev_diagnostics">Connection diagnostics</string>
+    <string name="dev_group_pages">Car pages</string>
+    <string name="dev_page_waiting">Waiting</string>
+    <string name="dev_page_starting">Starting</string>
+    <string name="dev_page_not_responding">Not responding</string>
+    <string name="dev_page_closed">Closed</string>
+    <string name="dev_group_picture">Picture tests</string>
+    <string name="dev_custom_size">Custom size</string>
+    <string name="dev_custom_size_body">Replaces Picture size. Uses the closest size Android&#160;Auto offers.</string>
+    <string name="dev_width">Width (px)</string>
+    <string name="dev_height">Height (px)</string>
+    <string name="dev_frame_rate">Frame rate</string>
+    <string name="dev_frame_rate_body">30 or 60 frames each second. 60 can be slower.</string>
+    <string name="dev_fps_30" translatable="false">30</string>
+    <string name="dev_fps_60" translatable="false">60</string>
+    <string name="dev_kbps" translatable="false">kbps</string>
+    <string name="dev_bitrate">Video bitrate</string>
+    <string name="dev_bitrate_body">In kbps. Used only when the car asks for none.</string>
+    <string name="dev_group_logging">Logging</string>
+    <string name="dev_sniffer">Protocol sniffer</string>
+    <string name="dev_sniffer_body">Logs every message between the phone and the car link, with a hex preview. Very noisy.</string>
+    <string name="dev_overlay">Debug overlay</string>
+    <string name="dev_overlay_body">Shows frame rate, bitrate and dropped frames over the picture and this app.</string>
+
+    <string name="about_dev_on">Developer tools are on. Open them in Advanced.</string>
+    <string name="about_dev_already">Developer tools are already on.</string>
+    <plurals name="about_dev_taps_left">
+        <item quantity="one">%1$d more tap to open Developer tools</item>
+        <item quantity="other">%1$d more taps to open Developer tools</item>
+    </plurals>
 </resources>
