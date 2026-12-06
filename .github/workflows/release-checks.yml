@@ -1,0 +1,45 @@
+name: Release checks
+# Keeps the release rules true on every pull request, not only on the day of a release: no keystore other than
+# app/debug.keystore is tracked (a release key in the repository would be leaked), the notes files in
+# docs/releases/ have the right shape, and the release script's offline tests pass. The release workflow itself
+# is release.yml (docs/releasing.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# bash with -eo pipefail: a failing command at the start of a pipe fails the step
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  release-checks:
+    name: release-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: No keystore is tracked, and the notes files are well formed
+        run: python3 .github/scripts/release.py guard
+
+      - name: Test the release script and the release workflow's rules
+        run: python3 -m unittest discover -s .github/scripts/tests -v
