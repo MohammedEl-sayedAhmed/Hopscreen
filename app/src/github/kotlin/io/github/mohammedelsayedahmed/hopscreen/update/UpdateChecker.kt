@@ -54,7 +54,7 @@ object UpdateChecker {
     private const val RELEASES_URL = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=$RELEASES_PAGE_SIZE"
 
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
-    private data class UpdateInfo(val version: String, val isPreview: Boolean, val htmlUrl: String, val apkUrl: String?) {
+    private data class UpdateInfo(val version: String, val isPreview: Boolean, val htmlUrl: String, val apkUrl: String?, val apkSize: Long?) {
         /** The version with its `v`, kept in one left-to-right run inside Arabic text. */
         fun shownVersion(): String = BidiFormatter.getInstance().unicodeWrap("v$version")
 
@@ -67,6 +67,9 @@ object UpdateChecker {
 
     private fun logger(context: Context) = DiagnosticLogger(context, "update-checker")
 
+    /** One lock for every change of the update state: the check, the completion receiver and the offer. Never held while a network call runs. */
+    private val lock = Any()
+
     /**
      * Called from MainActivity.onCreate(). Keeps the daily job in step with the setting, then runs the
      * same flow as the daily job on a background thread: silent unless a newer version exists.
@@ -75,7 +78,7 @@ object UpdateChecker {
         val app = context.applicationContext
         UpdateJobs.sync(app)
         if (!AppSettings.updateAutoCheck(app)) return
-        Thread({ runBackgroundCheck(app) }, "UpdateChecker").start()
+        Thread({ runBackgroundCheck(app) }, "UpdateChecker").start() // runBackgroundCheck logs its own errors
     }
 
     /** Called when the user changes "Check for updates automatically": schedules or cancels the daily job. */
@@ -87,34 +90,73 @@ object UpdateChecker {
      * no dialog. A car session holds the notification back until it ends.
      */
     internal fun runBackgroundCheck(context: Context, manual: Boolean = false) {
+        guarded({ logger(context).log(it) }, "update check") { runBackgroundCheckUnsafe(context, manual) }
+    }
+
+    private fun runBackgroundCheckUnsafe(context: Context, manual: Boolean) {
         if (!manual && !AppSettings.updateAutoCheck(context)) {
             UpdateJobs.sync(context)
             return
         }
-        removeStaleUpdate(context)
+        synchronized(lock) {
+            removeStaleUpdate(context)
+            reconcilePending(context)
+        }
         val channel = AppSettings.updateChannel(context)
         val result = runCatching { fetchOffer(context, channel) }
         val found = result.getOrNull()
         logger(context).log(
             "update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} manual=$manual " +
-                (result.exceptionOrNull()?.let { "failed: $it" } ?: "offered=${found?.update?.version ?: "none"}"),
+                (result.exceptionOrNull()?.let { "failed: ${logReason(it)}" } ?: "offered=${found?.update?.version ?: "none"}"),
         )
         val update = found?.update
         if (update == null) {
             found?.unreadableTag?.let { logger(context).log("update check: the newest release tag '$it' is not a version the app can read") }
-            offerWhenFree(context, manual = false)
+            synchronized(lock) { offerWhenFree(context, manual = false) }
             return
         }
-        synchronized(this) {
+        synchronized(lock) {
             when (planOffer(update.version, state(context), manual)) {
                 OfferPlan.OFFER_READY -> offerWhenFree(context, manual)
-                OfferPlan.WAIT_FOR_DOWNLOAD -> logger(context).log("update ${update.version}: the download is already running")
+                OfferPlan.WAIT_FOR_DOWNLOAD -> {
+                    logger(context).log("update ${update.version}: the download is already running")
+                    if (manual) toastLater(context, R.string.update_already_downloading)
+                }
+                OfferPlan.REPLACE_DOWNLOAD -> {
+                    logger(context).log("update ${update.version}: the Wi-Fi-only download is replaced by one on any network")
+                    toastLater(context, R.string.update_restarted_any_network)
+                    download(context, update, manual)
+                }
                 OfferPlan.SKIP_REJECTED -> logger(context).log("update ${update.version}: skipped, it failed the APK checks before")
-                OfferPlan.DOWNLOAD ->
-                    if (update.apkUrl == null) logger(context).log("update ${update.version}: the release has no APK to download")
-                    else startDownload(context, update, manual)
+                OfferPlan.DOWNLOAD -> download(context, update, manual)
             }
         }
+    }
+
+    /** Starts the download if the release allows it and no car session runs. A session holds the download back, so no progress notification shows during it. */
+    private fun download(context: Context, update: UpdateInfo, manual: Boolean) {
+        val url = update.apkUrl
+        if (url == null) {
+            logger(context).log("update ${update.version}: the release has no APK to download")
+            return
+        }
+        val problem = apkTargetProblem(url, update.apkSize, OWNER, REPO)
+        if (problem != null) {
+            logger(context).log("update ${update.version}: not downloaded, $problem")
+            return
+        }
+        if (isCarSessionActive(ConnectionStateHolder.snapshot)) {
+            logger(context).log("update ${update.version}: the download waits for the car session to end")
+            SessionWaiter.arm(context.applicationContext, manual)
+            return
+        }
+        guarded({ logger(context).log(it) }, "update ${update.version} download") { startDownload(context, update, manual) }
+    }
+
+    /** A toast from a background thread. Not a notification, so a car session does not hold it back. */
+    private fun toastLater(context: Context, text: Int) {
+        val app = context.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).post { toast(app, app.getString(text)) }
     }
 
     /** "Check now". [manual] true shows a toast for "up to date" and for errors. A found update opens the dialog. */
@@ -123,7 +165,7 @@ object UpdateChecker {
         Thread({
             val result = runCatching { fetchOffer(context, channel) }
             val found = result.getOrNull()
-            val shown = result.exceptionOrNull()?.let { "failed: $it" } ?: "offered=${found?.update?.version ?: "none"}"
+            val shown = result.exceptionOrNull()?.let { "failed: ${logReason(it)}" } ?: "offered=${found?.update?.version ?: "none"}"
             logger(context).log("update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} manual=$manual $shown")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 val update = found?.update
@@ -149,14 +191,15 @@ object UpdateChecker {
         val offer = chooseOffer(releases, channel, BuildConfig.VERSION_NAME, log)
             ?: return Found(null, unreadableNewestTag(releases, channel))
         check(offer.hasTarget) { "release ${offer.release.tag} has no APK and no page" }
-        return Found(UpdateInfo(offer.versionText, offer.isPreview, offer.release.htmlUrl, offer.release.apkUrl), null)
+        return Found(UpdateInfo(offer.versionText, offer.isPreview, offer.release.htmlUrl, offer.release.apkUrl, offer.release.apkSize), null)
     }
 
     private fun releasesCache(context: Context) = File(context.cacheDir, "update-releases.json")
 
     /**
-     * The release list. It sends the stored ETag as `If-None-Match`, so an unchanged list answers 304
-     * and does not count against GitHub's rate limit. The list and its ETag are stored together.
+     * The release list. It sends the stored ETag as `If-None-Match`, so an unchanged list answers 304 with no body.
+     * That saves bandwidth. It does not save rate limit: without a token, GitHub counts a 304 like any other call.
+     * The list and its ETag are stored together.
      */
     private fun getReleases(context: Context): String {
         val cache = releasesCache(context)
@@ -200,16 +243,20 @@ object UpdateChecker {
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     /**
-     * "Check now" found an update. In a car session nothing is shown: the update downloads at once
-     * (any network, the user asked) and is offered when the session ends. Otherwise a dialog asks first.
+     * "Check now" found an update. In a car session nothing is shown and nothing downloads: a toast says so, and the
+     * check runs again when the session ends (any network, the user asked). Otherwise a dialog asks first.
      */
     private fun promptUpdate(context: Context, info: UpdateInfo) {
         val activity = context as? android.app.Activity
         val inSession = isCarSessionActive(ConnectionStateHolder.snapshot)
-        if (inSession || activity == null) {
-            if (info.apkUrl == null) return
-            toast(context, context.getString(R.string.update_waits_for_car))
-            Thread({ runBackgroundCheck(context.applicationContext, manual = true) }, "UpdateChecker").start()
+        if (inSession) {
+            // No dialog, no notification and no download during a session. The check runs again when it ends.
+            toast(context, context.getString(if (info.apkUrl == null) R.string.update_found_in_session else R.string.update_waits_for_car))
+            if (info.apkUrl != null) SessionWaiter.arm(context.applicationContext, manual = true)
+            return
+        }
+        if (activity == null) {
+            if (info.apkUrl != null) Thread({ runBackgroundCheck(context.applicationContext, manual = true) }, "UpdateChecker").start()
             return
         }
         if (activity.isFinishing || activity.isDestroyed) return
@@ -248,7 +295,7 @@ object UpdateChecker {
             ReadyUpdate(it, prefs.getBoolean(KEY_READY_PREVIEW, false), prefs.getBoolean(KEY_READY_NOTIFIED, false))
         }
         val pending = prefs.getString(KEY_VERSION, null).takeIf { prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD) != NO_PENDING_DOWNLOAD }
-        return UpdateState(pending, ready, prefs.getString(KEY_REJECTED, null))
+        return UpdateState(pending, ready, prefs.getString(KEY_REJECTED, null), prefs.getBoolean(KEY_MANUAL, false))
     }
 
     // ---- the files ----
@@ -291,6 +338,8 @@ object UpdateChecker {
             logger(context).log("update ${info.version}: no storage for the download")
             return
         }
+        // A download that this one replaces (another version, or the Wi-Fi-only one that "Check now" supersedes) is removed first.
+        cancelPending(context)
         dest.delete()
         clearReady(context)
         val unmetered = downloadNetwork(manual) == DownloadNetwork.UNMETERED
@@ -313,14 +362,44 @@ object UpdateChecker {
         logger(context).log("downloading update ${info.version} id=$id network=${if (unmetered) "unmetered" else "any"}")
     }
 
+    /** (status, reason) of download [id]. (-1, 0) when DownloadManager has no such download, or cannot be asked. */
     private fun downloadStatus(context: Context, id: Long): Pair<Int, Int> =
-        context.getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id)).use { c ->
-            if (c.moveToFirst()) {
-                c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-            } else {
-                -1 to 0
+        runCatching {
+            context.getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id))?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                } else {
+                    null
+                }
             }
+        }.getOrNull() ?: (-1 to 0)
+
+    /** Removes the stored download from DownloadManager and forgets it. */
+    private fun cancelPending(context: Context) {
+        val prefs = stateStore(context)
+        val id = prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD)
+        if (id == NO_PENDING_DOWNLOAD) return
+        guarded({ logger(context).log(it) }, "removing download $id") { context.getSystemService(DownloadManager::class.java).remove(id) }
+        prefs.edit(commit = true) {
+            remove(KEY_ID)
+            remove(KEY_VERSION)
+            remove(KEY_PREVIEW)
+            remove(KEY_MANUAL)
         }
+        downloadFile(context)?.delete()
+    }
+
+    /**
+     * A completion broadcast can be lost (the app was force-stopped while the download waited). If the stored
+     * download no longer runs, handle its end now, so its version is not blocked for ever.
+     */
+    private fun reconcilePending(context: Context) {
+        val id = stateStore(context).getLong(KEY_ID, NO_PENDING_DOWNLOAD)
+        if (id == NO_PENDING_DOWNLOAD) return
+        if (downloadState(downloadStatus(context, id).first) == DownloadState.RUNNING) return
+        logger(context).log("update download $id is not running and its end was not seen: handling it now")
+        onDownloadComplete(context, id)
+    }
 
     /**
      * Runs when DownloadManager reports that any download of this app ended. Call it off the main
@@ -330,11 +409,17 @@ object UpdateChecker {
      * only if they asked for the update.
      */
     internal fun onDownloadComplete(context: Context, downloadId: Long) {
+        guarded({ logger(context).log(it) }, "update download $downloadId completion") {
+            synchronized(lock) { onDownloadCompleteLocked(context, downloadId) }
+        }
+    }
+
+    private fun onDownloadCompleteLocked(context: Context, downloadId: Long) {
         val prefs = stateStore(context)
         val pendingId = prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD)
         val file = downloadFile(context)
         val (status, reason) = if (pendingId == downloadId && pendingId != NO_PENDING_DOWNLOAD) downloadStatus(context, downloadId) else -1 to 0
-        val action = decide(downloadId, pendingId, status == DownloadManager.STATUS_SUCCESSFUL, file?.exists() == true)
+        val action = decide(downloadId, pendingId, downloadState(status), file?.exists() == true)
         if (action == InstallAction.IGNORE) return
         val version = prefs.getString(KEY_VERSION, null).orEmpty()
         val preview = prefs.getBoolean(KEY_PREVIEW, false)
@@ -356,12 +441,18 @@ object UpdateChecker {
 
     private fun verifyAndOffer(context: Context, downloaded: File, version: String, preview: Boolean, manual: Boolean) {
         val ready = readyFile(context)
+        apkSizeProblem(downloaded.length())?.let {
+            logger(context).log("update $version rejected: $it")
+            downloaded.delete()
+            if (manual) postRejected(context)
+            return
+        }
         try {
             ready.parentFile?.mkdirs()
             // Copy first, then check the private copy: nothing can change the file between the check and the install.
             downloaded.copyTo(ready, overwrite = true)
         } catch (e: java.io.IOException) {
-            logger(context).log("update $version: the APK could not be moved to private storage: $e")
+            logger(context).log("update $version: the APK could not be moved to private storage: ${logReason(e)}")
             ready.delete()
             if (manual) postDownloadFailed(context)
             return
@@ -370,7 +461,7 @@ object UpdateChecker {
         }
         val pm = context.packageManager
         val verdict = runCatching { checkApk(readApkFacts(pm, ready.path), installedFacts(pm, context.packageName)) }
-            .getOrElse { ApkVerdict.Rejected("the APK could not be read: $it") }
+            .getOrElse { ApkVerdict.Rejected("the APK could not be read: ${logReason(it)}") }
         if (verdict is ApkVerdict.Rejected) {
             ready.delete()
             stateStore(context).edit(commit = true) { putString(KEY_REJECTED, version) }
@@ -405,7 +496,7 @@ object UpdateChecker {
         val action = offerAction(manual, HopscreenApplication.inForeground, isCarSessionActive(ConnectionStateHolder.snapshot))
         logger(context).log("update ${ready.version} is ready: $action")
         when (action) {
-            OfferAction.WAIT_FOR_SESSION -> SessionWaiter.arm(context.applicationContext)
+            OfferAction.WAIT_FOR_SESSION -> SessionWaiter.arm(context.applicationContext, manual = false)
             OfferAction.OPEN_INSTALLER -> {
                 markNotified(context)
                 if (!startInstaller(context)) postDownloadFailed(context)
@@ -427,31 +518,44 @@ object UpdateChecker {
     private fun markNotified(context: Context) = stateStore(context).edit(commit = true) { putBoolean(KEY_READY_NOTIFIED, true) }
 
     /**
-     * Waits in this process for the car session to end, then offers the update. If the process ends
-     * first, the next check (the app start or the daily job) offers it, because the update is still stored as not offered.
+     * Waits in this process for the car session to end, then runs the check again ([afterSession]): it offers
+     * a stored update and starts a held-back download. If the process ends first, the next app start or daily
+     * job does the same, because the state still says "not offered".
+     *
+     * No monitor is used. The listener runs inside the monitor of [ConnectionStateHolder], so it must never wait for a
+     * lock of ours, and it does not: it only starts a thread. [arm] may hold [lock] and then takes the holder's monitor, never the reverse.
      */
     private object SessionWaiter {
-        private var listener: ((ConnectionSnapshot) -> Unit)? = null
+        private val listener = java.util.concurrent.atomic.AtomicReference<((ConnectionSnapshot) -> Unit)?>(null)
 
-        @Synchronized
-        fun arm(app: Context) {
-            if (listener != null) return
-            val l: (ConnectionSnapshot) -> Unit = { snapshot ->
-                if (!isCarSessionActive(snapshot)) {
-                    disarm()
-                    Thread({ offerWhenFree(app, manual = false) }, "UpdateOffer").start()
+        /** True once a manual request is waiting, so the check that runs after the session may download on any network. */
+        @Volatile
+        private var manualWaiting = false
+
+        fun arm(app: Context, manual: Boolean) {
+            if (manual) manualWaiting = true
+            val l = object : (ConnectionSnapshot) -> Unit {
+                override fun invoke(snapshot: ConnectionSnapshot) {
+                    if (isCarSessionActive(snapshot)) return
+                    if (!listener.compareAndSet(this, null)) return
+                    ConnectionStateHolder.removeListener(this)
+                    val asManual = manualWaiting
+                    manualWaiting = false
+                    Thread({ afterSession(app, asManual) }, "UpdateOffer").start()
                 }
             }
-            listener = l
+            if (!listener.compareAndSet(null, l)) return
             ConnectionStateHolder.addListener(l)
             // The session may have ended between the check and the listener.
             if (!isCarSessionActive(ConnectionStateHolder.snapshot)) l(ConnectionStateHolder.snapshot)
         }
+    }
 
-        @Synchronized
-        private fun disarm() {
-            listener?.let { ConnectionStateHolder.removeListener(it) }
-            listener = null
+    private fun afterSession(app: Context, manual: Boolean) {
+        if (manual || AppSettings.updateAutoCheck(app)) {
+            runBackgroundCheck(app, manual)
+        } else {
+            guarded({ logger(app).log(it) }, "update offer") { synchronized(lock) { offerWhenFree(app, manual = false) } }
         }
     }
 
@@ -463,12 +567,21 @@ object UpdateChecker {
             return false
         }
         return runCatching { context.startActivity(installIntent(context, apk)) }
-            .onFailure { logger(context).log("install: the installer did not start: $it") }
+            .onFailure { logger(context).log("install: the installer did not start: ${logReason(it)}") }
             .isSuccess
     }
 
-    /** Called from [InstallUpdateActivity], which is on screen. */
+    /**
+     * Called from [InstallUpdateActivity], which is on screen. A tap on an old notification during a car session
+     * starts no installer (it would end the app, and the session with it): the update is offered again when the session ends.
+     */
     internal fun openInstaller(context: Context) {
+        if (tapAction(isCarSessionActive(ConnectionStateHolder.snapshot)) == TapAction.WAIT_FOR_SESSION) {
+            logger(context).log("install tap during a car session: waiting for it to end")
+            synchronized(lock) { stateStore(context).edit(commit = true) { putBoolean(KEY_READY_NOTIFIED, false) } }
+            SessionWaiter.arm(context.applicationContext, manual = false)
+            return
+        }
         if (!startInstaller(context)) postDownloadFailed(context)
     }
 
@@ -479,11 +592,18 @@ object UpdateChecker {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    private fun postDownloadFailed(context: Context) =
-        post(context, context.getString(R.string.update_download_failed_title), context.getString(R.string.update_download_failed_text), null)
+    private fun postDownloadFailed(context: Context) = postNotice(context, R.string.update_download_failed_text)
 
-    private fun postRejected(context: Context) =
-        post(context, context.getString(R.string.update_download_failed_title), context.getString(R.string.update_rejected_text), null)
+    private fun postRejected(context: Context) = postNotice(context, R.string.update_rejected_text)
+
+    /** A failure notice. During a car session it is only logged: no update notification appears then. */
+    private fun postNotice(context: Context, text: Int) {
+        if (isCarSessionActive(ConnectionStateHolder.snapshot)) {
+            logger(context).log("update notice held back during a car session (text ${context.resources.getResourceEntryName(text)})")
+            return
+        }
+        post(context, context.getString(R.string.update_download_failed_title), context.getString(text), null)
+    }
 
     /** One update notification at a time: a newer state replaces the older one. */
     private fun post(context: Context, title: String, text: String, tap: PendingIntent?) {

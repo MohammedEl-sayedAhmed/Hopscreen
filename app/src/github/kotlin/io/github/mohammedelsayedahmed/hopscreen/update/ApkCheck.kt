@@ -47,10 +47,18 @@ internal fun shortDigests(digests: Set<String>): String = digests.sorted().joinT
 internal fun sha256Hex(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+/**
+ * The flags for reading an APK file. Android 10 (API 29) reads the certificates of an archive only when
+ * GET_SIGNATURES is set: with GET_SIGNING_CERTIFICATES alone, `signingInfo` is null there. Android 11
+ * and later read them for either flag. The facts come from `signingInfo` in every case. A unit test pins these flags.
+ */
+@Suppress("DEPRECATION") // GET_SIGNATURES is deprecated, and API 29 needs it.
+internal const val ARCHIVE_FLAGS = PackageManager.GET_SIGNATURES or PackageManager.GET_SIGNING_CERTIFICATES
+
 /** The facts of the APK file at [path], or null if the platform cannot read it as an APK. */
-@Suppress("DEPRECATION") // The PackageInfoFlags overloads need API 33. minSdk is 29.
+@Suppress("DEPRECATION", "PackageManagerGetSignatures") // The PackageInfoFlags overloads need API 33. minSdk is 29.
 internal fun readApkFacts(pm: PackageManager, path: String): ApkFacts? =
-    pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)?.let(::factsOf)
+    pm.getPackageArchiveInfo(path, ARCHIVE_FLAGS)?.let(::factsOf)
 
 /** The facts of the installed app [packageName]. */
 @Suppress("DEPRECATION")

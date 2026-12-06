@@ -91,6 +91,18 @@ class UpdateRulesTest {
     }
 
     @Test
+    fun `Check now replaces a Wi-Fi-only download of the same version that waits`() {
+        val waiting = idle.copy(pendingVersion = "1.0.1", pendingManual = false)
+        assertEquals(OfferPlan.REPLACE_DOWNLOAD, planOffer("1.0.1", waiting, manual = true))
+        // The background check leaves it alone.
+        assertEquals(OfferPlan.WAIT_FOR_DOWNLOAD, planOffer("1.0.1", waiting, manual = false))
+        // A download that the user already started is not started again.
+        assertEquals(OfferPlan.WAIT_FOR_DOWNLOAD, planOffer("1.0.1", idle.copy(pendingVersion = "1.0.1", pendingManual = true), manual = true))
+        // Another version is a new download (the old one is removed when it starts).
+        assertEquals(OfferPlan.DOWNLOAD, planOffer("1.0.2", waiting, manual = true))
+    }
+
+    @Test
     fun `a version that failed the APK checks is not downloaded again each day`() {
         val rejected = idle.copy(rejectedVersion = "1.0.1-preview.3")
         assertEquals(OfferPlan.SKIP_REJECTED, planOffer("1.0.1-preview.3", rejected, manual = false))
@@ -171,5 +183,77 @@ class UpdateRulesTest {
         assertNull(unreadableNewestTag(listOf(entry("nightly", draft = true), entry("v1.0.0")), UpdateChannel.STABLE))
         assertNull(unreadableNewestTag(listOf(entry("nightly", prerelease = true), entry("v1.0.0")), UpdateChannel.STABLE))
         assertEquals("nightly", unreadableNewestTag(listOf(entry("nightly", prerelease = true), entry("v1.0.0")), UpdateChannel.PREVIEW))
+    }
+
+    // ---- a tap during a car session ----
+
+    @Test
+    fun `a tap on the notification waits while a car session runs`() {
+        assertEquals(TapAction.WAIT_FOR_SESSION, tapAction(sessionActive = true))
+        assertEquals(TapAction.INSTALL, tapAction(sessionActive = false))
+    }
+
+    // ---- the download address and size ----
+
+    private val good = "https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1.0.1/Hopscreen-1.0.1.apk"
+    private fun problem(url: String, size: Long? = 23_468_590) = apkTargetProblem(url, size, "MohammedEl-sayedAhmed", "Hopscreen")
+
+    @Test
+    fun `the release asset address of this repository is allowed`() {
+        assertNull(problem(good))
+        assertNull(problem(good, size = null))
+        assertNull(problem(good, size = MAX_APK_BYTES))
+    }
+
+    @Test
+    fun `another scheme, host or path is refused`() {
+        assertEquals("the APK address is not https", problem(good.replace("https", "http")))
+        assertEquals("the APK address is not https", problem("content://downloads/my_downloads"))
+        assertEquals("the APK address is not on github.com", problem("https://example.invalid/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
+        assertEquals("the APK address is not on github.com", problem("https://github.com.evil.example/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
+        assertEquals("the APK address is not on github.com", problem("https://user@example.invalid@github.com/x"))
+        assertEquals("the APK address is not a release download of this repository", problem("https://github.com/someone/else/releases/download/v1/a.apk"))
+        assertEquals("the APK address is not a release download of this repository", problem("https://github.com/MohammedEl-sayedAhmed/Hopscreen/archive/main.zip"))
+        assertEquals("the APK address is not a valid address", problem("https://github.com/a b"))
+    }
+
+    @Test
+    fun `an asset above the size cap is refused`() {
+        assertTrue(problem(good, size = MAX_APK_BYTES + 1)!!.contains("above the cap"))
+        assertNull(apkSizeProblem(23_468_590))
+        assertNull(apkSizeProblem(MAX_APK_BYTES))
+        assertTrue(apkSizeProblem(MAX_APK_BYTES + 1)!!.contains("above the cap"))
+    }
+
+    @Test
+    fun `the asset size is read from the release list`() {
+        val body = """[{"tag_name":"v1.0.1","assets":[{"name":"SHA256SUMS.txt","size":96,"browser_download_url":"https://example.invalid/s"},
+            {"name":"Hopscreen-1.0.1.apk","size":23468590,"browser_download_url":"$good"}]},{"tag_name":"v1.0.0","assets":[]}]"""
+        val releases = parseReleases(body)
+        assertEquals(23_468_590L, releases[0].apkSize)
+        assertEquals(good, releases[0].apkUrl)
+        assertNull(releases[1].apkSize)
+    }
+
+    // ---- the log and errors ----
+
+    @Test
+    fun `the log reason holds no path and no address`() {
+        assertEquals("IOException", logReason(java.io.IOException("/data/user/0/io.example/files/updates/update.apk: open failed: ENOENT")))
+        assertEquals("FileNotFoundException", logReason(java.io.FileNotFoundException("https://api.github.com/repos/x/y/releases?per_page=50")))
+        assertEquals("IllegalStateException: HTTP 404", logReason(IllegalStateException("HTTP 404")))
+        assertEquals("IllegalArgumentException", logReason(IllegalArgumentException("Unknown URL content://downloads/my_downloads")))
+    }
+
+    @Test
+    fun `a DownloadManager error is caught and logged, so the app start does not crash`() {
+        val lines = mutableListOf<String>()
+        val result = guarded({ lines += it }, "update 1.0.1 download") {
+            throw IllegalArgumentException("Unknown URL content://downloads/my_downloads")
+        }
+        assertNull(result)
+        assertEquals(listOf("update 1.0.1 download failed: IllegalArgumentException"), lines)
+        assertEquals(5, guarded({ lines += it }, "x") { 5 })
+        assertEquals(1, lines.size)
     }
 }

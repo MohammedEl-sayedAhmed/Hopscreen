@@ -126,9 +126,13 @@ class ReleaseVersionTest {
     }
 
     @Test
-    fun `the app is lenient only where it never offers a surprise`() {
-        // The app also reads a leading v (release tags have one). The build refuses it, because a versionName has none.
-        assertNotNull(ReleaseVersion.parse("v1.0.0"))
-        assertTrue(runCatching { VersionScheme.codeOf("v1.0.0") }.isFailure)
+    fun `the app reads more shapes than the build scheme does`() {
+        // ReleaseVersion is the lenient parser. It also reads a leading v (release tags have one), trims spaces, reads leading zeros
+        // and preview 0, and has no limit of 98 on the preview number or of 99 on MINOR and PATCH. VersionScheme refuses all of these.
+        // The build refuses them, so no release has such a name. The app is not the gate for a build, only a reader of tags.
+        listOf("v1.0.0", " 1.0.0 ", "01.0.0", "1.0.1-preview.0", "1.0.1-preview.99", "1.100.0", "1.0.100").forEach { name ->
+            assertNotNull("'$name' parses in the app", ReleaseVersion.parse(name))
+            assertTrue("'$name' is refused by the build", runCatching { VersionScheme.codeOf(name) }.isFailure)
+        }
     }
 }

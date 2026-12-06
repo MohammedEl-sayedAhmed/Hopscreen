@@ -42,7 +42,13 @@ internal fun offerAction(manual: Boolean, appVisible: Boolean, sessionActive: Bo
 internal data class ReadyUpdate(val version: String, val preview: Boolean, val notified: Boolean)
 
 /** What the stored state says about an update. Versions are the tag without the leading `v`. */
-internal data class UpdateState(val pendingVersion: String?, val ready: ReadyUpdate?, val rejectedVersion: String?)
+internal data class UpdateState(
+    val pendingVersion: String?,
+    val ready: ReadyUpdate?,
+    val rejectedVersion: String?,
+    /** True if the running download was started by the user ("Check now"), so it may use any network. */
+    val pendingManual: Boolean = false,
+)
 
 internal enum class OfferPlan {
     /** The APK of this version is stored and was checked. Offer it again if it is not offered yet. */
@@ -50,6 +56,9 @@ internal enum class OfferPlan {
 
     /** A download of this version is running. */
     WAIT_FOR_DOWNLOAD,
+
+    /** A Wi-Fi-only download of this version waits, and the user asked for it now: remove it and download on any network. */
+    REPLACE_DOWNLOAD,
 
     /** This version failed the APK checks before. A background check does not download it again. */
     SKIP_REJECTED,
@@ -60,6 +69,7 @@ internal enum class OfferPlan {
 
 internal fun planOffer(offerVersion: String, state: UpdateState, manual: Boolean): OfferPlan = when {
     state.ready?.version == offerVersion -> OfferPlan.OFFER_READY
+    state.pendingVersion == offerVersion && manual && !state.pendingManual -> OfferPlan.REPLACE_DOWNLOAD
     state.pendingVersion == offerVersion -> OfferPlan.WAIT_FOR_DOWNLOAD
     state.rejectedVersion == offerVersion && !manual -> OfferPlan.SKIP_REJECTED
     else -> OfferPlan.DOWNLOAD
@@ -104,3 +114,46 @@ internal fun releaseAnswer(code: Int, sentEtag: Boolean): ReleaseAnswer = when {
     code == 304 && sentEtag -> ReleaseAnswer.UNCHANGED
     else -> ReleaseAnswer.FAILED
 }
+
+/** What a tap on "Tap to install" does. */
+internal enum class TapAction { INSTALL, WAIT_FOR_SESSION }
+
+/** An old notification can still be in the shade when a car session starts. The tap then waits, so the installer never ends the session. */
+internal fun tapAction(sessionActive: Boolean): TapAction = if (sessionActive) TapAction.WAIT_FOR_SESSION else TapAction.INSTALL
+
+/** The most that an update APK may weigh: 100 MB. The release APK is about 23 MB, so this leaves room to grow and stops a runaway file. */
+internal const val MAX_APK_BYTES = 100L * 1024 * 1024
+
+/**
+ * Why the download of [url] must not start, or null if it may. Only an `https` URL under this
+ * repository's release downloads on github.com is allowed. GitHub redirects such a URL to its asset host,
+ * and DownloadManager follows the redirect, so only the first host can be checked. A reported [size] above [MAX_APK_BYTES] is refused.
+ */
+internal fun apkTargetProblem(url: String, size: Long?, owner: String, repo: String): String? {
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return "the APK address is not a valid address"
+    if (uri.scheme != "https") return "the APK address is not https"
+    if (uri.host != "github.com") return "the APK address is not on github.com"
+    if (uri.rawPath?.startsWith("/$owner/$repo/releases/download/") != true) return "the APK address is not a release download of this repository"
+    if (size != null && size > MAX_APK_BYTES) return "the APK is $size bytes, above the cap of $MAX_APK_BYTES"
+    return null
+}
+
+/** Why a downloaded file of [length] bytes is refused, or null. */
+internal fun apkSizeProblem(length: Long): String? =
+    if (length > MAX_APK_BYTES) "the downloaded file is $length bytes, above the cap of $MAX_APK_BYTES" else null
+
+/**
+ * A short reason for the diagnostic log: the exception class, plus the message only for an [IllegalStateException]
+ * (those come from this code, such as "HTTP 404"). The message of other exceptions can hold a file path or a URL with a query, so it stays out of the log.
+ */
+internal fun logReason(error: Throwable): String =
+    if (error is IllegalStateException) "${error.javaClass.simpleName}: ${error.message}" else error.javaClass.simpleName
+
+/** Runs [block]. An error (for example, DownloadManager failing because the Download Manager app is disabled) is logged and gives null, so a background thread never ends the process. */
+internal inline fun <T> guarded(log: (String) -> Unit, what: String, block: () -> T): T? =
+    try {
+        block()
+    } catch (e: Exception) {
+        log("$what failed: ${logReason(e)}")
+        null
+    }

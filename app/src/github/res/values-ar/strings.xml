@@ -37,5 +37,8 @@
     <string name="update_ready_preview_text">نسخة المعاينة Hopscreen %1$s جاهزة. قد تحتوي على أخطاء. اضغط للتثبيت.</string>
     <string name="update_unreadable_tag">أحدث إصدار له رقم نسخة لا يستطيع التطبيق قراءته.</string>
     <string name="update_rejected_text">لم ينجح التحديث الذي تم تنزيله في فحص الأمان. تم حذفه.</string>
-    <string name="update_waits_for_car">تم العثور على تحديث. سيُعرض عند انتهاء جلسة السيارة.</string>
+    <string name="update_waits_for_car">تم العثور على تحديث. سيتم تنزيله عند انتهاء جلسة السيارة.</string>
+    <string name="update_already_downloading">التحديث قيد التنزيل بالفعل.</string>
+    <string name="update_restarted_any_network">كان التحديث ينتظر Wi-Fi. يتم تنزيله الآن عبر أي شبكة.</string>
+    <string name="update_found_in_session">تم العثور على تحديث. افتح صفحته بعد انتهاء جلسة السيارة.</string>
 </resources>

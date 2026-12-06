@@ -73,4 +73,14 @@ class ApkCheckTest {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha256Hex("abc".toByteArray()))
         assertEquals(64, ownCert.length)
     }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `the archive is read with both flags, because Android 10 reads certificates only with GET_SIGNATURES`() {
+        // Android 10 (API 29) leaves signingInfo null for an archive unless GET_SIGNATURES is set. This pins the flags: the
+        // platform call itself runs only on a device, and Android 10 is checked by this test alone.
+        assertEquals(android.content.pm.PackageManager.GET_SIGNATURES or android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES, ARCHIVE_FLAGS)
+        assertTrue(ARCHIVE_FLAGS and android.content.pm.PackageManager.GET_SIGNATURES != 0)
+        assertTrue(ARCHIVE_FLAGS and android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES != 0)
+    }
 }

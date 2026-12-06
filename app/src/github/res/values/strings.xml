@@ -37,5 +37,8 @@
     <string name="update_ready_preview_text">Hopscreen Preview %1$s is ready. It may have bugs. Tap to install.</string>
     <string name="update_unreadable_tag">The newest release has a version tag that this app cannot read.</string>
     <string name="update_rejected_text">The downloaded update did not pass the safety check. It was deleted.</string>
-    <string name="update_waits_for_car">Update found. It is offered when the car session ends.</string>
+    <string name="update_waits_for_car">Update found. It downloads when the car session ends.</string>
+    <string name="update_already_downloading">The update is already downloading.</string>
+    <string name="update_restarted_any_network">The update was waiting for Wi-Fi. Downloading it now on any network.</string>
+    <string name="update_found_in_session">An update was found. Open its page after the car session ends.</string>
 </resources>

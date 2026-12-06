@@ -30,6 +30,8 @@ internal data class ReleaseEntry(
     val htmlUrl: String,
     /** The first `.apk` asset's direct download URL, or null if the release has none attached. */
     val apkUrl: String?,
+    /** The size in bytes that GitHub reports for the APK asset, or null if it did not say. */
+    val apkSize: Long? = null,
 )
 
 /** A release the check offers, with its parsed version. */
@@ -58,17 +60,20 @@ private fun parseRelease(json: JSONObject): ReleaseEntry? {
         prerelease = json.optBoolean("prerelease", false),
         htmlUrl = json.optString("html_url", ""),
         apkUrl = apkAssetUrl(json),
+        apkSize = apkAsset(json)?.optLong("size", -1L)?.takeIf { it >= 0 },
     )
 }
 
-private fun apkAssetUrl(release: JSONObject): String? {
+private fun apkAsset(release: JSONObject): JSONObject? {
     val assets = release.optJSONArray("assets") ?: return null
     for (i in 0 until assets.length()) {
         val asset = assets.optJSONObject(i) ?: continue
-        if (asset.optString("name", "").endsWith(".apk")) return asset.optString("browser_download_url", "").ifEmpty { null }
+        if (asset.optString("name", "").endsWith(".apk")) return asset
     }
     return null
 }
+
+private fun apkAssetUrl(release: JSONObject): String? = apkAsset(release)?.optString("browser_download_url", "")?.ifEmpty { null }
 
 /**
  * The release to offer, or null for no update. This is the one place for the not-newer rule. A draft
