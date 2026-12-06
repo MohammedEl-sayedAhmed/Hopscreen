@@ -18,17 +18,22 @@ Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed
 Needs JDK 17 and the Android SDK (platform 36, build-tools 36.0.0).
 
 ```bash
-# build the debug APK and run the unit tests (the same command as CI)
-./gradlew assembleDebug testDebugUnitTest
+# build both flavors and run their unit tests (the same command as CI)
+./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest
 
-# unit tests only
-./gradlew testDebugUnitTest
+# check the merged manifests of both flavors (run it after the build above)
+python3 .github/scripts/check_manifests.py
+
+# unit tests of one flavor
+./gradlew testGithubDebugUnitTest
 
 # install on a connected phone
-./gradlew installDebug
+./gradlew installGithubDebug
 ```
 
-The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. A cold build takes about 7 minutes.
+The app has two flavors, `github` and `play`, with the same app ID (AgDR-0011). `github` has the in-app update from GitHub Releases. `play` has no update code at all. A release or a preview builds `github` only.
+
+The debug APK of the `github` flavor lands in `app/build/outputs/apk/github/debug/app-github-debug.apk`. A cold build takes about 7 minutes.
 
 The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCode` is MAJOR * 1,000,000 + MINOR * 10,000 + PATCH * 100 + N, computed by the build: N is 99 for a release and 1 to 98 for a nightly preview (AgDR-0009, which updates AgDR-0006). Keep MINOR and PATCH below 100.
 
@@ -44,9 +49,11 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   service/                 foreground service that holds the link
   settings/  ui/           preferences and Compose screens
   diagnostics/             log file, developer tools
-  update/                  self-update from GitHub Releases
 app/src/main/assets/aa/    Android Auto head-unit certificate and key (see PROVENANCE.md)
-app/src/test/kotlin/       unit tests
+app/src/github/            only the github flavor: self-update from GitHub Releases (update/, the Updates screen, its manifest entries, strings and settings)
+app/src/play/              only the play flavor: AppUpdates, a seam that does nothing
+app/src/test/kotlin/       unit tests of both flavors
+app/src/testGithub/kotlin/ unit tests of the update code
 docs/CarbitLink-Protocol.md  protocol notes
 ```
 
@@ -62,6 +69,7 @@ docs/CarbitLink-Protocol.md  protocol notes
 
 ## Traps
 
+- **Update code goes in `src/github`, never in `src/main`.** The shared code calls only the members of `AppUpdates`: `src/github` has the real object and `src/play` has one with the same name that does nothing. A new update class, string or manifest entry in `src/main` would reach the Play build. `.github/scripts/check_manifests.py` fails CI when the play manifest has an update piece.
 - **Roles are easy to mix up.** Toward the car, the phone is the USB accessory and the head unit is the USB host. Toward Android Auto, the app is the head unit.
 - **The wire formats were reverse-engineered.** Byte layouts, delays, and retry counts in `link/` and `aa/` come from captures of real head units. Do not "clean up" a timing or a byte value without a capture that shows the change is safe.
 - **Unit tests cannot replace a car.** A change to `link/`, `aa/`, `video/`, or `wireless/` needs a test on a real head unit before release.

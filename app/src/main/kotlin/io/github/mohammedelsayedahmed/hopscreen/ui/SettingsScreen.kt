@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -50,11 +49,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
-import io.github.mohammedelsayedahmed.hopscreen.update.UpdateChecker
+import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
 /** Page with a back arrow and a large title, as in the phone's own settings; Settings, Help, About and Nearby cars share it. */
 @Composable
@@ -83,18 +81,12 @@ fun SubScreen(title: String, name: String, onBack: () -> Unit, content: @Composa
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit) {
-    val context = LocalContext.current
     SubScreen(stringResource(R.string.settings), "settings", onBack) {
         WirelessCarGroup()
         GroupLabel(stringResource(R.string.settings_group_app))
         DashGroup {
-            SettingsRow(
-                "settings.check_updates",
-                rememberVectorPainter(Icons.Rounded.Refresh),
-                stringResource(R.string.settings_updates),
-                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-            ) { UpdateChecker.checkNow(context, manual = true) }
-            RowDivider()
+            // The "Check for updates" row exists only in the GitHub flavor (AppUpdates).
+            AppUpdates.SettingsRow()
             SettingsRow("settings.help", painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
             RowDivider()
             SettingsRow("settings.about", rememberVectorPainter(Icons.Outlined.Info), stringResource(R.string.settings_about), onClick = onAbout)

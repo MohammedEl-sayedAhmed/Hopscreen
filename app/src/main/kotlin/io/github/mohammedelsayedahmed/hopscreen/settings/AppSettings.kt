@@ -1,6 +1,5 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
-import io.github.mohammedelsayedahmed.hopscreen.update.UpdateChannel
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
 import androidx.core.content.edit
@@ -50,7 +49,8 @@ object AppSettings {
         "aa_audio_route" to DEFAULT_AUDIO_ROUTE,
     )
 
-    private fun prefs(context: Context) =
+    /** Internal so that the update settings of the GitHub flavor (settings/UpdateSettings.kt) can read it. */
+    internal fun prefs(context: Context) =
         PreferenceManager.getDefaultSharedPreferences(context)
 
     fun setupComplete(context: Context): Boolean = prefs(context).getBoolean("setup_complete", false)
@@ -219,15 +219,6 @@ object AppSettings {
             "bt_preferred" -> AaAudioRoute.BT_PREFERRED
             else -> AaAudioRoute.PHONE_DIRECT
         }
-
-    fun updateAutoCheck(context: Context): Boolean =
-        prefs(context).getBoolean("update_auto_check", true)
-
-    /** Which builds the update check offers. Stable until the user picks another channel. */
-    internal fun updateChannel(context: Context): UpdateChannel =
-        UpdateChannel.fromStored(prefs(context).getString(UpdateChannel.KEY, null))
-
-    internal fun setUpdateChannel(context: Context, channel: UpdateChannel) = putString(context, UpdateChannel.KEY, channel.stored)
 
     /**
      * Keys that change what Android Auto is asked for. A running session has no way to change them

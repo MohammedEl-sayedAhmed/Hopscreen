@@ -2,6 +2,8 @@ package io.github.mohammedelsayedahmed.hopscreen.update
 
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.settings.FakeSharedPreferences
+import io.github.mohammedelsayedahmed.hopscreen.settings.setUpdateChannel
+import io.github.mohammedelsayedahmed.hopscreen.settings.updateChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

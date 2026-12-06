@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the GitHub flavor: the in-app update (AgDR-0011). -->
+<resources>
+    <string name="settings_advanced_body">الصورة والصوت والتحديثات</string>
+
+    <string name="settings_updates">البحث عن تحديثات</string>
+    <string name="adv_updates">التحديثات</string>
+    <string name="adv_updates_body">البحث عن تحديثات</string>
+    <string name="adv_check_auto">البحث تلقائيًا</string>
+    <string name="adv_check_auto_body">مرة عند كل فتح للتطبيق. ينبّهك فقط عند وجود إصدار أحدث.</string>
+    <string name="adv_check_now">ابحث الآن</string>
+    <string name="adv_check_now_body">يبحث عن إصدار أحدث الآن.</string>
+    <string name="adv_update_channel">قناة التحديث</string>
+    <string name="update_channel_stable">مستقرة</string>
+    <string name="update_channel_stable_body">الإصدارات المختبرة فقط.</string>
+    <string name="update_channel_preview">معاينة</string>
+    <string name="update_channel_preview_body">تعرض أيضًا أحدث نسخة معاينة. قد تحتوي على أخطاء.</string>
+    <string name="update_channel_note">العودة إلى المستقرة تُبقي نسخة المعاينة حتى يصدر إصدار مستقر أحدث.</string>
+    <string name="update_channel_cancel">إلغاء</string>
+    <string name="update_title">تحديث متاح: %1$s</string>
+    <string name="update_preview_title">نسخة المعاينة %1$s متاحة</string>
+    <string name="update_message">هل تريد التنزيل والتثبيت الآن؟</string>
+    <string name="update_preview_message">هذه نسخة معاينة وقد تحتوي على أخطاء. هل تريد التنزيل والتثبيت الآن؟</string>
+    <string name="update_no_apk">لا يوجد ملف APK مرفق بهذا الإصدار. سيتم فتح صفحته على GitHub بدلًا من ذلك.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_check_failed_plain">تعذّر البحث عن تحديث</string>
+    <string name="update_check_failed">تعذّر البحث عن تحديث: %1$s</string>
+    <string name="update_up_to_date">أنت تستخدم أحدث إصدار بالفعل</string>
+    <string name="update_downloading">جارٍ تنزيل تحديث Hopscreen</string>
+    <string name="update_notify_text">اضغط للتنزيل والتثبيت</string>
+    <string name="update_downloaded_title">تم تنزيل التحديث</string>
+    <string name="update_downloaded_text">تم تنزيل Hopscreen %1$s. اضغط للتثبيت.</string>
+    <string name="update_download_failed_title">فشل تنزيل التحديث</string>
+    <string name="update_download_failed_text">افتح Hopscreen وحاول مرة أخرى.</string>
+    <string name="update_notification_channel">تحديثات التطبيق</string>
+</resources>

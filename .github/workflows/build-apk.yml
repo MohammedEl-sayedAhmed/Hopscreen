@@ -117,13 +117,14 @@ jobs:
 
       # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
       # A preview takes its name, and with it N and the version code, from -PpreviewVersion (AgDR-0009).
+      # Releases and previews build the github flavor only (AgDR-0011). The play flavor is built and tested by Android CI.
       - name: Run the unit tests and build the release APK
         run: |
           args=()
           if [ "$PREVIEW" = true ]; then
             args+=("-PpreviewVersion=$VERSION")
           fi
-          ./gradlew testDebugUnitTest assembleRelease "${args[@]}" --no-daemon
+          ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon
 
       - name: Check the version in the APK
         run: python3 .github/scripts/release.py check-built --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -131,8 +132,8 @@ jobs:
       - name: Name the APK and list its SHA-256
         run: |
           mkdir -p "$OUT"
-          set -- app/build/outputs/apk/release/*.apk
-          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/release, found $#."; exit 1; }
+          set -- app/build/outputs/apk/github/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/github/release, found $#."; exit 1; }
           name="Hopscreen-$VERSION.apk"
           [ "$PUBLISH" = true ] || name="Hopscreen-$VERSION-unsigned.apk"
           cp "$1" "$OUT/$name"

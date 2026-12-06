@@ -88,6 +88,16 @@ android {
         buildConfigField("String", "BUILD_LABEL", buildLabelLiteral())
     }
 
+    // Two ways to distribute the same app (docs/agdr/AgDR-0011-github-and-play-flavors.md). Same applicationId and
+    // same version for both. The GitHub flavor updates itself from GitHub Releases: its update code is in
+    // src/github. The Play flavor has no update code at all, because Google Play updates the app: src/play only
+    // holds a seam that does nothing. Releases and previews build the GitHub flavor.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") { dimension = "distribution" }
+        create("play") { dimension = "distribution" }
+    }
+
     sourceSets {
         // The unit tests compile the version scheme from buildSrc, the file that the build runs.
         getByName("test").kotlin.directories.add("../buildSrc/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/versioning")

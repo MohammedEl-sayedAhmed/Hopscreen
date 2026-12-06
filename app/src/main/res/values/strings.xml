@@ -78,7 +78,6 @@
     <string name="nearby_permission_body">Hopscreen needs Nearby devices to find your car.</string>
     <string name="settings_wireless_car">Wireless car</string>
     <string name="settings_forget">Forget</string>
-    <string name="settings_updates">Check for updates</string>
     <string name="settings_about">About</string>
     <string name="settings_advanced">Advanced</string>
     <string name="help_blank_q">The car screen shows nothing</string>
@@ -114,7 +113,7 @@
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="settings_group_app">App</string>
     <string name="settings_group_experts">For experts</string>
-    <string name="settings_advanced_body">Picture, sound and updates</string>
+    <string name="settings_advanced_body">Picture and sound</string>
     <string name="settings_version">Version %1$s</string>
     <string name="about_build">Commit %1$s</string>
     <string name="about_build_label">Commit %1$s · %2$s</string>
@@ -129,8 +128,6 @@
     <string name="adv_car_picture_body">Size, fit and text size on the car screen</string>
     <string name="adv_sound">Sound and mic</string>
     <string name="adv_sound_body">Where voice and music play</string>
-    <string name="adv_updates">Updates</string>
-    <string name="adv_updates_body">Update checks</string>
     <string name="adv_dev">Developer tools</string>
     <string name="adv_dev_body">Logs and test settings</string>
     <string name="adv_auto">Auto</string>
@@ -169,37 +166,6 @@
     <string name="adv_route_bt_body">Uses a connected Bluetooth device. If none, the phone.</string>
     <string name="adv_route_device">Phone speaker and mic</string>
     <string name="adv_route_device_body">Always the phone’s own speaker and mic.</string>
-
-    <string name="adv_check_auto">Check automatically</string>
-    <string name="adv_check_auto_body">Once each time the app opens. Tells you only when a newer version exists.</string>
-    <string name="adv_check_now">Check now</string>
-    <string name="adv_check_now_body">Looks for a newer version now.</string>
-
-    <string name="adv_update_channel">Update channel</string>
-    <string name="update_channel_stable">Stable</string>
-    <string name="update_channel_stable_body">Tested releases only.</string>
-    <string name="update_channel_preview">Preview</string>
-    <string name="update_channel_preview_body">Also offers the newest preview. It may have bugs.</string>
-    <string name="update_channel_note">Going back to Stable keeps the preview until a newer stable release.</string>
-    <string name="update_channel_cancel">Cancel</string>
-
-    <string name="update_title">Update available: %1$s</string>
-    <string name="update_preview_title">Preview %1$s is available</string>
-    <string name="update_message">Download and install now?</string>
-    <string name="update_preview_message">This is a preview build. It may have bugs. Download and install now?</string>
-    <string name="update_no_apk">No APK attached to this release. Opening its GitHub page instead.</string>
-    <string name="update_download">Download</string>
-    <string name="update_later">Later</string>
-    <string name="update_check_failed_plain">Update check failed</string>
-    <string name="update_check_failed">Update check failed: %1$s</string>
-    <string name="update_up_to_date">Already on the latest release</string>
-    <string name="update_downloading">Downloading Hopscreen update</string>
-    <string name="update_notify_text">Tap to download and install</string>
-    <string name="update_downloaded_title">Update downloaded</string>
-    <string name="update_downloaded_text">Hopscreen %1$s is downloaded. Tap to install.</string>
-    <string name="update_download_failed_title">Update download failed</string>
-    <string name="update_download_failed_text">Open Hopscreen to try again.</string>
-    <string name="update_notification_channel">App updates</string>
 
     <string name="profiles_title">Car profiles</string>
     <string name="profiles_save_new">+ Save current settings as…</string>
