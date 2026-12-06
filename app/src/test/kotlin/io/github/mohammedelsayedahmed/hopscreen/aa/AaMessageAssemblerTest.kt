@@ -9,6 +9,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Made-up frames in the real shapes of the car log in #83: video on channel 3, playback status on channel 13. */
@@ -175,5 +176,63 @@ class AaMessageAssemblerTest {
         assertNull(limiter.report(900))
         assertEquals(2, limiter.report(1_000))
         assertEquals(0, limiter.report(2_500))
+    }
+
+    @Test
+    fun `a frame that would pass the byte limit is not written`() {
+        val a = AaMessageAssembler(maxBytes = 25)
+        a.feed(video, FRAME_FIRST, bytes(1, 20))
+        val over = a.feed(video, FRAME_MIDDLE, bytes(2, 6))
+        assertEquals(DropReason.TOO_MANY_BYTES, over.drops.single().reason)
+        assertEquals(26, over.drops.single().bytes)
+        assertEquals(0, a.openByteCount)
+    }
+
+    @Test
+    fun `the largest open message is dropped when all open messages pass the total budget`() {
+        val a = AaMessageAssembler(maxBytes = 100, maxTotalBytes = 30)
+        a.feed(video, FRAME_FIRST, bytes(1, 12))
+        a.feed(status, FRAME_FIRST, bytes(5, 8))
+        a.feed(5, FRAME_FIRST, bytes(6, 8))
+        assertEquals(28, a.openByteCount)
+
+        val result = a.feed(status, FRAME_MIDDLE, bytes(7, 5))
+        val drop = result.drops.single()
+        assertEquals(DropReason.TOTAL_BYTE_BUDGET, drop.reason)
+        assertEquals(video, drop.channelId)
+        assertEquals(12, drop.bytes)
+        assertEquals(21, a.openByteCount)
+
+        // The other two messages are whole. The dropped video message leaves an orphan tail.
+        val done = a.feed(status, FRAME_LAST, bytes(8, 2)).message
+        assertArrayEquals(bytes(5, 8) + bytes(7, 5) + bytes(8, 2), done!!.payload)
+        assertEquals(DropReason.ORPHAN_CONTINUATION, a.feed(video, FRAME_LAST, bytes(3, 4)).drops.single().reason)
+        assertArrayEquals(bytes(6, 8) + bytes(9, 1), a.feed(5, FRAME_LAST, bytes(9, 1)).message!!.payload)
+    }
+
+    @Test
+    fun `the message of the current frame is dropped when it is the largest`() {
+        val a = AaMessageAssembler(maxBytes = 100, maxTotalBytes = 30)
+        a.feed(status, FRAME_FIRST, bytes(5, 8))
+        a.feed(video, FRAME_FIRST, bytes(1, 15))
+        val result = a.feed(video, FRAME_MIDDLE, bytes(2, 10))
+        assertEquals(DropReason.TOTAL_BYTE_BUDGET, result.drops.single().reason)
+        assertEquals(video, result.drops.single().channelId)
+        assertNull(result.message)
+        assertEquals(8, a.openByteCount)
+    }
+
+    @Test
+    fun `256 channels with open messages never hold more than the total budget`() {
+        val a = AaMessageAssembler(maxBytes = 1_000, maxTotalBytes = 5_000)
+        var drops = 0
+        for (round in 0 until 3) {
+            for (channel in 0 until 256) {
+                val type = if (round == 0) FRAME_FIRST else FRAME_MIDDLE
+                drops += a.feed(channel, type, bytes(channel, 400)).drops.size
+                assertTrue("open bytes ${a.openByteCount}", a.openByteCount <= 5_000)
+            }
+        }
+        assertTrue(drops > 0)
     }
 }
