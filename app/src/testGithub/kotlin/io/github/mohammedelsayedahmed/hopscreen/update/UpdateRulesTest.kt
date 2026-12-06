@@ -92,7 +92,7 @@ class UpdateRulesTest {
 
     @Test
     fun `Check now replaces a Wi-Fi-only download of the same version that waits`() {
-        val waiting = idle.copy(pendingVersion = "1.0.1", pendingManual = false)
+        val waiting = idle.copy(pendingVersion = "1.0.1", pendingManual = false, pendingState = DownloadState.WAITING)
         assertEquals(OfferPlan.REPLACE_DOWNLOAD, planOffer("1.0.1", waiting, manual = true))
         // The background check leaves it alone.
         assertEquals(OfferPlan.WAIT_FOR_DOWNLOAD, planOffer("1.0.1", waiting, manual = false))
@@ -100,6 +100,24 @@ class UpdateRulesTest {
         assertEquals(OfferPlan.WAIT_FOR_DOWNLOAD, planOffer("1.0.1", idle.copy(pendingVersion = "1.0.1", pendingManual = true), manual = true))
         // Another version is a new download (the old one is removed when it starts).
         assertEquals(OfferPlan.DOWNLOAD, planOffer("1.0.2", waiting, manual = true))
+    }
+
+    @Test
+    fun `a download that transfers data is never restarted by Check now`() {
+        // The status of the stored download decides. Queued and paused wait for Wi-Fi. Running moves data.
+        for (state in DownloadState.entries) {
+            val pending = idle.copy(pendingVersion = "1.0.1", pendingManual = false, pendingState = state)
+            val expected = if (state == DownloadState.WAITING) OfferPlan.REPLACE_DOWNLOAD else OfferPlan.WAIT_FOR_DOWNLOAD
+            assertEquals(state.name, expected, planOffer("1.0.1", pending, manual = true))
+            assertEquals(state.name, OfferPlan.WAIT_FOR_DOWNLOAD, planOffer("1.0.1", pending, manual = false))
+        }
+    }
+
+    @Test
+    fun `a version rejected for its size is not downloaded again each day`() {
+        assertTrue(apkSizeProblem(MAX_APK_BYTES + 1) != null)
+        val rejected = idle.copy(rejectedVersion = "1.0.1")
+        assertEquals(OfferPlan.SKIP_REJECTED, planOffer("1.0.1", rejected, manual = false))
     }
 
     @Test
@@ -215,6 +233,28 @@ class UpdateRulesTest {
         assertEquals("the APK address is not a release download of this repository", problem("https://github.com/someone/else/releases/download/v1/a.apk"))
         assertEquals("the APK address is not a release download of this repository", problem("https://github.com/MohammedEl-sayedAhmed/Hopscreen/archive/main.zip"))
         assertEquals("the APK address is not a valid address", problem("https://github.com/a b"))
+    }
+
+    @Test
+    fun `a dot segment is refused, plain or percent-encoded`() {
+        val base = "https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases/download"
+        for (path in listOf("../../../../other/repo/releases/download/v1/a.apk", "%2e%2e/%2E%2e/x/a.apk", ".%2e/a.apk", "%2E./a.apk", "./a.apk", "%2e/a.apk", "v1/../../a.apk")) {
+            assertEquals(path, "the APK address has a dot segment", problem("$base/$path"))
+        }
+        // A path that only looks like it climbs but is a plain name is fine.
+        assertNull(problem("$base/v1.0.1/Hopscreen..apk"))
+        assertNull(problem("$base/v1.0.1/.hidden.apk"))
+    }
+
+    @Test
+    fun `an encoded separator, a user name and a port are refused`() {
+        val base = "https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases/download"
+        assertEquals("the APK address has an encoded separator", problem("$base/v1%2F..%2Fa.apk"))
+        assertEquals("the APK address has an encoded separator", problem("$base/v1%5Ca.apk"))
+        assertEquals("the APK address has a user name or a port", problem("https://user@github.com/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
+        assertEquals("the APK address has a user name or a port", problem("https://github.com:8443/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
+        assertNull(problem("https://github.com:443/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
+        assertEquals("the APK address is not on github.com", problem("https://github.com.evil/MohammedEl-sayedAhmed/Hopscreen/releases/download/v1/a.apk"))
     }
 
     @Test

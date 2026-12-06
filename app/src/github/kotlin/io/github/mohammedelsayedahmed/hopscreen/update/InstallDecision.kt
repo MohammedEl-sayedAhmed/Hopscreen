@@ -15,11 +15,27 @@ internal enum class InstallAction {
 }
 
 /** DownloadManager's status of one download, reduced to what the update flow needs. */
-internal enum class DownloadState { RUNNING, SUCCESSFUL, FAILED, UNKNOWN }
+internal enum class DownloadState {
+    /** Transferring data. */
+    RUNNING,
 
-/** [status] is a `DownloadManager.STATUS_*` value, or -1 when DownloadManager has no such download. */
-internal fun downloadState(status: Int): DownloadState = when (status) {
-    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> DownloadState.RUNNING
+    /** Queued or paused, for example while it waits for an unmetered network. */
+    WAITING,
+    SUCCESSFUL,
+    FAILED,
+
+    /** DownloadManager has no such download. */
+    UNKNOWN,
+
+    /** The question to DownloadManager failed. Nothing is known, so nothing may change. */
+    QUERY_FAILED,
+}
+
+/** [status] is a `DownloadManager.STATUS_*` value, -1 when DownloadManager has no such download, or null when the query failed. */
+internal fun downloadState(status: Int?): DownloadState = when (status) {
+    null -> DownloadState.QUERY_FAILED
+    DownloadManager.STATUS_RUNNING -> DownloadState.RUNNING
+    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> DownloadState.WAITING
     DownloadManager.STATUS_SUCCESSFUL -> DownloadState.SUCCESSFUL
     DownloadManager.STATUS_FAILED -> DownloadState.FAILED
     else -> DownloadState.UNKNOWN
@@ -30,11 +46,11 @@ internal const val NO_PENDING_DOWNLOAD = -1L
 
 /**
  * The receiver is exported, so any app can send a completion broadcast. It counts only when the id is the
- * pending one and DownloadManager says the download ended: a broadcast for a download that still runs changes nothing.
+ * pending one and DownloadManager says the download ended: a broadcast for a download that still runs, or a failed question to DownloadManager, changes nothing.
  */
 internal fun decide(downloadId: Long, pendingId: Long, state: DownloadState, fileExists: Boolean): InstallAction = when {
     pendingId == NO_PENDING_DOWNLOAD || downloadId != pendingId -> InstallAction.IGNORE
-    state == DownloadState.RUNNING -> InstallAction.IGNORE
+    state == DownloadState.RUNNING || state == DownloadState.WAITING || state == DownloadState.QUERY_FAILED -> InstallAction.IGNORE
     state != DownloadState.SUCCESSFUL || !fileExists -> InstallAction.NOTIFY_FAILED
     else -> InstallAction.VERIFY
 }

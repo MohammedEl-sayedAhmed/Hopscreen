@@ -57,7 +57,7 @@ class UpdateJobService : JobService() {
             try {
                 UpdateChecker.runBackgroundCheck(app)
             } catch (e: Throwable) {
-                DiagnosticLogger(app, "update-job").log("daily update job failed: $e")
+                DiagnosticLogger(app, "update-job").log("daily update job failed: ${logReason(e)}")
             } finally {
                 jobFinished(params, false)
             }

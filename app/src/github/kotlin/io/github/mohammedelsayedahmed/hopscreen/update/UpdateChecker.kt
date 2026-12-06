@@ -116,7 +116,11 @@ object UpdateChecker {
             return
         }
         synchronized(lock) {
-            when (planOffer(update.version, state(context), manual)) {
+            val stored = state(context)
+            // Only a download that waits (queued or paused) may be replaced. A query that fails counts as a download that runs.
+            val withStatus = if (stored.pendingVersion == null) stored
+            else stored.copy(pendingState = downloadState(downloadStatus(context, storedId(context))?.first).let { if (it == DownloadState.WAITING) it else DownloadState.RUNNING })
+            when (planOffer(update.version, withStatus, manual)) {
                 OfferPlan.OFFER_READY -> offerWhenFree(context, manual)
                 OfferPlan.WAIT_FOR_DOWNLOAD -> {
                     logger(context).log("update ${update.version}: the download is already running")
@@ -124,8 +128,8 @@ object UpdateChecker {
                 }
                 OfferPlan.REPLACE_DOWNLOAD -> {
                     logger(context).log("update ${update.version}: the Wi-Fi-only download is replaced by one on any network")
-                    toastLater(context, R.string.update_restarted_any_network)
-                    download(context, update, manual)
+                    // The toast comes after the new download started: a session or an address problem can still stop it.
+                    if (download(context, update, manual)) toastLater(context, R.string.update_restarted_any_network)
                 }
                 OfferPlan.SKIP_REJECTED -> logger(context).log("update ${update.version}: skipped, it failed the APK checks before")
                 OfferPlan.DOWNLOAD -> download(context, update, manual)
@@ -134,23 +138,23 @@ object UpdateChecker {
     }
 
     /** Starts the download if the release allows it and no car session runs. A session holds the download back, so no progress notification shows during it. */
-    private fun download(context: Context, update: UpdateInfo, manual: Boolean) {
+    private fun download(context: Context, update: UpdateInfo, manual: Boolean): Boolean {
         val url = update.apkUrl
         if (url == null) {
             logger(context).log("update ${update.version}: the release has no APK to download")
-            return
+            return false
         }
         val problem = apkTargetProblem(url, update.apkSize, OWNER, REPO)
         if (problem != null) {
             logger(context).log("update ${update.version}: not downloaded, $problem")
-            return
+            return false
         }
         if (isCarSessionActive(ConnectionStateHolder.snapshot)) {
             logger(context).log("update ${update.version}: the download waits for the car session to end")
             SessionWaiter.arm(context.applicationContext, manual)
-            return
+            return false
         }
-        guarded({ logger(context).log(it) }, "update ${update.version} download") { startDownload(context, update, manual) }
+        return guarded({ logger(context).log(it) }, "update ${update.version} download") { startDownload(context, update, manual) } == true
     }
 
     /** A toast from a background thread. Not a notification, so a car session does not hold it back. */
@@ -331,12 +335,12 @@ object UpdateChecker {
      * download id. A background download waits for an unmetered network. [UpdateInstallReceiver] (a
      * manifest receiver) calls [onDownloadComplete] when the download ends.
      */
-    private fun startDownload(context: Context, info: UpdateInfo, manual: Boolean) {
-        val apkUrl = info.apkUrl ?: return
+    private fun startDownload(context: Context, info: UpdateInfo, manual: Boolean): Boolean {
+        val apkUrl = info.apkUrl ?: return false
         val dest = downloadFile(context)?.apply { parentFile?.mkdirs() }
         if (dest == null) {
             logger(context).log("update ${info.version}: no storage for the download")
-            return
+            return false
         }
         // A download that this one replaces (another version, or the Wi-Fi-only one that "Check now" supersedes) is removed first.
         cancelPending(context)
@@ -360,19 +364,25 @@ object UpdateChecker {
             putBoolean(KEY_MANUAL, manual)
         }
         logger(context).log("downloading update ${info.version} id=$id network=${if (unmetered) "unmetered" else "any"}")
+        return true
     }
 
-    /** (status, reason) of download [id]. (-1, 0) when DownloadManager has no such download, or cannot be asked. */
-    private fun downloadStatus(context: Context, id: Long): Pair<Int, Int> =
+    private fun storedId(context: Context) = stateStore(context).getLong(KEY_ID, NO_PENDING_DOWNLOAD)
+
+    /**
+     * (status, reason) of download [id]. (-1, 0) when DownloadManager answers and has no such download. Null when the
+     * question failed (an error, or no answer), which is not the same: then nothing is known and nothing may be changed.
+     */
+    private fun downloadStatus(context: Context, id: Long): Pair<Int, Int>? =
         runCatching {
             context.getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id))?.use { c ->
                 if (c.moveToFirst()) {
                     c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                 } else {
-                    null
+                    -1 to 0
                 }
             }
-        }.getOrNull() ?: (-1 to 0)
+        }.getOrNull()
 
     /** Removes the stored download from DownloadManager and forgets it. */
     private fun cancelPending(context: Context) {
@@ -396,7 +406,12 @@ object UpdateChecker {
     private fun reconcilePending(context: Context) {
         val id = stateStore(context).getLong(KEY_ID, NO_PENDING_DOWNLOAD)
         if (id == NO_PENDING_DOWNLOAD) return
-        if (downloadState(downloadStatus(context, id).first) == DownloadState.RUNNING) return
+        val state = downloadState(downloadStatus(context, id)?.first)
+        if (state == DownloadState.RUNNING || state == DownloadState.WAITING) return
+        if (state == DownloadState.QUERY_FAILED) {
+            logger(context).log("update download $id: DownloadManager could not be asked, the state and the partial file stay")
+            return
+        }
         logger(context).log("update download $id is not running and its end was not seen: handling it now")
         onDownloadComplete(context, id)
     }
@@ -418,7 +433,8 @@ object UpdateChecker {
         val prefs = stateStore(context)
         val pendingId = prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD)
         val file = downloadFile(context)
-        val (status, reason) = if (pendingId == downloadId && pendingId != NO_PENDING_DOWNLOAD) downloadStatus(context, downloadId) else -1 to 0
+        val answer = if (pendingId == downloadId && pendingId != NO_PENDING_DOWNLOAD) downloadStatus(context, downloadId) else -1 to 0
+        val (status, reason) = answer ?: (null to 0)
         val action = decide(downloadId, pendingId, downloadState(status), file?.exists() == true)
         if (action == InstallAction.IGNORE) return
         val version = prefs.getString(KEY_VERSION, null).orEmpty()
@@ -442,9 +458,8 @@ object UpdateChecker {
     private fun verifyAndOffer(context: Context, downloaded: File, version: String, preview: Boolean, manual: Boolean) {
         val ready = readyFile(context)
         apkSizeProblem(downloaded.length())?.let {
-            logger(context).log("update $version rejected: $it")
             downloaded.delete()
-            if (manual) postRejected(context)
+            rejectVersion(context, version, it, manual)
             return
         }
         try {
@@ -459,14 +474,18 @@ object UpdateChecker {
         } finally {
             downloaded.delete()
         }
+        // The cap also holds on the private copy, the bytes that are read and installed.
+        apkSizeProblem(ready.length())?.let {
+            ready.delete()
+            rejectVersion(context, version, it, manual)
+            return
+        }
         val pm = context.packageManager
         val verdict = runCatching { checkApk(readApkFacts(pm, ready.path), installedFacts(pm, context.packageName)) }
             .getOrElse { ApkVerdict.Rejected("the APK could not be read: ${logReason(it)}") }
         if (verdict is ApkVerdict.Rejected) {
             ready.delete()
-            stateStore(context).edit(commit = true) { putString(KEY_REJECTED, version) }
-            logger(context).log("update $version rejected: ${verdict.reason}")
-            if (manual) postRejected(context)
+            rejectVersion(context, version, verdict.reason, manual)
             return
         }
         logger(context).log("update $version passed the APK checks (package, version code, signing certificate)")
@@ -477,6 +496,13 @@ object UpdateChecker {
             remove(KEY_REJECTED)
         }
         offerWhenFree(context, manual)
+    }
+
+    /** Stores [version] as rejected, so the daily job does not download it again each day, and tells the user if they asked for it. */
+    private fun rejectVersion(context: Context, version: String, reason: String, manual: Boolean) {
+        stateStore(context).edit(commit = true) { putString(KEY_REJECTED, version) }
+        logger(context).log("update $version rejected: $reason")
+        if (manual) postRejected(context)
     }
 
     // ---- the offer ----
@@ -578,7 +604,8 @@ object UpdateChecker {
     internal fun openInstaller(context: Context) {
         if (tapAction(isCarSessionActive(ConnectionStateHolder.snapshot)) == TapAction.WAIT_FOR_SESSION) {
             logger(context).log("install tap during a car session: waiting for it to end")
-            synchronized(lock) { stateStore(context).edit(commit = true) { putBoolean(KEY_READY_NOTIFIED, false) } }
+            // No update lock here: this runs on the main thread, and the lock can be held for a long copy. A single preference write is atomic.
+            stateStore(context).edit { putBoolean(KEY_READY_NOTIFIED, false) }
             SessionWaiter.arm(context.applicationContext, manual = false)
             return
         }

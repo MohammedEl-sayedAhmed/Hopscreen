@@ -48,6 +48,8 @@ internal data class UpdateState(
     val rejectedVersion: String?,
     /** True if the running download was started by the user ("Check now"), so it may use any network. */
     val pendingManual: Boolean = false,
+    /** What DownloadManager says about the running download. Only a [DownloadState.WAITING] one is replaced. */
+    val pendingState: DownloadState = DownloadState.RUNNING,
 )
 
 internal enum class OfferPlan {
@@ -57,7 +59,7 @@ internal enum class OfferPlan {
     /** A download of this version is running. */
     WAIT_FOR_DOWNLOAD,
 
-    /** A Wi-Fi-only download of this version waits, and the user asked for it now: remove it and download on any network. */
+    /** A Wi-Fi-only download of this version is queued or paused (it waits for Wi-Fi), and the user asked for it now: remove it and download on any network. A download that transfers data is never restarted. */
     REPLACE_DOWNLOAD,
 
     /** This version failed the APK checks before. A background check does not download it again. */
@@ -69,7 +71,7 @@ internal enum class OfferPlan {
 
 internal fun planOffer(offerVersion: String, state: UpdateState, manual: Boolean): OfferPlan = when {
     state.ready?.version == offerVersion -> OfferPlan.OFFER_READY
-    state.pendingVersion == offerVersion && manual && !state.pendingManual -> OfferPlan.REPLACE_DOWNLOAD
+    state.pendingVersion == offerVersion && manual && !state.pendingManual && state.pendingState == DownloadState.WAITING -> OfferPlan.REPLACE_DOWNLOAD
     state.pendingVersion == offerVersion -> OfferPlan.WAIT_FOR_DOWNLOAD
     state.rejectedVersion == offerVersion && !manual -> OfferPlan.SKIP_REJECTED
     else -> OfferPlan.DOWNLOAD
@@ -133,7 +135,17 @@ internal fun apkTargetProblem(url: String, size: Long?, owner: String, repo: Str
     val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return "the APK address is not a valid address"
     if (uri.scheme != "https") return "the APK address is not https"
     if (uri.host != "github.com") return "the APK address is not on github.com"
-    if (uri.rawPath?.startsWith("/$owner/$repo/releases/download/") != true) return "the APK address is not a release download of this repository"
+    if (uri.rawUserInfo != null || (uri.port != -1 && uri.port != 443)) return "the APK address has a user name or a port"
+    val rawPath = uri.rawPath ?: return "the APK address has no path"
+    // A dot segment, written plainly or percent-encoded (%2e, %2E, mixed), could climb out of the repository path.
+    // An encoded slash or a backslash could hide one.
+    if (rawPath.contains('\\') || rawPath.contains("%2f", ignoreCase = true) || rawPath.contains("%5c", ignoreCase = true)) {
+        return "the APK address has an encoded separator"
+    }
+    if (rawPath.split('/').any { it.replace("%2e", ".", ignoreCase = true).let { segment -> segment == "." || segment == ".." } }) {
+        return "the APK address has a dot segment"
+    }
+    if (uri.normalize().rawPath?.startsWith("/$owner/$repo/releases/download/") != true) return "the APK address is not a release download of this repository"
     if (size != null && size > MAX_APK_BYTES) return "the APK is $size bytes, above the cap of $MAX_APK_BYTES"
     return null
 }
