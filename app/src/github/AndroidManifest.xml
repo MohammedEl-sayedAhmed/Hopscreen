@@ -7,6 +7,11 @@
          API 26+, same as any app distributed outside the Play Store. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- The daily update job is persisted, so the system keeps it after a restart. The system
+         refuses a persisted job without this permission. There is no boot receiver: the system
+         brings the job back by itself. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
 
         <!-- No screen. The update notification opens it, and it starts the system installer. -->
@@ -14,6 +19,7 @@
             android:name=".update.InstallUpdateActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- DownloadManager sends the download-complete broadcast to the app that queued the
@@ -26,6 +32,12 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+
+        <!-- The daily update check (AgDR-0012). Only the system starts it, so it needs the bind permission. -->
+        <service
+            android:name=".update.UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
     </application>
 </manifest>

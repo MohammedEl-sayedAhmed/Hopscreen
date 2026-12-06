@@ -30,18 +30,3 @@ internal data class ReleaseVersion(val major: Int, val minor: Int, val patch: In
         }
     }
 }
-
-/** Why a release is or is not offered as an update. */
-internal sealed interface UpdateVerdict {
-    data object Newer : UpdateVerdict
-    data class NotNewer(val reason: String) : UpdateVerdict
-    data class Unparseable(val reason: String) : UpdateVerdict
-}
-
-/** Offers [latestTag] only if it is strictly newer than [installedName]. Never throws. */
-internal fun judgeRelease(latestTag: String, installedName: String): UpdateVerdict {
-    val latest = ReleaseVersion.parse(latestTag) ?: return UpdateVerdict.Unparseable("release tag '$latestTag' is not a version")
-    val installed = ReleaseVersion.parse(installedName) ?: return UpdateVerdict.Unparseable("installed version '$installedName' is not a version")
-    return if (latest > installed) UpdateVerdict.Newer
-    else UpdateVerdict.NotNewer("release $latestTag is not newer than installed $installedName")
-}

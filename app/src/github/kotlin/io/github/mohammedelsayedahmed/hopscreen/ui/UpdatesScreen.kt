@@ -54,7 +54,10 @@ fun UpdatesScreen(onBack: () -> Unit) {
             SwitchRow(
                 stringResource(R.string.adv_check_auto), stringResource(R.string.adv_check_auto_body),
                 AppSettings.updateAutoCheck(context), "advanced.update_auto",
-            ) { AppSettings.putBoolean(context, "update_auto_check", it) }
+            ) {
+                AppSettings.putBoolean(context, "update_auto_check", it)
+                UpdateChecker.onAutoCheckChanged(context)
+            }
             RowDivider(start = 20.dp)
             ChevronRow(stringResource(R.string.adv_update_channel), stringResource(channel.nameRes()), "advanced.update_channel") {
                 choosing = true

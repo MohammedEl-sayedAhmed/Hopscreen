@@ -6,31 +6,31 @@ import org.junit.Test
 class InstallDecisionTest {
 
     @Test
-    fun `the update download with the app on screen opens the installer`() {
-        assertEquals(InstallAction.OPEN_INSTALLER, decide(downloadId = 42, pendingId = 42, fileExists = true, appVisible = true))
+    fun `a successful update download with the file there is checked`() {
+        assertEquals(InstallAction.VERIFY, decide(downloadId = 42, pendingId = 42, successful = true, fileExists = true))
     }
 
     @Test
-    fun `the update download with the app in the background posts the install notification`() {
-        assertEquals(InstallAction.NOTIFY_INSTALL, decide(downloadId = 42, pendingId = 42, fileExists = true, appVisible = false))
+    fun `a download that did not succeed is a failure even if a file is there`() {
+        assertEquals(InstallAction.NOTIFY_FAILED, decide(42, 42, successful = false, fileExists = true))
+        assertEquals(InstallAction.NOTIFY_FAILED, decide(42, 42, successful = false, fileExists = false))
     }
 
     @Test
-    fun `a missing file posts the failure notification, on screen or not`() {
-        assertEquals(InstallAction.NOTIFY_FAILED, decide(42, 42, fileExists = false, appVisible = true))
-        assertEquals(InstallAction.NOTIFY_FAILED, decide(42, 42, fileExists = false, appVisible = false))
+    fun `a missing file is a failure`() {
+        assertEquals(InstallAction.NOTIFY_FAILED, decide(42, 42, successful = true, fileExists = false))
     }
 
     @Test
     fun `another download is ignored`() {
-        assertEquals(InstallAction.IGNORE, decide(7, 42, fileExists = true, appVisible = true))
-        assertEquals(InstallAction.IGNORE, decide(7, 42, fileExists = false, appVisible = false))
+        assertEquals(InstallAction.IGNORE, decide(7, 42, successful = true, fileExists = true))
+        assertEquals(InstallAction.IGNORE, decide(7, 42, successful = false, fileExists = false))
     }
 
     @Test
-    fun `nothing is installed when no update download is pending`() {
-        assertEquals(InstallAction.IGNORE, decide(42, NO_PENDING_DOWNLOAD, fileExists = true, appVisible = true))
+    fun `nothing is checked when no update download is pending`() {
+        assertEquals(InstallAction.IGNORE, decide(42, NO_PENDING_DOWNLOAD, successful = true, fileExists = true))
         // A broadcast without an id reads -1, which must not match "nothing pending".
-        assertEquals(InstallAction.IGNORE, decide(-1, NO_PENDING_DOWNLOAD, fileExists = true, appVisible = false))
+        assertEquals(InstallAction.IGNORE, decide(-1, NO_PENDING_DOWNLOAD, successful = true, fileExists = true))
     }
 }
