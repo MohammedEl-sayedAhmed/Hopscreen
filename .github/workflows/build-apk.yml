@@ -1,0 +1,156 @@
+name: Build the signed APK
+# The build that release.yml (a stable release) and preview.yml (a nightly preview) share, so that the two cannot
+# drift apart. It is a reusable workflow, called with `uses:`; it has no trigger of its own (docs/releasing.md).
+#
+# One job, and the only job in either workflow that sees the four signing secrets. It writes the keystore and
+# keystore.properties on the runner, builds and signs the APK, checks the signature and the version in the APK,
+# writes SHA256SUMS.txt, and deletes both signing files at the end. It can't write to the repository. The caller
+# passes the secrets one by one (never `secrets: inherit`), and only when it signs.
+#
+# With sign=false (the release dry run) no secret is read and the APK comes out unsigned.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version name: X.Y.Z for a release, X.Y.Z-preview.N for a preview."
+        required: true
+        type: string
+      sign:
+        description: "Sign with the release key. False builds an unsigned APK from the chosen branch (a dry run)."
+        required: true
+        type: boolean
+      preview:
+        description: "Build the preview named by `version`. The build takes the name and N from -PpreviewVersion."
+        required: false
+        default: false
+        type: boolean
+      ref:
+        description: "The commit to build. Empty builds the commit that started the calling workflow."
+        required: false
+        default: ""
+        type: string
+      release-notes:
+        description: "Also write notes.md from docs/releases/vX.Y.Z.md (a stable release only)."
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      HOPSCREEN_KEYSTORE_BASE64:
+        required: false
+      HOPSCREEN_KEYSTORE_PASSWORD:
+        required: false
+      HOPSCREEN_KEY_ALIAS:
+        required: false
+      HOPSCREEN_KEY_PASSWORD:
+        required: false
+
+permissions: {}
+
+# bash with -eo pipefail: a failing command at the start of a pipe fails the step
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build and sign the APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      PUBLISH: ${{ inputs.sign }}
+      PREVIEW: ${{ inputs.preview }}
+      NOTES: ${{ inputs.release-notes }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Name the paths
+        run: |
+          echo "KEYSTORE=$RUNNER_TEMP/hopscreen-release.p12" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # First, so that a missing secret stops the run in seconds, before the long build.
+      - name: Write the signing files from the secrets
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_BASE64: ${{ secrets.HOPSCREEN_KEYSTORE_BASE64 }}
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+          HOPSCREEN_KEY_PASSWORD: ${{ secrets.HOPSCREEN_KEY_PASSWORD }}
+        run: |
+          python3 .github/scripts/release.py write-signing --keystore "$KEYSTORE" --properties keystore.properties
+
+      - name: Set up JDK and Android SDK
+        uses: ./.github/actions/setup-android
+
+      - name: Check that the key opens
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+        run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          validate-wrappers: true
+
+      # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
+      # A preview takes its name, and with it N and the version code, from -PpreviewVersion (AgDR-0009).
+      - name: Run the unit tests and build the release APK
+        run: |
+          args=()
+          if [ "$PREVIEW" = true ]; then
+            args+=("-PpreviewVersion=$VERSION")
+          fi
+          ./gradlew testDebugUnitTest assembleRelease "${args[@]}" --no-daemon
+
+      - name: Check the version in the APK
+        run: python3 .github/scripts/release.py check-built --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Name the APK and list its SHA-256
+        run: |
+          mkdir -p "$OUT"
+          set -- app/build/outputs/apk/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/release, found $#."; exit 1; }
+          name="Hopscreen-$VERSION.apk"
+          [ "$PUBLISH" = true ] || name="Hopscreen-$VERSION-unsigned.apk"
+          cp "$1" "$OUT/$name"
+          (cd "$OUT" && sha256sum "$name" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+          if [ "$NOTES" = true ]; then
+            python3 .github/scripts/release.py notes --out "$OUT/notes.md"
+          fi
+
+      - name: Check the signature
+        if: env.PUBLISH == 'true'
+        env:
+          HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}
+          HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
+        run: |
+          python3 .github/scripts/release.py verify-apk "$OUT/Hopscreen-$VERSION.apk" --keystore "$KEYSTORE" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the keystore and its properties
+        if: always()
+        run: rm -f "$KEYSTORE" keystore.properties
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: ${{ inputs.sign && 1 || 7 }}

@@ -51,6 +51,7 @@
 ## Artifacts
 
 - Issue #20
+- Updated by [AgDR-0009](AgDR-0009-preview-version-codes.md) (#86): the build steps moved to `.github/workflows/build-apk.yml`, which `release.yml` and `preview.yml` call. The `release` workflow ignores preview tags.
 - `.github/workflows/release.yml`, `.github/workflows/release-checks.yml`
 - `.github/scripts/release.py`, `.github/scripts/tests/test_release.py`
 - `docs/releasing.md`, `docs/releases/v1.0.0.md`

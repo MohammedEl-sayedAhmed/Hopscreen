@@ -1,5 +1,6 @@
 """Offline tests for .github/scripts/release.py. Every key, password and file here is made up."""
 import base64
+import json
 import os
 import subprocess
 import sys
@@ -108,6 +109,30 @@ class NotesTests(unittest.TestCase):
         body = release.build_notes("1.1.0", make_repo("1.1.0"))
         self.assertNotIn("Uninstall", body)
         self.assertIn("**Hopscreen-1.1.0.apk**", body)
+
+
+class BuiltVersionTests(unittest.TestCase):
+    def built(self, name, code=1000199):
+        root = Path(tempfile.mkdtemp())
+        folder = root / "app/build/outputs/apk/release"
+        folder.mkdir(parents=True)
+        (folder / "output-metadata.json").write_text(
+            json.dumps({"elements": [{"versionCode": code, "versionName": name}]}), encoding="utf-8")
+        return root
+
+    def test_accepts_the_version_that_was_asked_for(self):
+        self.assertEqual(release.check_built("1.0.1", self.built("1.0.1")), 1000199)
+        self.assertEqual(release.check_built("1.0.1-preview.3", self.built("1.0.1-preview.3", 1000103)), 1000103)
+
+    def test_stops_when_the_apk_has_another_name(self):
+        # what a commit without the preview support would build for a preview
+        with self.assertRaises(release.ReleaseError) as e:
+            release.check_built("1.0.1-preview.3", self.built("1.0.0", 1000099))
+        self.assertIn("not 1.0.1-preview.3", str(e.exception))
+
+    def test_stops_without_the_metadata(self):
+        with self.assertRaises(release.ReleaseError):
+            release.check_built("1.0.0", Path(tempfile.mkdtemp()))
 
 
 class KeystoreGuardTests(unittest.TestCase):
@@ -230,52 +255,116 @@ class VerifyApkTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    """The release workflow keeps the rules of the other workflows and of issue 20."""
+    """The release, preview and build workflows keep the rules of the other workflows and of issues 20 and 86."""
     ROOT = Path(__file__).resolve().parents[3]
+    SIGNING = ("release.yml", "preview.yml", "build-apk.yml")
 
     def text(self, name="release.yml"):
         return (self.ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
 
+    def jobs(self, name):
+        import re
+        return re.split(r"\n  (?=[\w-]+:\n    name:)", self.text(name).split("\njobs:\n", 1)[1])
+
     def test_pinned_and_least_privileged(self):
         import re
-        text = self.text()
-        self.assertRegex(text, r"\npermissions: \{\}\n")
-        for action, ref, rest in re.findall(r"uses: ([\w./-]+)@(\S+)(.*)", text):
-            self.assertRegex(ref, r"[0-9a-f]{40}", action)
-            self.assertRegex(rest, r"# v\d+\.\d+\.\d+", action)
-        jobs = re.split(r"\n  (?=[\w-]+:\n    name:)", text.split("\njobs:\n", 1)[1])
-        self.assertEqual(len(jobs), 4)
-        for job in jobs:
-            self.assertRegex(job, r"\n    permissions:\n      [\w-]+: (?:read|write)")
-            self.assertIn("step-security/harden-runner@", job)
-        # only the build job reads the secrets, and only the publish job may write contents
-        for name in release.SECRETS:
-            self.assertEqual(len([j for j in jobs if f"secrets.{name}" in j]), 1, name)
+        counts = {"release.yml": 4, "preview.yml": 4, "build-apk.yml": 1}
+        for name in self.SIGNING:
+            with self.subTest(name):
+                text = self.text(name)
+                self.assertRegex(text, r"\npermissions: \{\}\n")
+                for action, ref, rest in re.findall(r"uses: ([\w./-]+)@(\S+)(.*)", text):
+                    self.assertRegex(ref, r"[0-9a-f]{40}", action)
+                    self.assertRegex(rest, r"# v\d+\.\d+\.\d+", action)
+                jobs = self.jobs(name)
+                self.assertEqual(len(jobs), counts[name])
+                for job in jobs:
+                    self.assertRegex(job, r"\n    permissions:\n      [\w-]+: (?:read|write)")
+                    if "\n    uses: " not in job:  # a calling job has no steps and no runner of its own
+                        self.assertIn("step-security/harden-runner@", job)
+                        self.assertRegex(job, r"\n    timeout-minutes: \d+")
+                self.assertNotRegex(text, r"(?m)^\s*secrets: inherit")
+
+    def test_the_release_workflow_writes_contents_in_one_job_only(self):
+        jobs = self.jobs("release.yml")
         self.assertEqual(len([j for j in jobs if "contents: write" in j]), 1)
         self.assertEqual(len([j for j in jobs if "actions: write" in j]), 1)
+
+    def test_the_preview_workflow_writes_contents_to_publish_and_to_prune_only(self):
+        names = [j.split(":", 1)[0] for j in self.jobs("preview.yml") if "contents: write" in j]
+        self.assertEqual(names, ["publish", "prune"])
+
+    def test_only_the_build_job_reads_the_signing_secrets(self):
+        """One job holds the secrets: the build in build-apk.yml. The two callers only pass each one on."""
+        import re
+        build = self.jobs("build-apk.yml")[0]
+        for name in release.SECRETS:
+            self.assertEqual(self.text("build-apk.yml").count(f"secrets.{name}"), build.count(f"secrets.{name}"), name)
+            self.assertGreaterEqual(build.count(f"secrets.{name}"), 1, name)
+            for caller in ("release.yml", "preview.yml"):
+                jobs = [j for j in self.jobs(caller) if f"secrets.{name}" in j]
+                self.assertEqual(len(jobs), 1, (caller, name))
+                self.assertIn("\n    uses: ./.github/workflows/build-apk.yml", jobs[0], (caller, name))
+                self.assertEqual(jobs[0].count(f"secrets.{name}"), 1, (caller, name))
+        # the callers name the secrets that they pass, and nothing else
+        for caller in ("release.yml", "preview.yml"):
+            passed = re.findall(r"\n    secrets:\n((?:      \w+: .*\n?)+)", self.text(caller))
+            self.assertEqual(len(passed), 1, caller)
+            self.assertEqual(sorted(re.findall(r"\n?\s+(\w+):", passed[0])), sorted(release.SECRETS))
 
     def test_a_failing_command_at_the_start_of_a_pipe_fails_the_step(self):
         """GitHub runs `bash -e {0}` with no pipefail unless a shell is named. `verify-apk | tee` once passed an
         APK with a bad signature. Every release workflow names bash, which GitHub runs with -eo pipefail."""
-        import re
-        for name in ("release.yml", "release-checks.yml"):
+        for name in (*self.SIGNING, "release-checks.yml"):
             with self.subTest(name):
                 self.assertRegex(self.text(name), r"\ndefaults:\n  run:\n    shell: bash\n")
                 self.assertNotRegex(self.text(name), r"\n\s+shell: (?!bash\s)")
 
     def test_the_tag_starts_it_and_a_published_release_starts_pages(self):
         text = self.text()
-        self.assertIn('tags: ["v*"]', text)
+        self.assertIn('tags: ["v*", "!v*-preview.*"]', text)
         self.assertIn("workflow_dispatch:", text)
         self.assertIn('gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"', text)
         self.assertIn("workflow_dispatch:", self.text("pages.yml"))
 
-    def test_the_secrets_never_reach_a_command_line(self):
+    def test_the_release_workflow_ignores_preview_tags(self):
+        """GitHub's tag filter: `*` does not match `/`, so v*-preview.* matches every preview tag."""
         import re
-        for line in self.text().splitlines():
-            if "${{ secrets." in line:
-                self.assertRegex(line, r"^\s+HOPSCREEN_\w+: \$\{\{ secrets\.HOPSCREEN_\w+ \}\}$")
-        self.assertNotRegex(self.text(), r"run:.*\$\{\{ (?:github\.ref_name|inputs)")
+        pattern = re.compile(r"v[^/]*-preview\.[^/]*")
+        for tag in ("v1.0.1-preview.1", "v1.0.1-preview.98", "v12.34.56-preview.7"):
+            self.assertRegex(tag, pattern)
+        for tag in ("v1.0.0", "v1.0.1", "v2.10.3"):
+            self.assertNotRegex(tag, pattern)
+        self.assertIn('"!v*-preview.*"', self.text())
+
+    def test_the_preview_runs_daily_and_by_hand_and_is_never_the_latest(self):
+        text = self.text("preview.yml")
+        self.assertRegex(text, r"\n  schedule:\n    - cron: \"\d+ \d+ \* \* \*\"\n")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("--prerelease --latest=false", text)
+        self.assertIn("--draft=false --prerelease --latest=false", text)
+        self.assertNotIn("--latest\n", text)
+        self.assertNotRegex(text, r"--latest(?!=false)")
+        self.assertRegex(text, r"\nconcurrency:\n  group: preview\n")
+        self.assertIn("preview: true", text)
+
+    def test_the_secrets_never_reach_a_command_line(self):
+        for name in self.SIGNING:
+            text = self.text(name)
+            for line in text.splitlines():
+                if "${{ secrets." in line:
+                    self.assertRegex(line, r"^\s+HOPSCREEN_\w+: \$\{\{ secrets\.HOPSCREEN_\w+ \}\}$", name)
+            self.assertNotRegex(text, r"run:.*\$\{\{ (?:github\.ref_name|inputs)")
+
+    def test_no_expression_sits_inside_a_run_script(self):
+        """Values reach a script through env:, never through a ${{ }} inside run:."""
+        import re
+        for name in self.SIGNING:
+            with self.subTest(name):
+                steps = re.findall(r"\n {8}run: (?:\|\n((?: {10}.*\n|\n)+)|(.*)\n)", self.text(name))
+                self.assertTrue(steps)
+                for block, single in steps:
+                    self.assertNotIn("${{", block + single)
 
 
 if __name__ == "__main__":

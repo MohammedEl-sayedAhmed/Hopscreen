@@ -28,7 +28,7 @@ The release stops in seconds, with the missing names in the message, when a secr
 
 ## Make a release
 
-1. Set `appVersionName` in `app/build.gradle.kts`. The scheme is in [AgDR-0006](agdr/AgDR-0006-version-scheme.md).
+1. Set `appVersionName` in `app/build.gradle.kts`. The scheme is in [AgDR-0006](agdr/AgDR-0006-version-scheme.md), updated by [AgDR-0009](agdr/AgDR-0009-preview-version-codes.md).
 2. Write `docs/releases/vX.Y.Z.md`. It has a short summary, then `## What's new`, then `## Fixes`. Write `None in this release.` when a section has nothing. The release adds the **Download** section itself: one APK, the install steps, and for `v1.0.0` the one uninstall that earlier test builds need.
 3. Merge both to `main` in a pull request. Wait for its checks.
 4. Tag the merge commit and push the tag.
@@ -58,3 +58,33 @@ gh workflow run release.yml --ref <branch>
 | `build` | Writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK, checks the signature, writes `SHA256SUMS.txt`, and deletes both signing files. | all four | read |
 | `publish` | Creates a draft release, checks that it has exactly one `.apk` and `SHA256SUMS.txt`, then publishes it. | none | write contents |
 | `site` | Starts the Pages workflow on `main`. A release published with the workflow's own token starts no other workflow, so the `release` trigger of `pages.yml` does not fire. A started workflow is the one trigger that the token may use. | none | write actions |
+
+## Previews
+
+A preview is a build of `main` that you can install without waiting for a release. [`preview.yml`](../.github/workflows/preview.yml) makes one once a day, and you can start one by hand. A preview is a GitHub pre-release. It is not a stable release.
+
+- **When it builds.** The workflow takes the newest commit on `main` whose Android CI run passed. It builds nothing when the newest stable release or the newest preview already holds that commit, or when no recent commit has passed CI.
+- **Its version.** `X.Y.(Z+1)-preview.N`. X.Y.Z is the newest stable release. N is the number of commits on `main` since that release's tag, from 1 to 98. When N would pass 98, the run stops with the message to make a release first. A release resets N.
+- **Its files.** The tag is `vX.Y.(Z+1)-preview.N`, on the built commit. The assets are `Hopscreen-<version>.apk` and `SHA256SUMS.txt`. The notes list the commits since the release. The APK is signed with the release key, so it installs over a release without an uninstall, and the next release installs over it.
+- **Never the latest.** The pre-release is published with `--latest=false`, and GitHub skips pre-releases for `releases/latest`. So the README Download link, the app's update check and the website still show the newest stable release only. The website reads `releases/latest` (`.github/workflows/pages.yml`) and `site/build.py` also refuses a pre-release or a tag that is not `vX.Y.Z`.
+- **Start one by hand.** Run it on `main` (a run on another branch stops at once). It builds only when there is something new.
+
+  ```bash
+  gh workflow run preview.yml
+  ```
+
+- **Pruning.** After each run, also a run that built nothing, the workflow deletes the previews that are older than 7 days, with their tags. It keeps the newest preview, however old, and it never touches a stable release.
+- **Order.** The version code decides which build Android accepts as an update ([AgDR-0009](agdr/AgDR-0009-preview-version-codes.md)). With a release 1.0.0, its previews and the next releases, the codes rise in this order: `1.0.0`, `1.0.1-preview.1` to `1.0.1-preview.98`, `1.0.1`, `1.0.2-preview.1`, `1.0.2`. A preview of 1.0.2 can install over release 1.0.1, and release 1.0.2 can install over any of its previews. A phone that has a preview cannot go back to an older build without an uninstall.
+
+The preview run uses the same four signing secrets as a release, in the same single job ([`build-apk.yml`](../.github/workflows/build-apk.yml)). GitHub stops scheduled workflows after 60 days with no activity in the repository. Then start one by hand to wake the schedule. A Maven Central HTTP 429 can fail one build. The next day tries again, and a run by hand works too.
+
+### How the preview workflow works
+
+| Job | What it does | Secrets | Token |
+|---|---|---|---|
+| `plan` | Tests the preview script, then decides whether to build, with which commit and version. | none | read |
+| `build` | Calls `build-apk.yml`, the build that `release.yml` also calls: the same signed release build, with the preview name passed to Gradle as `-PpreviewVersion`. It checks that the APK says the same version. | all four | read |
+| `publish` | Creates a draft pre-release, checks that it has exactly the APK and `SHA256SUMS.txt`, publishes it, and checks that it is a pre-release on the built commit and not the latest release. | none | write contents |
+| `prune` | Deletes previews older than 7 days with their tags, except the newest. | none | write contents |
+
+`release.yml` ignores tags that end in `-preview.N`.
