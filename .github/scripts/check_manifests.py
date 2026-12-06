@@ -9,8 +9,9 @@ because "Send logs" uses it.
 
 It reads the merged manifest that the Android Gradle plugin writes for each flavor:
 app/build/intermediates/merged_manifests/<flavor><Variant>/process<Flavor><Variant>Manifest/AndroidManifest.xml.
-Run it after `./gradlew processGithubDebugManifest processPlayDebugManifest`. It parses the XML, so a comment that
-names a class does not count. Errors print as "::error::" lines, so GitHub shows them on the run.
+Run it after the matching `process<Flavor><Variant>Manifest` tasks. It parses the XML, so a comment that names a
+class does not count. It reads every tag that grants a permission (`uses-permission`, `uses-permission-sdk-23`,
+`uses-permission-sdk-m`) and the target of every `<activity-alias>`. Errors print as "::error::" lines, so GitHub shows them on the run.
 Exit status: 0 when both manifests are right, 1 when not.
 """
 import argparse
@@ -20,6 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID = "{http://schemas.android.com/apk/res/android}name"
+TARGET = "{http://schemas.android.com/apk/res/android}targetActivity"
+# Every tag that grants a permission. uses-permission-sdk-23 and uses-permission-sdk-m apply from API 23, and
+# the app's minSdk is 29, so each of them grants the permission just like uses-permission.
+PERMISSION_TAGS = ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")
 INSTALL_PERMISSION = "android.permission.REQUEST_INSTALL_PACKAGES"
 UPDATE_CLASSES = ("InstallUpdateActivity", "UpdateInstallReceiver")  # simple names of the update components
 UPDATE_PACKAGE = ".update."  # every class of the update feature lives in a package that ends with "update"
@@ -38,22 +43,24 @@ def manifest_path(root, flavor, variant):
 
 
 def read(path):
-    """The permissions and the component class names that a manifest declares, as two sets."""
+    """What a manifest declares, as three sets: the permissions, the component class names, and the activities
+    that an <activity-alias> points at (an alias with another name would hide the class it targets)."""
     try:
         tree = ET.parse(path)
     except (OSError, ET.ParseError) as e:
         raise ManifestError(f"{path} is missing or is not a manifest ({e}). Run the processManifest task first.")
-    permissions = {e.get(ANDROID) for e in tree.iter("uses-permission") if e.get(ANDROID)}
+    permissions = {e.get(ANDROID) for tag in PERMISSION_TAGS for e in tree.iter(tag) if e.get(ANDROID)}
     classes = {e.get(ANDROID) for tag in ("activity", "activity-alias", "service", "receiver", "provider")
                for e in tree.iter(tag) if e.get(ANDROID)}
-    return permissions, classes
+    targets = {e.get(TARGET) for e in tree.iter("activity-alias") if e.get(TARGET)}
+    return permissions, classes, targets
 
 
 def simple(name):
     return name.rsplit(".", 1)[-1]
 
 
-def problems(flavor, permissions, classes):
+def problems(flavor, permissions, classes, targets=frozenset()):
     """What is wrong in the manifest of one flavor: a list of sentences, empty when it is right."""
     found = []
     simple_names = {simple(c) for c in classes}
@@ -69,6 +76,8 @@ def problems(flavor, permissions, classes):
             found.append(f"The play manifest declares {INSTALL_PERMISSION}. The Play flavor has no update code.")
         found += [f"The play manifest declares {name}. The Play flavor has no update code."
                   for name in UPDATE_CLASSES if name in simple_names]
+        found += [f"The play manifest has an activity alias that targets {t}. The Play flavor has no update code."
+                  for t in sorted(targets) if simple(t) in UPDATE_CLASSES or UPDATE_PACKAGE in t]
         found += [f"The play manifest declares {c}, a class of the update package. The Play flavor has no update code."
                   for c in sorted(classes) if UPDATE_PACKAGE in c and simple(c) not in UPDATE_CLASSES]
     else:
@@ -80,13 +89,13 @@ def check(root, variant="debug"):
     """Every problem in the manifests of both flavors. Raises ManifestError when one of them can't be read."""
     found = []
     for flavor in FLAVORS:
-        permissions, classes = read(manifest_path(root, flavor, variant))
-        found += problems(flavor, permissions, classes)
+        permissions, classes, targets = read(manifest_path(root, flavor, variant))
+        found += problems(flavor, permissions, classes, targets)
     return found
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--root", default=str(ROOT), help="the project root (default: this repository)")
     parser.add_argument("--variant", default="debug", choices=("debug", "release"))
     args = parser.parse_args(argv)

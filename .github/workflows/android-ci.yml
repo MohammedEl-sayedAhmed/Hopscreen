@@ -53,9 +53,13 @@ jobs:
       - name: Build both flavors and run their unit tests
         run: ./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest --no-daemon
 
-      # Fails when the play manifest has an update piece, or the github manifest lacks one.
+      # Fails when the play manifest has an update piece, or the github manifest lacks one. The release
+      # manifests come from the manifest tasks only: no release build, so the extra time is a few seconds.
       - name: Check the merged manifests of both flavors
-        run: python3 .github/scripts/check_manifests.py
+        run: |
+          ./gradlew processGithubReleaseManifest processPlayReleaseManifest --no-daemon
+          python3 .github/scripts/check_manifests.py
+          python3 .github/scripts/check_manifests.py --variant release
 
       - name: Upload the GitHub debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

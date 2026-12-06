@@ -2,7 +2,7 @@
 
 **Ticket**: #87
 **Date**: 2026-12-06
-**Status**: accepted (PR for #87)
+**Status**: accepted (PR for #87). `UpdateChannel.kt` and `UpdateChannelTest.kt` moved to `app/src/github/` and `app/src/testGithub/` in the flavor split ([AgDR-0011](AgDR-0011-github-and-play-flavors.md), #17). The `org.json` test dependency is unchanged.
 
 ## Context
 

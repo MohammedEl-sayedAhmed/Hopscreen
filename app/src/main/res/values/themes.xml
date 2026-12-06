@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Material-family parent is required: UpdateChecker's dialog uses
+      Material-family parent is required: UpdateChecker's dialog (GitHub flavor) uses
       MaterialAlertDialogBuilder, which throws IllegalStateException at runtime if the
       app theme isn't a Theme.MaterialComponents descendant.
     -->

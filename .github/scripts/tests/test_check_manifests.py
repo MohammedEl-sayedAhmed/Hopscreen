@@ -14,6 +14,8 @@ INSTALL = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PAC
 ACTIVITY = f'<activity android:name="{PKG}.update.InstallUpdateActivity" android:exported="false" />'
 RECEIVER = f'<receiver android:name="{PKG}.update.UpdateInstallReceiver" android:exported="true" />'
 PROVIDER = '<provider android:name="androidx.core.content.FileProvider" android:authorities="x" android:exported="false" />'
+INSTALL_SDK23 = '<uses-permission-sdk-23 android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+INSTALL_SDK_M = '<uses-permission-sdk-m android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 MAIN = f'<activity android:name="{PKG}.MainActivity" android:exported="true" />'
 
 
@@ -66,6 +68,22 @@ class PlayManifestFails(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("play manifest declares android.permission.REQUEST_INSTALL_PACKAGES", found[0])
 
+    def test_fails_with_the_install_permission_in_the_sdk_23_form(self):
+        found = self.failing(manifest(INSTALL_SDK23, MAIN, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("play manifest declares android.permission.REQUEST_INSTALL_PACKAGES", found[0])
+
+    def test_fails_with_the_install_permission_in_the_sdk_m_form(self):
+        found = self.failing(manifest(INSTALL_SDK_M, MAIN, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("REQUEST_INSTALL_PACKAGES", found[0])
+
+    def test_fails_with_an_alias_that_targets_the_install_activity(self):
+        alias = f'<activity-alias android:name="{PKG}.Harmless" android:targetActivity="{PKG}.update.InstallUpdateActivity" />'
+        found = self.failing(manifest(MAIN, alias, PROVIDER))
+        self.assertEqual(len(found), 1)
+        self.assertIn("alias that targets", found[0])
+
     def test_fails_with_the_install_activity(self):
         found = self.failing(manifest(MAIN, ACTIVITY, PROVIDER))
         self.assertEqual(len(found), 1)
@@ -94,6 +112,9 @@ class PlayManifestFails(unittest.TestCase):
 class GithubManifestFails(unittest.TestCase):
     def failing(self, github):
         return check_manifests.check(project(github, PLAY))
+
+    def test_the_sdk_23_form_of_the_permission_counts_for_github(self):
+        self.assertEqual(self.failing(manifest(INSTALL_SDK23, MAIN, ACTIVITY, RECEIVER, PROVIDER)), [])
 
     def test_fails_without_the_install_permission(self):
         found = self.failing(manifest(MAIN, ACTIVITY, RECEIVER, PROVIDER))
