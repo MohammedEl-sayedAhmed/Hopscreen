@@ -97,6 +97,8 @@ Needs JDK 17 and the Android SDK.
 ./gradlew assembleDebug
 ```
 
+The version is `appVersionName` in `app/build.gradle.kts`. The build computes `versionCode` from it. The scheme is in [AgDR-0006](docs/agdr/AgDR-0006-version-scheme.md).
+
 Release builds are signed only when `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) is in the project root. It is gitignored.
 
 ## Credits

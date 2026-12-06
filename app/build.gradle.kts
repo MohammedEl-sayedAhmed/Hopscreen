@@ -48,16 +48,33 @@ fun buildLabelLiteral(): String {
     return "\"" + oneLine.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+/** The release version. Change only this line: versionCode follows from it (docs/agdr/AgDR-0006-version-scheme.md). */
+val appVersionName = "1.0.0"
+
+/**
+ * versionCode = MAJOR * 10000 + MINOR * 100 + PATCH. The build stops on a name that is not
+ * MAJOR.MINOR.PATCH, or on MINOR or PATCH above 99, because two versions would then share one code.
+ */
+fun versionCodeOf(name: String): Int {
+    val m = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""").matchEntire(name)
+        ?: throw GradleException("versionName '$name' is not MAJOR.MINOR.PATCH")
+    val (major, minor, patch) = m.destructured.toList().map { it.toLong() }
+    if (minor > 99 || patch > 99) throw GradleException("versionName '$name': MINOR and PATCH must be 99 or lower")
+    val code = major * 10000 + minor * 100 + patch
+    if (code > 2_100_000_000L) throw GradleException("versionName '$name' gives a versionCode above the Play limit")
+    return code.toInt()
+}
+
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.mohammedelsayedahmed.hopscreen"
         minSdk = 29
-        targetSdk = 34
-        versionCode = 7
-        versionName = "1.3.0"
+        targetSdk = 36
+        versionName = appVersionName
+        versionCode = versionCodeOf(appVersionName)
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
         buildConfigField("String", "GIT_BRANCH", "\"${gitBranch().replace("\\", "").replace("\"", "")}\"")
         buildConfigField("String", "BUILD_TIME", "\"${commitTimeUtc()}\"")

@@ -1,9 +1,10 @@
 package io.github.mohammedelsayedahmed.hopscreen.video
 
-import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
@@ -12,7 +13,7 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
  * Shows one car status page on the phone, full screen, so the look can be checked with no car.
  * Opened from Developer tools. The page is the extra [EXTRA_PAGE], the name of a [CarScreen].
  */
-class CarStatusPreviewActivity : Activity() {
+class CarStatusPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,11 +33,11 @@ class CarStatusPreviewActivity : Activity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         setContentView(CarStatusView(this, screen) {})
-    }
-
-    override fun onBackPressed() {
-        ActivityLog.tap("back", "from=car_status_preview")
-        finish()
+        // Android 16 no longer calls onBackPressed for an app that targets it, so Back goes through the dispatcher.
+        onBackPressedDispatcher.addCallback(this) {
+            ActivityLog.tap("back", "from=car_status_preview")
+            finish()
+        }
     }
 
     companion object {
