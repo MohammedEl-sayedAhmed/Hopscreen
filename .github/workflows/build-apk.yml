@@ -129,6 +129,14 @@ jobs:
       - name: Check the version in the APK
         run: python3 .github/scripts/release.py check-built --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # BuildConfig.GIT_DIRTY comes from `git status` when Gradle starts. A file that a build step makes and git does
+      # not ignore turns a clean checkout into a "dirty" build, which About and the logs then show (GH-94).
+      - name: Check that the APK was built from a clean checkout
+        run: |
+          set -- app/build/outputs/apk/github/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/github/release, found $#."; exit 1; }
+          python3 .github/scripts/release.py check-clean "$1"
+
       - name: Name the APK and list its SHA-256
         run: |
           mkdir -p "$OUT"

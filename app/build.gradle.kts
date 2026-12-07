@@ -39,8 +39,20 @@ fun commitTimeUtc(): String =
     git("show", "-s", "--format=%ct", "HEAD")?.toLongOrNull()
         ?.let { Instant.ofEpochSecond(it).toString() } ?: "unknown"
 
-/** True when tracked files have changes or there are new files that are not ignored. */
-fun gitDirty(): Boolean = git("status", "--porcelain") != null
+/**
+ * True when tracked files have changes or there are new files that are not ignored. When it is true, the build log
+ * lists the first paths, so that the cause of a "dirty" build shows in the log (GH-94).
+ */
+fun gitDirty(): Boolean {
+    val changes = git("status", "--porcelain") ?: return false
+    val lines = changes.lines()
+    logger.warn(
+        "GIT_DIRTY is true: git status --porcelain lists ${lines.size} path(s):\n" +
+            lines.take(10).joinToString("\n") { "  $it" } +
+            if (lines.size > 10) "\n  ..." else "",
+    )
+    return true
+}
 
 /** The text of -PbuildLabel, as a Java string literal; empty when the property is not set. */
 fun buildLabelLiteral(): String {
