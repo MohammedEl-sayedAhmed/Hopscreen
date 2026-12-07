@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.PersistableBundle
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.settings.updateAutoCheck
@@ -19,28 +20,60 @@ internal object UpdateJobs {
     const val JOB_ID = 3601
     private val PERIOD_MS = TimeUnit.DAYS.toMillis(1)
 
+    /** Written into the job as an extra. Raise it when the job's own settings (period, network, flags) change, so the next start schedules the new job once. */
+    private const val SPEC_VERSION = 1
+    private const val EXTRA_SPEC = "spec"
+
     private fun scheduler(context: Context) = context.getSystemService(JobScheduler::class.java)
 
+    private fun service(context: Context) = ComponentName(context, UpdateJobService::class.java)
+
     private fun info(context: Context): JobInfo =
-        JobInfo.Builder(JOB_ID, ComponentName(context, UpdateJobService::class.java))
+        JobInfo.Builder(JOB_ID, service(context))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(PERIOD_MS)
             .setPersisted(true)
+            .setExtras(PersistableBundle().apply { putInt(EXTRA_SPEC, SPEC_VERSION) })
             .build()
 
-    /** Makes the job match the setting: scheduled when "Check for updates automatically" is on, cancelled when off. Safe to call again. */
-    fun sync(context: Context) {
+    /**
+     * Makes the job match the setting: scheduled when "Check for updates automatically" is on, cancelled when off. Safe to call again.
+     * A job that exists with this spec version stays as it is, so it keeps its place in the day.
+     * Returns true if it scheduled a new job. The platform usually runs a new periodic job within seconds (0.2 to 1.5 s seen), and that run is the check of this start.
+     * It does not promise this. If the run waits, the next start or the job run makes the check.
+     */
+    fun sync(context: Context): Boolean {
         val app = context.applicationContext
         val jobs = scheduler(app)
         val pending = jobs.getPendingJob(JOB_ID)
-        val wanted = info(app)
-        val current = pending != null && pending.intervalMillis == wanted.intervalMillis && pending.isPersisted == wanted.isPersisted &&
-            pending.networkType == wanted.networkType
-        val action = jobAction(AppSettings.updateAutoCheck(app), pending != null, current)
-        when (action) {
-            JobAction.SCHEDULE -> jobs.schedule(wanted).also { DiagnosticLogger(app, "update-job").log("daily update job scheduled (result=$it)") }
-            JobAction.CANCEL -> jobs.cancel(JOB_ID).also { DiagnosticLogger(app, "update-job").log("daily update job cancelled") }
-            JobAction.KEEP, JobAction.NOTHING -> Unit
+        val wantedService = service(app).flattenToShortString()
+        val mismatch = jobMismatch(
+            hasPending = pending != null,
+            service = pending?.service?.flattenToShortString(),
+            wantedService = wantedService,
+            specVersion = pending?.extras?.takeIf { it.containsKey(EXTRA_SPEC) }?.getInt(EXTRA_SPEC),
+            wantedSpecVersion = SPEC_VERSION,
+        )
+        val autoCheck = AppSettings.updateAutoCheck(app)
+        val log = DiagnosticLogger(app, "update-job")
+        return when (jobAction(autoCheck, pending != null, mismatch == null)) {
+            JobAction.SCHEDULE -> {
+                val result = jobs.schedule(info(app))
+                // What the system reports about the job it replaces, so a log shows why it was not kept.
+                val before = pending?.let { " (replaced: interval=${it.intervalMillis} persisted=${it.isPersisted} network=${it.networkType})" } ?: ""
+                log.log("daily update job scheduled (result=$result): $mismatch$before")
+                result == JobScheduler.RESULT_SUCCESS
+            }
+            JobAction.CANCEL -> {
+                jobs.cancel(JOB_ID)
+                log.log("daily update job cancelled")
+                false
+            }
+            JobAction.KEEP -> {
+                log.log("daily update job kept (spec $SPEC_VERSION)")
+                false
+            }
+            JobAction.NOTHING -> false
         }
     }
 }
