@@ -252,9 +252,18 @@ def check_key(keystore, env=None):
     return digest
 
 
+def build_tool(name):
+    """The path of a tool of the Android build-tools 36.0.0. ANDROID_HOME must be set to an absolute path: with an
+    empty one the path would be relative, and a file of that name in the checkout could run instead."""
+    home = os.environ.get("ANDROID_HOME", "")
+    if not home or not os.path.isabs(home):
+        raise ReleaseError(f"ANDROID_HOME is not set to an absolute path, so {name} can't be found.")
+    return os.path.join(home, "build-tools", "36.0.0", name)
+
+
 def apk_signers(apk, apksigner=None):
     """The SHA-256 of the APK's signer, after apksigner checked the signature."""
-    tool = apksigner or os.path.join(os.environ.get("ANDROID_HOME", ""), "build-tools", "36.0.0", "apksigner")
+    tool = apksigner or build_tool("apksigner")
     code, out = run([tool, "verify", "--print-certs", str(apk)])
     if code != 0:
         raise ReleaseError("apksigner rejects the APK's signature.")
@@ -331,7 +340,7 @@ def git_dirty_in(lines):
 def dexdump_lines(apk, dexdump=None):
     """The lines of `dexdump -h APK`, read as the tool prints them. The text of a large APK is millions of lines,
     so the caller can stop early."""
-    tool = dexdump or os.path.join(os.environ.get("ANDROID_HOME", ""), "build-tools", "36.0.0", "dexdump")
+    tool = dexdump or build_tool("dexdump")
     try:
         proc = subprocess.Popen([tool, "-h", str(apk)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 text=True, encoding="utf-8", errors="replace")

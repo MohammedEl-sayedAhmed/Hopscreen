@@ -224,16 +224,50 @@ class CleanBuildTests(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.check_clean(apk, "/nonexistent/dexdump")
 
+    def test_the_tools_need_an_absolute_android_home(self):
+        """With ANDROID_HOME empty the tool path would be relative: a dexdump or apksigner file in the checkout
+        could run. Both tools stop instead."""
+        apk, _ = self.fake_dexdump("")
+        for value in (None, "", "sdk"):
+            env = {k: v for k, v in os.environ.items() if k != "ANDROID_HOME"}
+            if value is not None:
+                env["ANDROID_HOME"] = value
+            with self.subTest(value=value), mock.patch.dict(os.environ, env, clear=True):
+                with self.assertRaises(release.ReleaseError) as e:
+                    release.check_clean(apk)
+                self.assertIn("ANDROID_HOME", str(e.exception))
+                with self.assertRaises(release.ReleaseError) as e:
+                    release.apk_signers(apk)
+                self.assertIn("ANDROID_HOME", str(e.exception))
+
+    def test_the_tool_path_comes_from_android_home(self):
+        with mock.patch.dict(os.environ, {"ANDROID_HOME": "/made/up/sdk"}):
+            self.assertEqual(release.build_tool("dexdump"), "/made/up/sdk/build-tools/36.0.0/dexdump")
+
     def test_the_workflows_run_the_check(self):
         root = Path(__file__).resolve().parents[3] / ".github/workflows"
-        for name, apks in (("build-apk.yml", ("app/build/outputs/apk/github/release/*.apk",)),
-                           ("android-ci.yml", ("app/build/outputs/apk/github/debug/app-github-debug.apk",
-                                               "app/build/outputs/apk/play/debug/app-play-debug.apk"))):
-            with self.subTest(name):
-                text = (root / name).read_text(encoding="utf-8")
-                self.assertGreaterEqual(text.count("release.py check-clean"), len(apks))
-                for apk in apks:
-                    self.assertIn(apk, text)
+        android = (root / "android-ci.yml").read_text(encoding="utf-8")
+        for apk in ("app/build/outputs/apk/github/debug/app-github-debug.apk",
+                    "app/build/outputs/apk/play/debug/app-play-debug.apk"):
+            self.assertIn(f"release.py check-clean {apk}", android)
+        # in order: after the build, before the upload
+        self.assertLess(android.index("assembleGithubDebug"), android.index("release.py check-clean"))
+        self.assertLess(android.index("release.py check-clean"), android.index("actions/upload-artifact@"))
+
+    def test_the_release_build_runs_the_check_in_its_own_step_between_build_and_cleanup(self):
+        """The glob of the release APK also appears in the naming step, so the step is found by its name."""
+        text = (Path(__file__).resolve().parents[3] / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
+        steps = text.split("\n      - name: ")
+        names = [s.split("\n", 1)[0] for s in steps[1:]]
+        check = [s for s in steps[1:] if "release.py check-clean" in s]
+        self.assertEqual(len(check), 1)
+        self.assertIn('release.py check-clean "$1"', check[0])
+        self.assertIn("app/build/outputs/apk/github/release/*.apk", check[0])
+        at = lambda title: names.index(title)
+        step = check[0].split("\n", 1)[0]
+        self.assertLess(at("Run the unit tests and build the release APK"), at(step))
+        self.assertLess(at(step), at("Delete the keystore and its properties"))
+        self.assertEqual(text.count("release.py check-clean"), 1)
 
 
 class KeystoreGuardTests(unittest.TestCase):
@@ -335,7 +369,8 @@ class VerifyApkTests(unittest.TestCase):
                 return 0, f"Signer #1 certificate SHA-256 digest: {signer}\n"
             digest = self.DEBUG if "androiddebugkey" in cmd else self.RELEASE
             return 0, f"Certificate fingerprints:\n\t SHA256: {digest}\n"
-        with mock.patch.object(release, "run", side_effect=fake):
+        with mock.patch.object(release, "run", side_effect=fake), \
+                mock.patch.dict(os.environ, {"ANDROID_HOME": "/made/up/sdk"}):
             return release.verify_apk("a.apk", "k.p12", self.ENV)
 
     def test_the_release_key_passes(self):

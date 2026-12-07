@@ -57,7 +57,7 @@ gh workflow run release.yml --ref <branch>
 | Job | What it does | Secrets | Token |
 |---|---|---|---|
 | `check` | Checks the tag, the version, the notes and the tracked files. Tests the release script. | none | read |
-| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK of the `github` flavor, checks the signature and the version in the APK, writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
+| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK of the `github` flavor, checks the signature and the version in the APK, checks that the APK was built from a clean checkout (`BuildConfig.GIT_DIRTY` is false, so a dirty APK stops the release), writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
 | `publish` | Creates a draft release, checks that it has exactly one `.apk` and `SHA256SUMS.txt`, then publishes it. | none | write contents |
 | `site` | Starts the Pages workflow on `main`. A release published with the workflow's own token starts no other workflow, so the `release` trigger of `pages.yml` does not fire. A started workflow is the one trigger that the token may use. | none | write actions |
 
@@ -85,7 +85,7 @@ The preview run uses the same four signing secrets as a release, in the same sin
 | Job | What it does | Secrets | Token |
 |---|---|---|---|
 | `plan` | Tests the preview script, then decides whether to build, with which commit and version. It builds only a commit whose build files (`.github/`, `buildSrc/`, the Gradle files) equal those of `main`, because the workflow file comes from `main` and the scripts from the built commit. | none | read |
-| `build` | Calls `build-apk.yml`, the build that `release.yml` also calls: the same signed release build, with the preview name passed to Gradle as `-PpreviewVersion`. It checks that the APK says the same version. | all four | read |
+| `build` | Calls `build-apk.yml`, the build that `release.yml` also calls: the same signed release build, with the preview name passed to Gradle as `-PpreviewVersion`. It checks that the APK says the same version and that it was built from a clean checkout (a dirty APK stops the preview). | all four | read |
 | `publish` | Creates a draft pre-release, checks that it has exactly the APK and `SHA256SUMS.txt`, publishes it, and checks that it is a pre-release on the built commit and not the latest release. | none | write contents |
 | `prune` | Tests the preview script, then deletes previews older than 7 days with their tags (the tag first), except the newest. | none | write contents |
 
