@@ -7,6 +7,7 @@
   check-key --keystore F                  the key opens with the secrets' password and alias
   verify-apk APK --keystore F             the APK is signed with the release key, not the debug key
   check-built --version V                 the APK that Gradle built says it is version V (stable or preview)
+  check-clean APK                         the APK was built from a clean checkout: BuildConfig.GIT_DIRTY is false
 
 Secrets arrive only through environment variables, are never printed, and the files written from them stay on the
 runner. Errors print as "::error::" lines, so GitHub shows them on the run. Exit status: 0 when fine, 1 when not.
@@ -34,6 +35,7 @@ VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)")  # AS
 # a keystore file or the properties file that points to one; the committed debug keystore is the one exception
 KEY_FILE = re.compile(r"(?i)(?:^|/)(?:keystore\.properties|[^/]*\.(?:keystore|jks|p12|pfx|pkcs12|bks))$")
 SECTIONS = ("What's new", "Fixes")
+BUILD_CONFIG = "Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;"  # the class descriptor of the app's BuildConfig
 BUILT = "app/build/outputs/apk/github/release/output-metadata.json"  # written by the Android Gradle plugin next to the APK of the github flavor (AgDR-0011)
 
 
@@ -250,9 +252,18 @@ def check_key(keystore, env=None):
     return digest
 
 
+def build_tool(name):
+    """The path of a tool of the Android build-tools 36.0.0. ANDROID_HOME must be set to an absolute path: with an
+    empty one the path would be relative, and a file of that name in the checkout could run instead."""
+    home = os.environ.get("ANDROID_HOME", "")
+    if not home or not os.path.isabs(home):
+        raise ReleaseError(f"ANDROID_HOME is not set to an absolute path, so {name} can't be found.")
+    return os.path.join(home, "build-tools", "36.0.0", name)
+
+
 def apk_signers(apk, apksigner=None):
     """The SHA-256 of the APK's signer, after apksigner checked the signature."""
-    tool = apksigner or os.path.join(os.environ.get("ANDROID_HOME", ""), "build-tools", "36.0.0", "apksigner")
+    tool = apksigner or build_tool("apksigner")
     code, out = run([tool, "verify", "--print-certs", str(apk)])
     if code != 0:
         raise ReleaseError("apksigner rejects the APK's signature.")
@@ -303,6 +314,62 @@ def check_built(version, root=ROOT):
     return codes.pop()
 
 
+def git_dirty_in(lines):
+    """The value of BuildConfig.GIT_DIRTY in the text that `dexdump -h` prints: True or False, or None when the
+    field is not there. The text has one block per field, in this shape:
+
+        #7              : (in Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;)
+          name          : 'GIT_DIRTY'
+          type          : 'Z'
+          access        : 0x0019 (PUBLIC STATIC FINAL)
+          value         : true
+    """
+    in_field = name = False
+    for line in lines:
+        text = line.strip()
+        if text.startswith("#") and "(in " in text:
+            in_field = text.endswith(f"(in {BUILD_CONFIG})")
+            name = False
+        elif in_field and text.startswith("name") and text.endswith(": 'GIT_DIRTY'"):
+            name = True
+        elif in_field and name and text.startswith("value") and ":" in text:
+            return {"true": True, "false": False}.get(text.split(":", 1)[1].strip())
+    return None
+
+
+def dexdump_lines(apk, dexdump=None):
+    """The lines of `dexdump -h APK`, read as the tool prints them. The text of a large APK is millions of lines,
+    so the caller can stop early."""
+    tool = dexdump or build_tool("dexdump")
+    try:
+        proc = subprocess.Popen([tool, "-h", str(apk)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, encoding="utf-8", errors="replace")
+    except OSError as e:
+        raise ReleaseError(f"dexdump can't be run: {e}")
+    try:
+        yield from proc.stdout
+    finally:
+        proc.stdout.close()
+        proc.kill()
+        proc.wait()
+
+
+def check_clean(apk, dexdump=None):
+    """The APK was built from a clean checkout. Gradle writes `git status --porcelain` into BuildConfig.GIT_DIRTY
+    at configuration time, and a file that a build step makes (a compiler session file, say) turns a clean CI
+    build into one that says "dirty" (GH-94). The Gradle log of the build lists the paths."""
+    if not Path(apk).is_file():
+        raise ReleaseError(f"{apk} is missing. Gradle did not build the APK.")
+    dirty = git_dirty_in(dexdump_lines(apk, dexdump))
+    if dirty is None:
+        raise ReleaseError(f"{apk} has no BuildConfig.GIT_DIRTY, so its build state can't be checked.")
+    if dirty:
+        raise ReleaseError(f"{apk} says it was built from a dirty checkout (BuildConfig.GIT_DIRTY is true). A CI "
+                           "build starts from a clean checkout, so a build step made a file that git does not "
+                           "ignore. The Gradle log above lists the paths under 'GIT_DIRTY is true'. Ignore them "
+                           "in .gitignore.")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -319,6 +386,7 @@ def main(argv=None):
     p.add_argument("apk", type=Path)
     p.add_argument("--keystore", required=True, type=Path)
     sub.add_parser("check-built").add_argument("--version", required=True)
+    sub.add_parser("check-clean").add_argument("apk", type=Path)
     args = ap.parse_args(argv)
     try:
         if args.command == "check":
@@ -338,6 +406,9 @@ def main(argv=None):
                   f"{verify_apk(args.apk, args.keystore)}.")
         elif args.command == "check-built":
             print(f"The built APK is version {args.version}, versionCode {check_built(args.version)}.")
+        elif args.command == "check-clean":
+            check_clean(args.apk)
+            print("The APK was built from a clean checkout (GIT_DIRTY is false).")
     except ReleaseError as e:
         print(f"::error::{e}".replace("\r", " ").replace("\n", " "))
         return 1

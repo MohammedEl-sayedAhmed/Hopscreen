@@ -3,7 +3,8 @@ name: Build the signed APK
 # drift apart. It is a reusable workflow, called with `uses:`; it has no trigger of its own (docs/releasing.md).
 #
 # One job, and the only job in either workflow that sees the four signing secrets. It writes the keystore and
-# keystore.properties on the runner, builds and signs the APK, checks the signature and the version in the APK,
+# keystore.properties on the runner, builds and signs the APK, checks the signature, the version in the APK and
+# that the APK was built from a clean checkout (GIT_DIRTY is false; a dirty APK stops the run),
 # writes SHA256SUMS.txt, and deletes both signing files at the end. It can't write to the repository. The caller
 # passes the secrets one by one (never `secrets: inherit`), and only when it signs.
 #
@@ -128,6 +129,14 @@ jobs:
 
       - name: Check the version in the APK
         run: python3 .github/scripts/release.py check-built --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # BuildConfig.GIT_DIRTY comes from `git status` when Gradle starts. A file that a build step makes and git does
+      # not ignore turns a clean checkout into a "dirty" build, which About and the logs then show (GH-94).
+      - name: Check that the APK was built from a clean checkout
+        run: |
+          set -- app/build/outputs/apk/github/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/github/release, found $#."; exit 1; }
+          python3 .github/scripts/release.py check-clean "$1"
 
       - name: Name the APK and list its SHA-256
         run: |
