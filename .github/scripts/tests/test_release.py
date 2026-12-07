@@ -146,6 +146,130 @@ class BuiltVersionTests(unittest.TestCase):
             release.check_built("1.0.0", Path(tempfile.mkdtemp()))
 
 
+def dexdump_excerpt(dirty, field=True):
+    """A made-up piece of `dexdump -h` output in the real shape: the app's BuildConfig between other classes."""
+    git_dirty = ("    #7              : (in Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;)\n"
+                 "      name          : 'GIT_DIRTY'\n"
+                 "      type          : 'Z'\n"
+                 "      access        : 0x0019 (PUBLIC STATIC FINAL)\n"
+                 f"      value         : {dirty}\n") if field else ""
+    return ("Class #1927           -\n"
+            "  Class descriptor  : 'Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;'\n"
+            "  Static fields     -\n"
+            "    #6              : (in Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;)\n"
+            "      name          : 'GIT_BRANCH'\n"
+            "      type          : 'Ljava/lang/String;'\n"
+            "      access        : 0x0019 (PUBLIC STATIC FINAL)\n"
+            '      value         : "main"\n'
+            + git_dirty +
+            "    #8              : (in Lio/github/mohammedelsayedahmed/hopscreen/BuildConfig;)\n"
+            "      name          : 'GIT_SHA'\n"
+            "      type          : 'Ljava/lang/String;'\n"
+            "      access        : 0x0019 (PUBLIC STATIC FINAL)\n"
+            '      value         : "0123456789"\n')
+
+
+# a library's BuildConfig has a field of the same name; it must not count for the app
+OTHER_LIBRARY = ("    #0              : (in Lcom/example/library/BuildConfig;)\n"
+                 "      name          : 'GIT_DIRTY'\n"
+                 "      type          : 'Z'\n"
+                 "      access        : 0x0019 (PUBLIC STATIC FINAL)\n"
+                 "      value         : true\n")
+
+
+class CleanBuildTests(unittest.TestCase):
+    """GH-94: an APK that CI built must not say it came from a dirty checkout."""
+
+    def fake_dexdump(self, text):
+        """A script that prints text as dexdump -h would, and a made-up APK file. Returns (apk, tool)."""
+        folder = Path(tempfile.mkdtemp())
+        (folder / "text.txt").write_text(text, encoding="utf-8")
+        tool = folder / "dexdump"
+        tool.write_text(f'#!/bin/sh\ncat "{folder}/text.txt"\n', encoding="utf-8")
+        tool.chmod(0o755)
+        apk = folder / "app.apk"
+        apk.write_bytes(b"made-up apk")
+        return apk, str(tool)
+
+    def test_reads_true_false_and_a_missing_field(self):
+        self.assertIs(release.git_dirty_in(dexdump_excerpt("true").splitlines()), True)
+        self.assertIs(release.git_dirty_in(dexdump_excerpt("false").splitlines()), False)
+        self.assertIsNone(release.git_dirty_in(dexdump_excerpt("true", field=False).splitlines()))
+        self.assertIsNone(release.git_dirty_in([]))
+
+    def test_ignores_the_field_of_another_class(self):
+        self.assertIsNone(release.git_dirty_in(OTHER_LIBRARY.splitlines()))
+        self.assertIs(release.git_dirty_in((OTHER_LIBRARY + dexdump_excerpt("false")).splitlines()), False)
+
+    def test_accepts_a_clean_build(self):
+        apk, tool = self.fake_dexdump(dexdump_excerpt("false"))
+        release.check_clean(apk, tool)
+
+    def test_stops_a_dirty_build_and_points_to_the_log(self):
+        apk, tool = self.fake_dexdump(dexdump_excerpt("true"))
+        with self.assertRaises(release.ReleaseError) as e:
+            release.check_clean(apk, tool)
+        self.assertIn("GIT_DIRTY is true", str(e.exception))
+
+    def test_stops_when_the_field_is_missing(self):
+        apk, tool = self.fake_dexdump(dexdump_excerpt("true", field=False))
+        with self.assertRaises(release.ReleaseError) as e:
+            release.check_clean(apk, tool)
+        self.assertIn("no BuildConfig.GIT_DIRTY", str(e.exception))
+
+    def test_stops_without_the_apk_or_the_tool(self):
+        with self.assertRaises(release.ReleaseError):
+            release.check_clean(Path(tempfile.mkdtemp()) / "missing.apk")
+        apk, _ = self.fake_dexdump("")
+        with self.assertRaises(release.ReleaseError):
+            release.check_clean(apk, "/nonexistent/dexdump")
+
+    def test_the_tools_need_an_absolute_android_home(self):
+        """With ANDROID_HOME empty the tool path would be relative: a dexdump or apksigner file in the checkout
+        could run. Both tools stop instead."""
+        apk, _ = self.fake_dexdump("")
+        for value in (None, "", "sdk"):
+            env = {k: v for k, v in os.environ.items() if k != "ANDROID_HOME"}
+            if value is not None:
+                env["ANDROID_HOME"] = value
+            with self.subTest(value=value), mock.patch.dict(os.environ, env, clear=True):
+                with self.assertRaises(release.ReleaseError) as e:
+                    release.check_clean(apk)
+                self.assertIn("ANDROID_HOME", str(e.exception))
+                with self.assertRaises(release.ReleaseError) as e:
+                    release.apk_signers(apk)
+                self.assertIn("ANDROID_HOME", str(e.exception))
+
+    def test_the_tool_path_comes_from_android_home(self):
+        with mock.patch.dict(os.environ, {"ANDROID_HOME": "/made/up/sdk"}):
+            self.assertEqual(release.build_tool("dexdump"), "/made/up/sdk/build-tools/36.0.0/dexdump")
+
+    def test_the_workflows_run_the_check(self):
+        root = Path(__file__).resolve().parents[3] / ".github/workflows"
+        android = (root / "android-ci.yml").read_text(encoding="utf-8")
+        for apk in ("app/build/outputs/apk/github/debug/app-github-debug.apk",
+                    "app/build/outputs/apk/play/debug/app-play-debug.apk"):
+            self.assertIn(f"release.py check-clean {apk}", android)
+        # in order: after the build, before the upload
+        self.assertLess(android.index("assembleGithubDebug"), android.index("release.py check-clean"))
+        self.assertLess(android.index("release.py check-clean"), android.index("actions/upload-artifact@"))
+
+    def test_the_release_build_runs_the_check_in_its_own_step_between_build_and_cleanup(self):
+        """The glob of the release APK also appears in the naming step, so the step is found by its name."""
+        text = (Path(__file__).resolve().parents[3] / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
+        steps = text.split("\n      - name: ")
+        names = [s.split("\n", 1)[0] for s in steps[1:]]
+        check = [s for s in steps[1:] if "release.py check-clean" in s]
+        self.assertEqual(len(check), 1)
+        self.assertIn('release.py check-clean "$1"', check[0])
+        self.assertIn("app/build/outputs/apk/github/release/*.apk", check[0])
+        at = lambda title: names.index(title)
+        step = check[0].split("\n", 1)[0]
+        self.assertLess(at("Run the unit tests and build the release APK"), at(step))
+        self.assertLess(at(step), at("Delete the keystore and its properties"))
+        self.assertEqual(text.count("release.py check-clean"), 1)
+
+
 class KeystoreGuardTests(unittest.TestCase):
     def test_finds_every_kind_of_key_file(self):
         for name in ("release.p12", "app/release.keystore", "key.jks", "a/b/key.pfx", "keystore.properties",
@@ -245,7 +369,8 @@ class VerifyApkTests(unittest.TestCase):
                 return 0, f"Signer #1 certificate SHA-256 digest: {signer}\n"
             digest = self.DEBUG if "androiddebugkey" in cmd else self.RELEASE
             return 0, f"Certificate fingerprints:\n\t SHA256: {digest}\n"
-        with mock.patch.object(release, "run", side_effect=fake):
+        with mock.patch.object(release, "run", side_effect=fake), \
+                mock.patch.dict(os.environ, {"ANDROID_HOME": "/made/up/sdk"}):
             return release.verify_apk("a.apk", "k.p12", self.ENV)
 
     def test_the_release_key_passes(self):
