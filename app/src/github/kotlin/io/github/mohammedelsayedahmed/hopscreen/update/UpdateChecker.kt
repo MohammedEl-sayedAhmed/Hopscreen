@@ -70,14 +70,22 @@ object UpdateChecker {
     /** One lock for every change of the update state: the check, the completion receiver and the offer. Never held while a network call runs. */
     private val lock = Any()
 
+    /** One check at a time in this process: the daily job, the app-start check and "Check now" (see [CheckGate]). */
+    private val gate = CheckGate()
+
     /**
      * Called from MainActivity.onCreate(). Keeps the daily job in step with the setting, then runs the
      * same flow as the daily job on a background thread: silent unless a newer version exists.
+     * A job that was just scheduled runs at once, and that run is the check of this start, so this start runs none of its own.
      */
     fun checkIfDue(context: Context) {
         val app = context.applicationContext
-        UpdateJobs.sync(app)
+        val scheduledNow = UpdateJobs.sync(app)
         if (!AppSettings.updateAutoCheck(app)) return
+        if (scheduledNow) {
+            logger(app).log("update check: the daily job was just scheduled and runs the check of this start")
+            return
+        }
         Thread({ runBackgroundCheck(app) }, "UpdateChecker").start() // runBackgroundCheck logs its own errors
     }
 
@@ -88,9 +96,17 @@ object UpdateChecker {
      * The check of the daily job and of the app start. Blocks, so call it off the main thread. It
      * downloads a newer APK on an unmetered network, checks it, and posts "Tap to install". It shows
      * no dialog. A car session holds the notification back until it ends.
+     *
+     * Only one check runs at a time. A check that finds another one running logs that and returns, unless
+     * [manual] or [wait] is set: those wait for their turn, because the user or the end of a car session asked for them.
      */
-    internal fun runBackgroundCheck(context: Context, manual: Boolean = false) {
-        guarded({ logger(context).log(it) }, "update check") { runBackgroundCheckUnsafe(context, manual) }
+    internal fun runBackgroundCheck(context: Context, manual: Boolean = false, wait: Boolean = manual) {
+        val body = { guarded({ logger(context).log(it) }, "update check") { runBackgroundCheckUnsafe(context, manual) } }
+        if (wait) {
+            gate.runWhenFree { body() }
+        } else if (!gate.runIfFree { body() }) {
+            logger(context).log("update check: skipped, another check is running")
+        }
     }
 
     private fun runBackgroundCheckUnsafe(context: Context, manual: Boolean) {
@@ -167,7 +183,7 @@ object UpdateChecker {
     fun checkNow(context: Context, manual: Boolean) {
         val channel = AppSettings.updateChannel(context)
         Thread({
-            val result = runCatching { fetchOffer(context, channel) }
+            val result = gate.runWhenFree { runCatching { fetchOffer(context, channel) } }
             val found = result.getOrNull()
             val shown = result.exceptionOrNull()?.let { "failed: ${logReason(it)}" } ?: "offered=${found?.update?.version ?: "none"}"
             logger(context).log("update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} manual=$manual $shown")
@@ -579,7 +595,7 @@ object UpdateChecker {
 
     private fun afterSession(app: Context, manual: Boolean) {
         if (manual || AppSettings.updateAutoCheck(app)) {
-            runBackgroundCheck(app, manual)
+            runBackgroundCheck(app, manual, wait = true)
         } else {
             guarded({ logger(app).log(it) }, "update offer") { synchronized(lock) { offerWhenFree(app, manual = false) } }
         }

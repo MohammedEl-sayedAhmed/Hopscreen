@@ -162,6 +162,31 @@ class UpdateRulesTest {
         assertEquals(JobAction.NOTHING, jobAction(autoCheck = false, pending = false, current = false))
     }
 
+    // ---- the job spec ----
+
+    private val service = "io.github.mohammedelsayedahmed.hopscreen/.update.UpdateJobService"
+
+    @Test
+    fun `a pending job with the same service and spec version is the same job`() {
+        assertNull(jobMismatch(hasPending = true, service = service, wantedService = service, specVersion = 1, wantedSpecVersion = 1))
+    }
+
+    @Test
+    fun `a missing job, another service or another spec version is a mismatch with a reason`() {
+        assertEquals("no pending job", jobMismatch(false, null, service, null, 1))
+        assertTrue(jobMismatch(true, ".other.Service", service, 1, 1)!!.startsWith("service differs"))
+        assertTrue(jobMismatch(true, service, service, null, 1)!!.startsWith("the job has no spec version"))
+        assertTrue(jobMismatch(true, service, service, 1, 2)!!.startsWith("spec version differs (found 1, wanted 2)"))
+    }
+
+    @Test
+    fun `a same job is kept on every start, a job from an older build is replaced once`() {
+        val same = jobMismatch(true, service, service, 1, 1) == null
+        assertEquals(JobAction.KEEP, jobAction(autoCheck = true, pending = true, current = same))
+        val older = jobMismatch(true, service, service, null, 1) == null
+        assertEquals(JobAction.SCHEDULE, jobAction(autoCheck = true, pending = true, current = older))
+    }
+
     // ---- the ETag ----
 
     @Test
