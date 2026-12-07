@@ -11,6 +11,8 @@ local.properties
 .idea/
 .DS_Store
 build/
+# Kotlin compiler session and error files, in the root and in buildSrc (GH-94)
+.kotlin/
 captures/
 .externalNativeBuild/
 .cxx/
