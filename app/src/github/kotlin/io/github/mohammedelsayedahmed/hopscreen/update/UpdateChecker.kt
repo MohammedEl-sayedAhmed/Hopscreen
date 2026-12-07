@@ -76,17 +76,17 @@ object UpdateChecker {
     /**
      * Called from MainActivity.onCreate(). Keeps the daily job in step with the setting, then runs the
      * same flow as the daily job on a background thread: silent unless a newer version exists.
-     * A job that was just scheduled runs at once, and that run is the check of this start, so this start runs none of its own.
+     * A job that was just scheduled usually runs within seconds, and that run is the check of this start, so this start runs none of its own
+     * (see [appStartCheck]). If the run waits, the next start or the job run makes the check.
      */
     fun checkIfDue(context: Context) {
         val app = context.applicationContext
         val scheduledNow = UpdateJobs.sync(app)
-        if (!AppSettings.updateAutoCheck(app)) return
-        if (scheduledNow) {
-            logger(app).log("update check: the daily job was just scheduled and runs the check of this start")
-            return
+        when (appStartCheck(AppSettings.updateAutoCheck(app), scheduledNow)) {
+            AppStartCheck.NONE -> Unit
+            AppStartCheck.LEAVE_TO_JOB -> logger(app).log("update check: the daily job was just scheduled and runs the check of this start")
+            AppStartCheck.RUN -> Thread({ runBackgroundCheck(app) }, "UpdateChecker").start() // runBackgroundCheck logs its own errors
         }
-        Thread({ runBackgroundCheck(app) }, "UpdateChecker").start() // runBackgroundCheck logs its own errors
     }
 
     /** Called when the user changes "Check for updates automatically": schedules or cancels the daily job. */

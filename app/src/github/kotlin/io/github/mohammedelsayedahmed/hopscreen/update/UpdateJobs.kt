@@ -39,7 +39,8 @@ internal object UpdateJobs {
     /**
      * Makes the job match the setting: scheduled when "Check for updates automatically" is on, cancelled when off. Safe to call again.
      * A job that exists with this spec version stays as it is, so it keeps its place in the day.
-     * Returns true if it scheduled a new job. The platform runs a new periodic job at once, so that run is the check of this start.
+     * Returns true if it scheduled a new job. The platform usually runs a new periodic job within seconds (0.2 to 1.5 s seen), and that run is the check of this start.
+     * It does not promise this. If the run waits, the next start or the job run makes the check.
      */
     fun sync(context: Context): Boolean {
         val app = context.applicationContext

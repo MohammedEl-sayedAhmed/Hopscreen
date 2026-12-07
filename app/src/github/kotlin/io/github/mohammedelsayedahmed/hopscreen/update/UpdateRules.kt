@@ -95,6 +95,16 @@ internal fun jobAction(autoCheck: Boolean, pending: Boolean, current: Boolean): 
     else -> JobAction.NOTHING
 }
 
+/** What the app start does about the update check. */
+internal enum class AppStartCheck { NONE, LEAVE_TO_JOB, RUN }
+
+/** [scheduledNow] is true if this start scheduled a new daily job. That job usually runs within seconds, and its run is the check of this start. */
+internal fun appStartCheck(autoCheck: Boolean, scheduledNow: Boolean): AppStartCheck = when {
+    !autoCheck -> AppStartCheck.NONE
+    scheduledNow -> AppStartCheck.LEAVE_TO_JOB
+    else -> AppStartCheck.RUN
+}
+
 /**
  * Why a scheduled job is not the one this app version wants, or null if it is the same job. The job is the same when the
  * service and the spec version (an extra that the job carries, see UpdateJobs) match. The interval, flex, flags and network

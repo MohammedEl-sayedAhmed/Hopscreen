@@ -187,6 +187,16 @@ class UpdateRulesTest {
         assertEquals(JobAction.SCHEDULE, jobAction(autoCheck = true, pending = true, current = older))
     }
 
+    // ---- the check at app start ----
+
+    @Test
+    fun `the app start runs a check unless the setting is off or a new job was just scheduled`() {
+        assertEquals(AppStartCheck.RUN, appStartCheck(autoCheck = true, scheduledNow = false))
+        assertEquals(AppStartCheck.LEAVE_TO_JOB, appStartCheck(autoCheck = true, scheduledNow = true))
+        assertEquals(AppStartCheck.NONE, appStartCheck(autoCheck = false, scheduledNow = false))
+        assertEquals(AppStartCheck.NONE, appStartCheck(autoCheck = false, scheduledNow = true))
+    }
+
     // ---- the ETag ----
 
     @Test

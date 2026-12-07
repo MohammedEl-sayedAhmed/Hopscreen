@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.update
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,8 +52,11 @@ class CheckGateTest {
         val second = Thread { waiting.countDown(); gate.runWhenFree { order += "second" } }
         second.start()
         assertTrue(waiting.await(5, TimeUnit.SECONDS))
-        Thread.sleep(100)
-        assertEquals(emptyList<String>(), order.toList()) // the second one has not run while the first runs
+        // Wait until the second thread is blocked on the gate, then check that it has not run.
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (second.state != Thread.State.WAITING && second.state != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) Thread.sleep(5)
+        assertTrue(second.state == Thread.State.WAITING || second.state == Thread.State.TIMED_WAITING)
+        assertEquals(emptyList<String>(), order.toList())
 
         release.countDown()
         first.join(5000)
@@ -61,12 +65,16 @@ class CheckGateTest {
     }
 
     @Test
-    fun `a gate is released when a check throws`() {
+    fun `a gate is released when a check throws, also for another thread`() {
         val gate = CheckGate()
         runCatching { gate.runIfFree { error("boom") } }
-        var ran = false
-        assertTrue(gate.runIfFree { ran = true })
-        assertTrue(ran)
+        runCatching { gate.runWhenFree<Unit> { error("boom") } }
+        // Another thread: the same thread could lock again even if the gate leaked.
+        val ran = AtomicBoolean(false)
+        val other = Thread { gate.runIfFree { ran.set(true) } }
+        other.start()
+        other.join(5000)
+        assertTrue(ran.get())
     }
 
     @Test
