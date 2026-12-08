@@ -15,8 +15,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 
@@ -94,5 +96,40 @@ class QdLoopGuardsTest {
         assertEquals(1, closedReasons.size)
         assertTrue(closedReasons[0], closedReasons[0].startsWith("write loop threw: java.lang.IllegalStateException"))
         verify(logger).error(org.mockito.ArgumentMatchers.contains("QD write loop threw"))
+    }
+
+    @Test
+    fun `a timer loop that throws closes the session`() {
+        // The first heartbeat logs through the logger; make that one call fail.
+        doThrow(IllegalStateException("made-up timer fault")).doNothing().`when`(logger).log(anyString())
+
+        val uncaught = uncaughtFrom { qd.timerLoop() }
+
+        assertEquals(emptyList<Throwable>(), uncaught)
+        assertEquals(1, closedReasons.size)
+        assertTrue(closedReasons[0], closedReasons[0].startsWith("timer loop threw: java.lang.IllegalStateException"))
+        verify(logger).error(org.mockito.ArgumentMatchers.contains("QD timer loop threw"))
+    }
+
+    @Test
+    fun `an interrupted timer loop ends quietly`() {
+        val t = Thread({ qd.timerLoop() }, "test-qd-timer")
+        t.start()
+        t.interrupt()
+        t.join(TimeUnit.SECONDS.toMillis(10))
+
+        assertFalse("the loop did not end", t.isAlive)
+        assertEquals(emptyList<String>(), closedReasons)
+        verify(logger, never()).error(anyString())
+    }
+
+    @Test
+    fun `a consent thread that throws closes the session`() {
+        val uncaught = uncaughtFrom { qd.consentLoop(delayMs = 0) { throw IllegalStateException("made-up consent fault") } }
+
+        assertEquals(emptyList<Throwable>(), uncaught)
+        assertEquals(1, closedReasons.size)
+        assertTrue(closedReasons[0], closedReasons[0].startsWith("consent thread threw: java.lang.IllegalStateException"))
+        verify(logger).error(org.mockito.ArgumentMatchers.contains("QD consent thread threw"))
     }
 }

@@ -104,7 +104,7 @@ class SocketTransport(
             reason = "read failed on tcp:$port: ${e.message}"
         } catch (e: Exception) {
             // A short or odd message from the car must not end the app. AdbTransport drops that one message and
-            // keeps the link. Here the link closes, so the car reconnects with a clean state.
+            // keeps the link. This loop and the QDLink loops close the link, so the car reconnects with a clean state.
             reason = "handler for tcp:$port threw: $e"
             logger.error("$reason\n${e.stackTraceToString()}")
         }

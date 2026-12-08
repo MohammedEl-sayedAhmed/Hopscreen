@@ -71,7 +71,7 @@ class AdbTransport(
             sendPacket(CMD_WRTE, localId, remoteId, chunk)
         }
 
-        /** stop() runs this on another thread than the read loop, so a throwing handler must not escape. */
+        /** stop() calls this outside the read loop's catch, so a throwing handler must not escape. */
         private fun notifyClosed() {
             try {
                 handler.onClose(this)
