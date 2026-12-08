@@ -130,7 +130,11 @@ fun DashLink(text: String, log: String, modifier: Modifier = Modifier, onClick: 
 @Composable
 fun Byline(modifier: Modifier = Modifier) {
     Text(
-        "${stringResource(R.string.made_by)} · v${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_NAME} (${io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA})",
+        BidiText.byline(
+            stringResource(R.string.made_by),
+            io.github.mohammedelsayedahmed.hopscreen.BuildConfig.VERSION_NAME,
+            io.github.mohammedelsayedahmed.hopscreen.BuildConfig.GIT_SHA,
+        ),
         modifier, color = Dash.Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
     )
 }
