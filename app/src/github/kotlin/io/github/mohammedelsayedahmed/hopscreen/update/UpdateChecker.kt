@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.text.BidiFormatter
 import android.widget.Toast
@@ -48,6 +49,7 @@ object UpdateChecker {
     private const val KEY_READY_VERSION = "ready_version"
     private const val KEY_READY_PREVIEW = "ready_preview"
     private const val KEY_READY_NOTIFIED = "ready_notified"
+    private const val KEY_READY_NOTIFIED_AT = "ready_notified_at"
     private const val KEY_REJECTED = "rejected_version"
     private const val KEY_ETAG = "releases_etag"
 
@@ -137,7 +139,7 @@ object UpdateChecker {
             val withStatus = if (stored.pendingVersion == null) stored
             else stored.copy(pendingState = downloadState(downloadStatus(context, storedId(context))?.first).let { if (it == DownloadState.WAITING) it else DownloadState.RUNNING })
             when (planOffer(update.version, withStatus, manual)) {
-                OfferPlan.OFFER_READY -> offerWhenFree(context, manual)
+                OfferPlan.OFFER_READY -> offerWhenFree(context, manual, stillOffered = true)
                 OfferPlan.WAIT_FOR_DOWNLOAD -> {
                     logger(context).log("update ${update.version}: the download is already running")
                     if (manual) toastLater(context, R.string.update_already_downloading)
@@ -153,7 +155,10 @@ object UpdateChecker {
         }
     }
 
-    /** Starts the download if the release allows it and no car session runs. A session holds the download back, so no progress notification shows during it. */
+    /**
+     * Starts the download if the release allows it and no car session runs. A session holds the download back, so no progress notification shows during it.
+     * A download that started before the session keeps running, with Android's own progress notification: the app cannot hide it (AgDR-0018).
+     */
     private fun download(context: Context, update: UpdateInfo, manual: Boolean): Boolean {
         val url = update.apkUrl
         if (url == null) {
@@ -311,12 +316,28 @@ object UpdateChecker {
 
     private fun state(context: Context): UpdateState {
         val prefs = stateStore(context)
-        val ready = prefs.getString(KEY_READY_VERSION, null)?.let {
-            ReadyUpdate(it, prefs.getBoolean(KEY_READY_PREVIEW, false), prefs.getBoolean(KEY_READY_NOTIFIED, false))
-        }
+        val ready = storedReady(prefs)
         val pending = prefs.getString(KEY_VERSION, null).takeIf { prefs.getLong(KEY_ID, NO_PENDING_DOWNLOAD) != NO_PENDING_DOWNLOAD }
         return UpdateState(pending, ready, prefs.getString(KEY_REJECTED, null), prefs.getBoolean(KEY_MANUAL, false))
     }
+
+    /** The stored ready update, or null. The time of the last offer is missing in a state that an older build wrote. */
+    internal fun storedReady(prefs: SharedPreferences): ReadyUpdate? =
+        prefs.getString(KEY_READY_VERSION, null)?.let {
+            ReadyUpdate(
+                it,
+                prefs.getBoolean(KEY_READY_PREVIEW, false),
+                prefs.getBoolean(KEY_READY_NOTIFIED, false),
+                if (prefs.contains(KEY_READY_NOTIFIED_AT)) prefs.getLong(KEY_READY_NOTIFIED_AT, 0L) else null,
+            )
+        }
+
+    /** Stores that the ready update was offered at [nowMs], so an automatic check does not offer it again too soon ([readyOffer]). */
+    internal fun markNotified(prefs: SharedPreferences, nowMs: Long) =
+        prefs.edit(commit = true) {
+            putBoolean(KEY_READY_NOTIFIED, true)
+            putLong(KEY_READY_NOTIFIED_AT, nowMs)
+        }
 
     // ---- the files ----
 
@@ -341,6 +362,7 @@ object UpdateChecker {
             remove(KEY_READY_VERSION)
             remove(KEY_READY_PREVIEW)
             remove(KEY_READY_NOTIFIED)
+            remove(KEY_READY_NOTIFIED_AT)
         }
     }
 
@@ -509,6 +531,7 @@ object UpdateChecker {
             putString(KEY_READY_VERSION, version)
             putBoolean(KEY_READY_PREVIEW, preview)
             putBoolean(KEY_READY_NOTIFIED, false)
+            remove(KEY_READY_NOTIFIED_AT)
             remove(KEY_REJECTED)
         }
         offerWhenFree(context, manual)
@@ -524,27 +547,35 @@ object UpdateChecker {
     // ---- the offer ----
 
     /**
-     * Offers the checked APK that is stored, if there is one that was not offered yet. In a car
-     * session it does nothing but wait ([SessionWaiter]). Otherwise it posts "Tap to install", or, for an
-     * update that the user asked for with the app on screen, starts the installer.
+     * Offers the checked APK that is stored, if there is one and [readyOffer] allows it: a first offer, an offer
+     * that the user asked for, or a repeat of an offer that led to no install (AgDR-0018). [stillOffered] is true
+     * when the check just saw this version as the newest release of the channel. In a car session it does nothing
+     * but wait ([SessionWaiter]). Otherwise it posts "Tap to install", or, for an update that the user asked for
+     * with the app on screen, starts the installer.
      */
-    internal fun offerWhenFree(context: Context, manual: Boolean) {
+    internal fun offerWhenFree(context: Context, manual: Boolean, stillOffered: Boolean = false) {
         val ready = state(context).ready ?: return
-        if (ready.notified && !manual) return
+        val now = System.currentTimeMillis()
+        val offer = readyOffer(ready, manual, stillOffered, now)
+        if (offer == ReadyOffer.TOO_SOON || offer == ReadyOffer.NOT_LISTED) {
+            logger(context).log("update ${ready.version}: offered before and not installed, no new offer now: $offer")
+            return
+        }
         if (!readyFile(context).exists()) {
             clearReady(context)
             return
         }
+        val again = offer == ReadyOffer.OFFER_AGAIN
         val action = offerAction(manual, HopscreenApplication.inForeground, isCarSessionActive(ConnectionStateHolder.snapshot))
-        logger(context).log("update ${ready.version} is ready: $action")
+        logger(context).log("update ${ready.version} is ready: $action" + if (again) " (offered again)" else "")
         when (action) {
             OfferAction.WAIT_FOR_SESSION -> SessionWaiter.arm(context.applicationContext, manual = false)
             OfferAction.OPEN_INSTALLER -> {
-                markNotified(context)
+                markNotified(stateStore(context), now)
                 if (!startInstaller(context)) postDownloadFailed(context)
             }
             OfferAction.NOTIFY_INSTALL -> {
-                markNotified(context)
+                markNotified(stateStore(context), now)
                 val shown = BidiFormatter.getInstance().unicodeWrap("v${ready.version}")
                 post(
                     context,
@@ -552,17 +583,17 @@ object UpdateChecker {
                     context.getString(if (ready.preview) R.string.update_ready_preview_text else R.string.update_ready_text, shown),
                     // An explicit intent to our own activity, which starts the installer when the user taps.
                     PendingIntent.getActivity(context, 0, Intent(context, InstallUpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+                    // A repeat does not alert again while the earlier notification is still in the shade.
+                    quietIfShown = again,
                 )
             }
         }
     }
 
-    private fun markNotified(context: Context) = stateStore(context).edit(commit = true) { putBoolean(KEY_READY_NOTIFIED, true) }
-
     /**
      * Waits in this process for the car session to end, then runs the check again ([afterSession]): it offers
      * a stored update and starts a held-back download. If the process ends first, the next app start or daily
-     * job does the same, because the state still says "not offered".
+     * job does the same, because the state still says "not offered", or holds an offer that is old enough to repeat.
      *
      * No monitor is used. The listener runs inside the monitor of [ConnectionStateHolder], so it must never wait for a
      * lock of ours, and it does not: it only starts a thread. [arm] may hold [lock] and then takes the holder's monitor, never the reverse.
@@ -648,8 +679,11 @@ object UpdateChecker {
         post(context, context.getString(R.string.update_download_failed_title), context.getString(text), null)
     }
 
-    /** One update notification at a time: a newer state replaces the older one. */
-    private fun post(context: Context, title: String, text: String, tap: PendingIntent?) {
+    /**
+     * One update notification at a time: a newer state replaces the older one. With [quietIfShown], the post does
+     * not alert again if an update notification is still in the shade. If none is there, it alerts as usual.
+     */
+    private fun post(context: Context, title: String, text: String, tap: PendingIntent?, quietIfShown: Boolean = false) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.update_notification_channel), NotificationManager.IMPORTANCE_DEFAULT),
@@ -661,6 +695,7 @@ object UpdateChecker {
             .setContentText(text)
             .setContentIntent(tap)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(quietIfShown)
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }

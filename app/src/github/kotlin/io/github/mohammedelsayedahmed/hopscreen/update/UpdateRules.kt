@@ -38,8 +38,43 @@ internal fun offerAction(manual: Boolean, appVisible: Boolean, sessionActive: Bo
     else -> OfferAction.NOTIFY_INSTALL
 }
 
-/** The update APK that is stored, ready, and waiting for the user. [notified] is true once its notification was posted. */
-internal data class ReadyUpdate(val version: String, val preview: Boolean, val notified: Boolean)
+/**
+ * The update APK that is stored, ready, and waiting for the user. [notified] is true once it was offered.
+ * [notifiedAtMs] is the wall-clock time of the last offer. It is null before the first offer, and when an older build made the offer: that build stored no time.
+ */
+internal data class ReadyUpdate(val version: String, val preview: Boolean, val notified: Boolean, val notifiedAtMs: Long? = null)
+
+/** The shortest time between two automatic offers of the same stored update: 24 hours. */
+internal const val REPEAT_OFFER_MS = 24L * 60 * 60 * 1000
+
+/** What a check does with the stored update (AgDR-0018). */
+internal enum class ReadyOffer {
+    /** It was not offered yet, or the user asked for it with "Check now". Offer it. */
+    OFFER,
+
+    /** It was offered before and is still not installed: the user may have cancelled the installer. Offer it again. */
+    OFFER_AGAIN,
+
+    /** It was offered less than [REPEAT_OFFER_MS] ago. Do nothing. */
+    TOO_SOON,
+
+    /** It was offered before, and this check did not see its version as the newest release of the channel. Do nothing. */
+    NOT_LISTED,
+}
+
+/**
+ * Decides whether a check offers the stored update. A manual check and a first offer are never held back.
+ * An automatic check repeats an offer at most once in [REPEAT_OFFER_MS], and only when [stillOffered] is true:
+ * the check read the release list, and the stored version is still the one that the channel offers. So a release
+ * that was withdrawn, or a channel that the user left, is not offered again each day.
+ * A stored time that is missing, or later than [nowMs] (the clock was set back), does not hold the offer back.
+ */
+internal fun readyOffer(ready: ReadyUpdate, manual: Boolean, stillOffered: Boolean, nowMs: Long): ReadyOffer = when {
+    manual || !ready.notified -> ReadyOffer.OFFER
+    !stillOffered -> ReadyOffer.NOT_LISTED
+    ready.notifiedAtMs == null || nowMs < ready.notifiedAtMs || nowMs - ready.notifiedAtMs >= REPEAT_OFFER_MS -> ReadyOffer.OFFER_AGAIN
+    else -> ReadyOffer.TOO_SOON
+}
 
 /** What the stored state says about an update. Versions are the tag without the leading `v`. */
 internal data class UpdateState(
@@ -53,7 +88,7 @@ internal data class UpdateState(
 )
 
 internal enum class OfferPlan {
-    /** The APK of this version is stored and was checked. Offer it again if it is not offered yet. */
+    /** The APK of this version is stored and was checked. Offer it if [readyOffer] allows it. */
     OFFER_READY,
 
     /** A download of this version is running. */
