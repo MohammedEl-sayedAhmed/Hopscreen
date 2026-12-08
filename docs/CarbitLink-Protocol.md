@@ -51,8 +51,8 @@ After the accessory opens, the phone side of the ADB-over-AOA link
 - The phone waits 300 ms. Then it writes a **zero kick**: 24 zero bytes to
   bulk-OUT. If the write fails, it retries up to 50 times, 20 ms apart.
   If all 50 fail, it stops with "device not responding" and does not read.
-  BLECarbitlink's notes describe the same kick for this dongle family. That
-  match was not re-checked against the current code.
+  An earlier version of this doc said that BLECarbitlink's notes describe a
+  zero kick for this dongle family. This was not re-checked.
 - The head unit then sends `CNXN`. Its `arg0` is the version (`0x01000000`
   or `0x01000001`). Its `arg1` is `maxData`. Its payload is a banner text.
   The phone takes `maxData` from `arg1`, not from the payload. It does so
