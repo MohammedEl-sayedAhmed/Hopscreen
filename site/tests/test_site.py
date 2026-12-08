@@ -52,6 +52,9 @@ FOOTER_LINE = {"en": "Names and logos belong to their owners. Hopscreen is not a
 LINKED_HOSTS = {"github.com"}
 # the words of copy that the tests name: the privacy stub says the notice is not written yet
 STUB = {"en": "not written yet", "ar": "لسه ما اتكتبش"}
+# what the privacy page's Location section must say: the setting's name, what is sent, and that it is not saved
+LOCATION_WORDS = {"en": ["Send location to the car", "position, speed, altitude and heading", "does not save it"],
+                  "ar": ["إرسال الموقع إلى السيارة", "موقعك وسرعتك وارتفاعك واتجاهك", "ومبيحفظوش"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}
@@ -768,6 +771,11 @@ class SiteTest(unittest.TestCase):
                 stub = self.root_of("none", "privacy", lang)
                 self.assertIn(STUB[lang], squash(visible_text(stub.find(lambda n: n.tag == "main")[0])))
                 self.assertTrue(stub.find(lambda n: n.tag == "meta" and n.attrs.get("name") == "description"))
+                # the privacy page says what is sent to the car, and only on the owner's choice
+                (location,) = stub.find(lambda n: n.tag == "section" and n.attrs.get("id") == "location")
+                words = squash(visible_text(location))
+                for needle in LOCATION_WORDS[lang]:
+                    self.assertIn(needle, words)
                 # every page links the privacy page and the help page from its footer
                 for kind in KINDS:
                     root = self.root_of("none", kind, lang)

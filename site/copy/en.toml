@@ -10,7 +10,7 @@ home_description = "Hopscreen brings Android Auto to cars whose screen only supp
 help_title = "If something goes wrong: Hopscreen"
 help_description = "Fixes for the problems Hopscreen owners meet: Android Auto needs a tap, stuck on Starting, the QDLink app opens instead, and a car that cannot be found."
 privacy_title = "Privacy: Hopscreen"
-privacy_description = "Hopscreen's privacy notice is not written yet."
+privacy_description = "What Hopscreen does with your location. The rest of the privacy notice is not written yet."
 og_alt = "The Hopscreen mark turning in its ring on a car screen, linked to a phone."
 skip = "Skip to content"
 main_nav = "Main"
@@ -165,7 +165,9 @@ legal = "Open source, GPL-3.0. Android Auto is a trademark of Google LLC. Names 
 
 [privacy]
 title = "Privacy"
-text = "The privacy notice is not written yet. It will appear on this page."
+location_title = "Location"
+location_text = "Hopscreen uses your phone's location for night mode. That stays on your phone. Hopscreen does not send your location to the car unless you turn on \"Send location to the car\" in Settings. Then, when the car asks, it sends your position, speed, altitude and heading. Hopscreen does not save it."
+text = "The rest of the privacy notice is not written yet."
 back = "Back to the home page"
 
 [lost]

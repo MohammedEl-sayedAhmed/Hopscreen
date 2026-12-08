@@ -59,7 +59,7 @@
     <string name="help">المساعدة</string>
     <string name="setup_title">هيا نبدأ الإعداد</string>
     <string name="setup_perm_title">اسمح بالإشعارات والموقع والميكروفون</string>
-    <string name="setup_perm_body">الإشعارات تخبرك عندما يحتاج &#8296;Android&#160;Auto&#8297; لضغطة. الموقع لتفعيل الوضع الليلي. الميكروفون للأوامر الصوتية.</string>
+    <string name="setup_perm_body">الإشعارات تخبرك عندما يحتاج &#8296;Android&#160;Auto&#8297; لضغطة. الموقع لتفعيل الوضع الليلي. إذا شغّلت ذلك من الإعدادات، يرسل &#8296;Hopscreen&#8297; موقعك وسرعتك وارتفاعك واتجاهك إلى السيارة عندما تطلب ذلك. الميكروفون للأوامر الصوتية.</string>
     <string name="setup_perm_button">السماح</string>
     <string name="setup_dev_title">فعّل وضع المطوّر في &#8296;Android&#160;Auto&#8297;</string>
     <string name="setup_dev_body">في إعدادات &#8296;Android&#160;Auto&#8297;، اضغط على &#8296;Version&#8297; (الإصدار) 10 مرات.</string>
@@ -113,6 +113,9 @@
     <string name="home_car_caption">ما يظهر على شاشة سيارتك الآن</string>
     <string name="home_car_caption_waiting">شاشة سيارتك</string>
     <string name="setup_step">الخطوة %1$d من %2$d</string>
+    <string name="settings_group_privacy">الخصوصية</string>
+    <string name="settings_send_location">إرسال الموقع إلى السيارة</string>
+    <string name="settings_send_location_body">عندما تطلب السيارة ذلك، يرسل &#8296;Hopscreen&#8297; موقعك وسرعتك وارتفاعك واتجاهك.</string>
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_group_experts">للخبراء</string>
     <string name="settings_advanced_body">الصورة والصوت</string>
