@@ -58,15 +58,21 @@ def scan(text):
 
 
 def added_lines(diff):
-    """The lines a diff adds, outside the files in ALLOWED."""
-    lines, skip = [], False
+    """The lines a diff adds, outside the files in ALLOWED.
+
+    "--- " and "+++ " are path headers only before the first hunk of a file. Inside a hunk, a line that starts with
+    "+++ " is an added line whose text starts with "++ ".
+    """
+    lines, skip, in_hunk = [], False, False
     for line in diff.splitlines():
         if line.startswith("diff --git "):
-            skip = False
-        elif line.startswith("+++ "):
+            skip, in_hunk = False, False
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif not in_hunk and line.startswith("+++ "):
             path = line[4:].strip().removeprefix("b/")
             skip = path in ALLOWED
-        elif line.startswith("+") and not skip:
+        elif in_hunk and line.startswith("+") and not skip:
             lines.append(line[1:])
     return "\n".join(lines)
 
