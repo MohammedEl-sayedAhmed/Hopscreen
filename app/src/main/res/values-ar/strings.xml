@@ -33,7 +33,11 @@
     <string name="home_needs_tap_body">خادمه متوقف. ضغطة واحدة تكفي.</string>
     <string name="home_connected_title">متصل</string>
     <string name="home_connected_body">Android Auto يعمل الآن على شاشة سيارتك.</string>
-    <string name="home_connecting_to">جارٍ الاتصال بـ %1$s…</string>
+    <string name="home_linked_to">متصل بـ %1$s</string>
+    <string name="home_linked_body_qd">تم ربط الهاتف. إذا لم تعرض شاشة السيارة شيئًا، افتح QDLink على السيارة.</string>
+    <string name="home_linked_body">تم ربط الهاتف. إذا لم تعرض شاشة السيارة شيئًا، افتح تطبيق ربط الهاتف في السيارة.</string>
+    <string name="home_shown_hint_qd">تعرض السيارة صفحتها الرئيسية؟ افتح QDLink.</string>
+    <string name="home_shown_hint">تعرض السيارة صفحتها الرئيسية؟ افتح تطبيق ربط الهاتف في السيارة.</string>
     <string name="car_confirm_question">هل هذه سيارتك؟</string>
     <string name="car_confirm_yes">نعم</string>
     <string name="car_confirm_change">تغيير</string>
@@ -75,6 +79,8 @@
     <string name="settings_forget">إزالة</string>
     <string name="settings_about">حول التطبيق</string>
     <string name="settings_advanced">إعدادات متقدمة</string>
+    <string name="help_linked_q">الهاتف مرتبط والسيارة تعرض صفحتها</string>
+    <string name="help_linked_a">افتح تطبيق ربط الهاتف في السيارة، مثل QDLink. سيظهر Android Auto هناك.</string>
     <string name="help_blank_q">شاشة السيارة لا تعرض شيئًا</string>
     <string name="help_blank_a">تأكد من كابل USB، ثم تأكد أن خادم Android Auto يعمل: افتح Android Auto، واضغط ⋮، ثم Start head unit server.</string>
     <string name="help_tap_q">Android Auto يحتاج لضغطة</string>
@@ -96,6 +102,7 @@
     <string name="fgs_connected_named">متصل بـ %1$s</string>
     <string name="wireless_open_to_reconnect">افتح Hopscreen لإعادة الاتصال بـ %1$s</string>
     <string name="ring_searching">جارٍ البحث</string>
+    <string name="ring_waiting">بانتظار السيارة</string>
     <string name="ring_connecting">جارٍ الاتصال</string>
     <string name="ring_wifi_off">الواي فاي متوقف</string>
     <string name="tile_server">الخادم</string>
@@ -104,6 +111,7 @@
     <string name="link_wireless_short">لاسلكي</string>
     <string name="link_cable_short">كابل</string>
     <string name="home_car_caption">ما يظهر على شاشة سيارتك الآن</string>
+    <string name="home_car_caption_waiting">شاشة سيارتك</string>
     <string name="setup_step">الخطوة %1$d من %2$d</string>
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_group_experts">للخبراء</string>

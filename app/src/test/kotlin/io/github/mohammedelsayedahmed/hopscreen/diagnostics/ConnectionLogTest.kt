@@ -56,6 +56,14 @@ class ConnectionLogTest {
     }
 
     @Test
+    fun `the car-picture flag flip is logged, and no flag change adds no part`() {
+        val linked = ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.CABLE)
+        assertEquals("car shows picture: false -> true", ConnectionLog.describe(linked, linked.copy(carShowsPicture = true)))
+        assertEquals("car shows picture: true -> false", ConnectionLog.describe(linked.copy(carShowsPicture = true), linked))
+        assertEquals("error: null -> x", ConnectionLog.describe(linked, linked.copy(lastError = "x")))
+    }
+
+    @Test
     fun `a car name the driver typed is logged as its length only`() {
         val before = ConnectionSnapshot(carName = "Geely Emgrand", carIdentity = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = false, confirmed = false))
         val after = before.copy(carName = "Ahmed's car", carIdentity = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = true, confirmed = true))

@@ -38,7 +38,11 @@
     <string name="home_needs_tap_body">Its server is off. One tap fixes it.</string>
     <string name="home_connected_title">Connected</string>
     <string name="home_connected_body">Android Auto is on your car screen.</string>
-    <string name="home_connecting_to">Connecting to %1$s…</string>
+    <string name="home_linked_to">Connected to %1$s</string>
+    <string name="home_linked_body_qd">Phone linked. If the car screen shows nothing, open QDLink on the car.</string>
+    <string name="home_linked_body">Phone linked. If the car screen shows nothing, open the car\'s phone-link app.</string>
+    <string name="home_shown_hint_qd">Car screen shows its home page? Open QDLink.</string>
+    <string name="home_shown_hint">Car screen shows its home page? Open the car\'s phone-link app.</string>
     <string name="car_confirm_question">Is this your car?</string>
     <string name="car_confirm_yes">Yes</string>
     <string name="car_confirm_change">Change</string>
@@ -80,6 +84,8 @@
     <string name="settings_forget">Forget</string>
     <string name="settings_about">About</string>
     <string name="settings_advanced">Advanced</string>
+    <string name="help_linked_q">Phone linked, car shows its own page</string>
+    <string name="help_linked_a">Open the car\'s phone-link app, for example QDLink. Android Auto shows there.</string>
     <string name="help_blank_q">The car screen shows nothing</string>
     <string name="help_blank_a">Check the USB cable, then make sure Android Auto\'s server is running: open Android Auto, tap ⋮, Start head unit server.</string>
     <string name="help_tap_q">Android Auto needs a tap</string>
@@ -101,6 +107,7 @@
     <string name="fgs_connected_named">Connected to %1$s</string>
     <string name="wireless_open_to_reconnect">Open Hopscreen to reconnect to %1$s</string>
     <string name="ring_searching">Searching</string>
+    <string name="ring_waiting">Waiting for the car</string>
     <string name="ring_connecting">Connecting</string>
     <string name="ring_wifi_off">Wi-Fi off</string>
     <string name="tile_server">Server</string>
@@ -110,6 +117,7 @@
     <string name="link_cable_short">Cable</string>
     <string name="car_screen_aa" translatable="false">Android Auto</string>
     <string name="home_car_caption">What your car shows now</string>
+    <string name="home_car_caption_waiting">Your car screen</string>
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="settings_group_app">App</string>
     <string name="settings_group_experts">For experts</string>

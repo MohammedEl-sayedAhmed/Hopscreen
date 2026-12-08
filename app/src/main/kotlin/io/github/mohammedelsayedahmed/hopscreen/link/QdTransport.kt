@@ -310,9 +310,13 @@ class QdTransport(
         }
     }
 
+    private val reader = QdReader(::onFrame, ::onBin) { junk -> logger.logBytes("QD RX junk", junk, minOf(junk.size, 64)) }
+
+    /** Car bytes into the frame reader; the read loop calls it, and so do the unit tests. */
+    internal fun feed(data: ByteArray, len: Int) = reader.feed(data, len)
+
     private fun readLoop() {
         val buf = ByteArray(QdFrames.CHUNK)
-        val reader = QdReader(::onFrame, ::onBin) { junk -> logger.logBytes("QD RX junk", junk, minOf(junk.size, 64)) }
         try {
             while (!closed.get()) {
                 val n = conn.input.read(buf)
@@ -323,7 +327,7 @@ class QdTransport(
                 if (n == 0) continue
                 lastReadAt = System.currentTimeMillis()
                 if (++reads <= RAW_READS_LOGGED) logger.logBytes("QD RX raw #$reads", buf, n)
-                reader.feed(buf, n)
+                feed(buf, n)
             }
         } catch (e: IOException) {
             stop("read failed: ${e.message}")
@@ -416,7 +420,11 @@ class QdTransport(
                 if (!configured) configure()
                 host.onDataStreamOpen(video)
             }
-            "KEY_FRAME_REQ" -> host.onStartVideo()
+            "KEY_FRAME_REQ" -> {
+                // QDLink asks for a key frame when its page is open: at link-up if it is already open, else when the driver opens it (AgDR-0014).
+                host.onCarShowsPicture()
+                host.onStartVideo()
+            }
             "LAND_MODE_REQ" -> sendCmd("LAND_MODE_RSP", JSONObject().put("Orientation", para.optInt("Orientation"))
                 .put("Authority", 1).put("StatusArg", 0))
         }
@@ -506,7 +514,10 @@ class QdTransport(
                 }
                 host.onDataStreamOpen(video)
             }
-            QdBin.CMD_KEY_FRAME -> host.onStartVideo()
+            QdBin.CMD_KEY_FRAME -> {
+                host.onCarShowsPicture()
+                host.onStartVideo()
+            }
             QdBin.CMD_LAND_MODE -> {
                 send(QdBin.reply(b, 76).putInt(192, value).putInt(196, 1).array())
                 logger.log("QD TX: LandMode $value ok")
@@ -567,6 +578,7 @@ class QdTransport(
         }
         // The count at 64 can be above 1, but where a second point sits in this format is not known yet.
         if (bb.getShort(64) > 1 && multiTouchDumps++ < MULTI_TOUCH_DUMPS) logger.logBytes("QD RX bin multi-touch", bb.array(), bb.limit())
+        host.onCarShowsPicture()
         host.onTouch(CarTouch.single(ev, x, y))
     }
 
@@ -633,6 +645,7 @@ class QdTransport(
         }
         // Raw bytes of the first multi-finger messages, to check the per-finger layout on new cars.
         if (touch.points.size > 1 && multiTouchDumps++ < MULTI_TOUCH_DUMPS) logger.logBytes("QD RX multi-touch", p, p.size)
+        host.onCarShowsPicture()
         host.onTouch(touch)
     }
 

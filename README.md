@@ -72,7 +72,7 @@ The app then walks you through the rest the first time:
 
 ## Every drive
 
-- **Cable:** plug in. Android Auto opens on the car screen by itself.
+- **Cable:** plug in. On some cars, such as a car with a QDLink head unit, you then open the car's phone-link app (for example QDLink) on the car screen. Android Auto shows there. Home says "Phone linked" until the car shows the picture.
 - **Wireless:** open Hopscreen. It finds your car and connects. You can close the app after that.
 
 Plugging in the cable while connected wirelessly switches over without restarting Android Auto. Music, navigation voice and calls play through the phone's Bluetooth to the car, so keep the phone paired with the car.

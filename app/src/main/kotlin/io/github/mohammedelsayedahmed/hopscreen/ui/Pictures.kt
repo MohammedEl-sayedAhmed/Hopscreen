@@ -67,8 +67,11 @@ private fun pictureText(size: Float): TextStyle = with(LocalDensity.current) {
     TextStyle(fontSize = size.dp.toSp(), lineHeight = (size * 1.3f).dp.toSp(), letterSpacing = 0.dp.toSp())
 }
 
-/** What the car's screen shows: nothing from the phone, the link being made, or Android Auto. */
-enum class CarView { OFF, SEARCHING, LINKED }
+/**
+ * What the car's screen shows: nothing from the phone, the link being made, a linked car that does not show
+ * the picture yet, or Android Auto.
+ */
+enum class CarView { OFF, SEARCHING, WAITING, LINKED }
 
 /**
  * A drawing of the car's screen in its dashboard, showing what the car shows now.
@@ -103,7 +106,7 @@ fun CarScreenPicture(view: CarView, label: String, modifier: Modifier = Modifier
                             modifier = Modifier.size(36.dp),
                         )
                         Spacer(Modifier.height(10.dp))
-                        if (view == CarView.SEARCHING) {
+                        if (view == CarView.SEARCHING || view == CarView.WAITING) {
                             SlidingDash()
                             Spacer(Modifier.height(10.dp))
                         }
@@ -123,7 +126,7 @@ fun CarScreenPicture(view: CarView, label: String, modifier: Modifier = Modifier
     }
 }
 
-/** The logo's dash, moving to and fro while the phone looks for the car. */
+/** The logo's dash, moving to and fro while the phone looks for the car, and while Home waits for a linked car to show the picture. */
 @Composable
 private fun SlidingDash() {
     val motion = rememberInfiniteTransition(label = "search")

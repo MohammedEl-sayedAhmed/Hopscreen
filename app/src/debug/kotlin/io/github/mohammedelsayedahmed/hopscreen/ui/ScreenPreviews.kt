@@ -14,6 +14,7 @@ import io.github.mohammedelsayedahmed.hopscreen.wireless.NearbyDevice
 // on a phone or an emulator with no car: open it through the tooling's PreviewActivity.
 
 private const val CAR = "Kia Sportage"
+private val EMGRAND_CONFIRMED = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = false, confirmed = true)
 
 @Composable
 private fun Home(server: Boolean, snapshot: ConnectionSnapshot, search: String? = CAR) =
@@ -27,6 +28,16 @@ private fun Home(server: Boolean, snapshot: ConnectionSnapshot, search: String? 
     Home(true, ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.WIRELESS, carName = CAR))
 @Preview @Composable fun HomeCable() =
     Home(true, ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.CABLE, carName = CAR))
+// A linked car, before and after it proves that it shows the picture (#40). QDLink is a cable to a Neusoft unit.
+private val QDLINK_CABLE = ConnectionSnapshot(
+    phase = ConnectionPhase.STREAMING, link = CarLink.CABLE, accessoryManufacturer = "Neusoft", carName = "Geely Emgrand",
+    carIdentity = EMGRAND_CONFIRMED,
+)
+@Preview @Composable fun HomeQdLinkWaiting() = Home(true, QDLINK_CABLE)
+@Preview @Composable fun HomeQdLinkShown() = Home(true, QDLINK_CABLE.copy(carShowsPicture = true))
+@Preview @Composable fun HomeOtherCarWaiting() =
+    Home(true, ConnectionSnapshot(phase = ConnectionPhase.STREAMING, link = CarLink.WIRELESS, carName = CAR, carIdentity = EMGRAND_CONFIRMED))
+@Preview @Composable fun HelpCards() = HopscreenTheme { HelpScreen({}, {}) }
 // The car named itself and the driver has not answered yet; then the same car after "Yes".
 private val EMGRAND = CarIdentity("003/2CC/107", "Geely Emgrand", fromUser = false, confirmed = false)
 @Preview @Composable fun HomeCarStarting() = Home(

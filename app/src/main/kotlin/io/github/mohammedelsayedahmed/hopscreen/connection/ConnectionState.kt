@@ -39,6 +39,11 @@ data class ConnectionSnapshot(
     val target: RememberedCar? = null,
     /** The car that said who it is in this session; null until it does. [carName] is its shown name. */
     val carIdentity: CarIdentity? = null,
+    /**
+     * The car showed the phone's picture in this session: a key-frame request from a QDLink car, or a touch
+     * on the picture from any car. A linked cable alone does not mean it. Cleared when the session ends.
+     */
+    val carShowsPicture: Boolean = false,
 )
 
 /**
