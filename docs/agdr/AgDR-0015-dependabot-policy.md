@@ -39,7 +39,15 @@
 - A Gradle wrapper update can bring a newer Kotlin into `buildSrc`, because `kotlin-dsl` takes its Kotlin from Gradle. The required CodeQL check on that pull request shows it. Such a pull request waits for #108.
 - The Dependabot version rules have a cost: a rule that nobody removes holds an update back for good. Each rule names the condition that ends it, in the config comments and here.
 
+## Change from #115 (2026-12-08)
+
+Dependabot pull request #111 raised the build-classpath constraints in `build.gradle.kts` above their first patched versions. The owner kept the newer versions and chose two rules:
+
+- Dependabot may raise the build-classpath constraints (the `buildscript` list and the `androidLintTool` list) through the `gradle-minor-patch` group. The floor of each constraint is the first patched version of its advisory, which the comment on each line names. Remove a line when AGP brings the first patched version or later by itself, not when it brings the pinned version. This replaces the removal rule in AgDR-0003.
+- Dependabot pull request bodies are exempt from the Glossary and ticket-link rules. Dependabot writes the body and can rewrite it at each update, so an edit can be lost. The squash-merge message names the policy ticket (#10, or a later ticket that changes this policy) instead.
+
 ## Artifacts
 
 - Issue #10 and its pull request
-- `.github/dependabot.yml`, `app/build.gradle.kts`
+- Issue #115, done on the #111 branch
+- `.github/dependabot.yml`, `app/build.gradle.kts`, `build.gradle.kts`
