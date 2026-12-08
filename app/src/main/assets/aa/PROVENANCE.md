@@ -4,7 +4,8 @@
 certificate for `C=JP, ST=Tokyo, L=Hachioji, O=JVC Kenwood, OU=01`, issued by
 `C=US, ST=California, L=Mountain View, O=Google Automotive Link`, plus the
 matching 2048-bit RSA private key, plus the issuing (self-signed, `CA:TRUE`)
-`Google Automotive Link` certificate as the chain.
+`Google Automotive Link` certificate. The file holds both certificates. The
+live car session sends only the leaf (see below).
 
 ```
 leaf  sha256 1C:0E:0E:F9:E6:72:DD:1A:63:AB:4D:61:AF:AA:89:96:A5:7C:A7:AA:96:6D:19:22:B9:7D:8F:93:85:EA:3C:35
@@ -16,6 +17,10 @@ CA    sha256 49:E5:2E:FC:13:AD:2E:D0:9F:20:4C:3B:10:69:8B:D8:4B:B7:10:5F:51:05:5
 ```
 
 `headunit.crt` contains **both** certs (leaf first, then CA), PEM-concatenated.
+The live car session (`AaSessionProbe`) sends **only the leaf** as the client
+certificate, through `AaIdentity.sslContextLeafOnly`. The CA is not sent. Only
+the debug-build TLS receiver (`AaTlsReceiver`) sends everything in the file as
+the chain.
 `headunit.key` is the same key as shipped in PKCS#1 form, re-encoded as
 unencrypted PKCS#8 (`-----BEGIN PRIVATE KEY-----`) so Android's `KeyFactory`
 can read it without an ASN.1 parser.
@@ -37,9 +42,10 @@ standard interop credential for a head unit that did not come out of a car
 factory.
 
 **So this is not CarbitLink's proprietary key and it is not something
-reverse-engineered out of CarbitLink's binary** — the project rule
-about not porting CarbitLink's own crypto does not bite here. It is a
-third-party public credential, sourced and cited independently.
+reverse-engineered out of CarbitLink's binary.** This project does not copy
+or reuse CarbitLink's own keys or cryptographic code, and this credential
+does not break that rule. It is a third-party public credential, sourced and
+cited independently.
 
 ## Caveats worth stating plainly
 
@@ -49,9 +55,12 @@ third-party public credential, sourced and cited independently.
    is not *our* identity and we did not obtain it from Google.
 2. Shipping it inside a **public repo's APK** is the part with actual exposure
    (redistribution of a vendor private key), more so than using it locally.
-   If that becomes a problem: `git rm` these two files and drop your own copy
+   If that becomes a problem: `git rm` these two files and put your own copy
    into the app's external files dir instead — `AaIdentity` prefers
    `<externalFilesDir>/aa/headunit.{crt,key}` over the assets, so no rebuild of
-   logic is needed.
+   logic is needed. Replace **both** files together. `AaIdentity` looks up each
+   file on its own, so one file in the external folder and one in the assets
+   gives a certificate and key that do not match. With the assets removed, a
+   single file means the identity does not load.
 3. It can be rotated/revoked upstream at any time; validity runs to 2045 but
    Google's acceptance of it is not guaranteed by the cert dates.
