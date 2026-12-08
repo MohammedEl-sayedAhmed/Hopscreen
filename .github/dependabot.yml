@@ -1,0 +1,61 @@
+# Weekly dependency updates for Gradle and for the pinned workflow actions
+# (docs/agdr/AgDR-0015-dependabot-policy.md). Updates come in groups, so the
+# owner gets a few pull requests a week, not one per package.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      # One pull request for Jetpack, Compose and the Compose BOM.
+      androidx:
+        patterns:
+          - androidx.*
+      # Everything else moves together when the change is a minor or patch
+      # update. A major update (a new AGP, for example) gets its own pull request.
+      gradle-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Keep Kotlin below 2.4.30 until CodeQL can scan newer versions
+      # (AgDR-0001, #108). The build declares Kotlin through the Compose
+      # compiler plugin (org.jetbrains.kotlin.plugin.compose). The
+      # org.jetbrains.kotlin:* rule also covers a Kotlin library that a later
+      # change adds. Remove both rules in the pull request for #108.
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">=2.4.30"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">=2.4.30"]
+      # These versions need compileSdk 37. The app compiles against 36. Remove
+      # the three rules in the pull request that raises compileSdk (#109).
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">=2026.08.00"]
+      - dependency-name: "androidx.core:core"
+        versions: [">=1.19.0"]
+      - dependency-name: "androidx.core:core-ktx"
+        versions: [">=1.19.0"]
+
+  - package-ecosystem: github-actions
+    # "/" scans the workflows. The second entry scans the composite actions,
+    # which pin actions of their own (.github/actions/setup-android).
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        patterns:
+          - "*"

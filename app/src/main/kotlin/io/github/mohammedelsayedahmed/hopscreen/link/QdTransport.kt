@@ -295,7 +295,7 @@ class QdTransport(
     private fun sendCmd(name: String, para: JSONObject? = null) =
         sendJson(QdFrames.TYPE_CMD, JSONObject().put("CMD", name).apply { if (para != null) put("PARA", para) }.toString())
 
-    private fun writeLoop() {
+    internal fun writeLoop() {
         try {
             while (!closed.get()) {
                 val f = queue.take()
@@ -307,6 +307,10 @@ class QdTransport(
         } catch (_: InterruptedException) {
         } catch (e: IOException) {
             stop("write failed: ${e.message}")
+        } catch (e: Exception) {
+            // Close the session the normal way instead of ending the app on this thread.
+            logger.error("QD write loop threw: $e\n${e.stackTraceToString()}")
+            stop("write loop threw: $e")
         }
     }
 
@@ -315,7 +319,7 @@ class QdTransport(
     /** Car bytes into the frame reader; the read loop calls it, and so do the unit tests. */
     internal fun feed(data: ByteArray, len: Int) = reader.feed(data, len)
 
-    private fun readLoop() {
+    internal fun readLoop() {
         val buf = ByteArray(QdFrames.CHUNK)
         try {
             while (!closed.get()) {
@@ -331,10 +335,14 @@ class QdTransport(
             }
         } catch (e: IOException) {
             stop("read failed: ${e.message}")
+        } catch (e: Exception) {
+            // A bad frame or a fault in a handler closes the session instead of ending the app on this thread.
+            logger.error("QD read loop threw: $e\n${e.stackTraceToString()}")
+            stop("read loop threw: $e")
         }
     }
 
-    private fun timerLoop() {
+    internal fun timerLoop() {
         var tick = 0
         var silent = false
         try {
@@ -363,6 +371,24 @@ class QdTransport(
                 }
             }
         } catch (_: InterruptedException) {
+        } catch (e: Exception) {
+            // Close the session the normal way instead of ending the app on this thread.
+            logger.error("QD timer loop threw: $e\n${e.stackTraceToString()}")
+            stop("timer loop threw: $e")
+        }
+    }
+
+    /** The consent thread: waits for the user's capture dialog, then sends the MirrorSupport answer. */
+    internal fun consentLoop(delayMs: Long = CONSENT_MS, reply: () -> ByteArray) {
+        try {
+            Thread.sleep(delayMs)
+            if (closed.get()) return
+            send(reply())
+            logger.log("QD TX: MirrorSupport ret=1")
+        } catch (_: InterruptedException) {
+        } catch (e: Exception) {
+            logger.error("QD consent thread threw: $e\n${e.stackTraceToString()}")
+            stop("consent thread threw: $e")
         }
     }
 
@@ -490,10 +516,7 @@ class QdTransport(
             QdBin.CMD_CAPTURE_SUPPORT -> {
                 // QDLink says yes only once the user accepts the capture dialog, so never at once.
                 thread(name = "QDLink-consent", isDaemon = true) {
-                    Thread.sleep(CONSENT_MS)
-                    if (closed.get()) return@thread
-                    send(QdBin.reply(b, 72).putInt(192, 1).array())
-                    logger.log("QD TX: MirrorSupport ret=1")
+                    consentLoop { QdBin.reply(b, 72).putInt(192, 1).array() }
                 }
                 // QDLink's pauses, also on its reader thread: they set the order of all its answers.
                 Thread.sleep(300)
