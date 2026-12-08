@@ -267,7 +267,7 @@ object AppSettings {
 
     /**
      * "Send location to the car" (#3). Off by default: the car gets the phone's location only after
-     * the owner turns this on. See AgDR-0018. A running car session sees a change at once.
+     * the owner turns this on. See AgDR-0017. A running car session sees a change at once.
      */
     fun sendLocationToCar(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SEND_LOCATION_TO_CAR, DEFAULT_SEND_LOCATION_TO_CAR)

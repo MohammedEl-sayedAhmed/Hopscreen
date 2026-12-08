@@ -82,7 +82,7 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
  * - 0x10750 CHECK_APP_NETWORKING_CAPABILITY -> {"status": 0|1} (pp/i.java)
  *
  * The phone's location is read only for a car that asks for it, and only while "Send location to the
- * car" is on (#3, AgDR-0018): the updates start at the first QUERY_GPS of the session, not at its start.
+ * car" is on (#3, AgDR-0017): the updates start at the first QUERY_GPS of the session, not at its start.
  * With the setting off, or before the first fix, the reply is `{"status":false}`.
  * The first reply after a start is the phone's last known location (read at the start), or
  * `{"status":false}` when it has none; the next request gets the first fresh fix.
