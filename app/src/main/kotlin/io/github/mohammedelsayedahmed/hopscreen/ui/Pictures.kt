@@ -119,7 +119,7 @@ fun CarScreenPicture(view: CarView, label: String, modifier: Modifier = Modifier
         Canvas(Modifier.fillMaxWidth().height(18.dp)) {
             val path = Path().apply {
                 moveTo(0f, size.height)
-                quadraticBezierTo(size.width / 2, 0f, size.width, size.height)
+                quadraticTo(size.width / 2, 0f, size.width, size.height)
             }
             drawPath(path, dash, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
