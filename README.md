@@ -63,7 +63,7 @@ Install the APK first:
 
 The app then walks you through the rest the first time:
 
-1. Allow notifications, location and the microphone.
+1. Allow notifications, location and the microphone. The app uses location for night mode, and when the car asks for the phone's position. Wireless also needs Nearby devices on Android 13 or newer, or precise location on Android 10 to 12. The Nearby cars screen asks for it when it opens.
 2. Turn on Android Auto developer mode: open Android Auto settings and tap Version 10 times.
 3. Start Android Auto's server: tap ⋮, then Start head unit server.
 4. Connect to your car:
@@ -80,7 +80,7 @@ Plugging in the cable while connected wirelessly switches over without restartin
 ## If something goes wrong
 
 - **"Android Auto needs a tap":** Android Auto's server stops when the phone restarts. Tap the notification, then ⋮ and Start head unit server.
-- **Stuck on "Starting…":** go to Settings → Apps → Android Auto → Force stop, then start the server again.
+- **Stuck on "Starting Android Auto…":** after about a minute, the car screen and a phone notification say "Android Auto isn't responding". Tap the notification, then ⋮, then Stop head unit server, then Start head unit server.
 - **The QDLink app opens instead:** go to Settings → Apps → QDLink → Open by default, clear it, then plug in again and choose Hopscreen.
 - **Can't find your car:** make sure the car screen is on and showing the phone-link page, Wi-Fi is on, and the phone is close by.
 
@@ -95,7 +95,10 @@ Needs JDK 17 and the Android SDK.
 
 ```bash
 ./gradlew assembleGithubDebug
+./gradlew testGithubDebugUnitTest testPlayDebugUnitTest
 ```
+
+The second command runs the unit tests of both flavors. CI runs the same tasks.
 
 The app has two flavors with the same app ID: `github`, which updates itself from GitHub Releases, and `play`, which has no update code. `assemblePlayDebug` builds the second one. See [AgDR-0011](docs/agdr/AgDR-0011-github-and-play-flavors.md).
 
@@ -107,7 +110,7 @@ To make a release, see [How to make a release](docs/releasing.md).
 
 ## Credits
 
-Hopscreen is based on [AA Bridge](https://github.com/alimorgaan/AA-Bridge) by Ali Morgan, which is based on [CarAALink](https://github.com/JObersi10/CarAALink) by JObersi10. The Android Auto head unit certificate comes from aasdk, see [PROVENANCE.md](app/src/main/assets/aa/PROVENANCE.md).
+Hopscreen is based on [AA Bridge](https://github.com/alimorgaan/AA-Bridge) by Ali Morgan, which is based on [CarAALink](https://github.com/JObersi10/CarAALink) by JObersi10. The Android Auto head unit certificate and private key come from aasdk, see [PROVENANCE.md](app/src/main/assets/aa/PROVENANCE.md).
 
 This repository holds the imported code as one commit. The full history of that code is in the AA Bridge and CarAALink repositories.
 
