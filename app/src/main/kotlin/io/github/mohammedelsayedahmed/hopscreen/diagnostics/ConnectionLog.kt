@@ -38,6 +38,7 @@ object ConnectionLog {
         field("error", old.lastError, new.lastError)
         field("car", car(old), car(new))
         field("car name confirmed", old.carIdentity?.confirmed, new.carIdentity?.confirmed)
+        field("car shows picture", old.carShowsPicture, new.carShowsPicture)
         field("accessory", accessory(old), accessory(new))
         field("reconnects", old.reconnectAttempts, new.reconnectAttempts)
         field("target", old.target?.name, new.target?.name)

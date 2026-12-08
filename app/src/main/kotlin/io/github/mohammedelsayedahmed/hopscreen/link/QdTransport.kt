@@ -421,7 +421,7 @@ class QdTransport(
                 host.onDataStreamOpen(video)
             }
             "KEY_FRAME_REQ" -> {
-                // QDLink asks for a key frame when its page opens, not at link-up (AgDR-0014).
+                // QDLink asks for a key frame when its page is open: at link-up if it is already open, else when the driver opens it (AgDR-0014).
                 host.onCarShowsPicture()
                 host.onStartVideo()
             }

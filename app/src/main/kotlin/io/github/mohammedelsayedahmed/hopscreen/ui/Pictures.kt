@@ -126,7 +126,7 @@ fun CarScreenPicture(view: CarView, label: String, modifier: Modifier = Modifier
     }
 }
 
-/** The logo's dash, moving to and fro while the phone looks for the car. */
+/** The logo's dash, moving to and fro while the phone looks for the car, and while Home waits for a linked car to show the picture. */
 @Composable
 private fun SlidingDash() {
     val motion = rememberInfiniteTransition(label = "search")
