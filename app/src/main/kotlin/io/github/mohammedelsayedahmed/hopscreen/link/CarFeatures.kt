@@ -11,36 +11,123 @@ import android.net.NetworkCapabilities
 import android.os.Looper
 import org.json.JSONObject
 
+/** One reading of the phone's location, in the units the car's reply uses. */
+data class LocationFix(
+    val longitude: Double,
+    val latitude: Double,
+    val speed: Double,
+    val altitude: Double,
+    val bearing: Double,
+    val time: Long,
+)
+
+/** Where [CarFeatures] gets the phone's location; a unit test gives it a fake one. */
+interface LocationSource {
+    /** The newest fix the phone already has, or null. Starts nothing. */
+    fun lastKnown(): LocationFix?
+
+    /** Starts location updates, one a second; false when they cannot start (no permission). */
+    fun startUpdates(onFix: (LocationFix) -> Unit): Boolean
+
+    fun stopUpdates()
+}
+
+/** The phone's own location providers. Needs the location permission; without it nothing starts. */
+class AndroidLocationSource(private val context: Context) : LocationSource {
+
+    private var listener: LocationListener? = null
+
+    override fun lastKnown(): LocationFix? {
+        if (!hasLocation()) return null
+        val lm = context.getSystemService(LocationManager::class.java)
+        return try {
+            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.toFix()
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    override fun startUpdates(onFix: (LocationFix) -> Unit): Boolean {
+        if (!hasLocation()) return false
+        val lm = context.getSystemService(LocationManager::class.java)
+        val l = LocationListener { onFix(it.toFix()) }
+        return try {
+            lm.getProviders(true).forEach { lm.requestLocationUpdates(it, 1000L, 0f, l, Looper.getMainLooper()) }
+            listener = l
+            true
+        } catch (_: SecurityException) {
+            runCatching { lm.removeUpdates(l) }
+            false
+        }
+    }
+
+    override fun stopUpdates() {
+        val l = listener ?: return
+        listener = null
+        runCatching { context.getSystemService(LocationManager::class.java).removeUpdates(l) }
+    }
+
+    private fun Location.toFix() = LocationFix(longitude, latitude, speed.toDouble(), altitude, bearing.toDouble(), time)
+
+    private fun hasLocation() =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+}
+
 /**
  * Answers the head unit's own feature requests on the PXC main channel.
  * Reply formats CONFIRMED from CarbitLink's handlers (claude/roadmap.md):
  * - 0x10430 QUERY_GPS -> {"status", "longitude", "latitude", "speed",
  *   "altitude", "course", "time", address fields} (pp/m0.java)
  * - 0x10750 CHECK_APP_NETWORKING_CAPABILITY -> {"status": 0|1} (pp/i.java)
+ *
+ * The phone's location is read only for a car that asks for it, and only while "Send location to the
+ * car" is on (#3, AgDR-0018): the updates start at the first QUERY_GPS of the session, not at its start.
+ * With the setting off, or before the first fix, the reply is `{"status":false}`.
+ * The first reply after a start is the phone's last known location (read at the start), or
+ * `{"status":false}` when it has none; the next request gets the first fresh fix.
  */
-class CarFeatures(private val context: Context) {
+class CarFeatures(
+    private val source: LocationSource,
+    /** True while the setting "Send location to the car" is on. Read at every request. */
+    private val enabled: () -> Boolean,
+    private val online: () -> Boolean,
+) {
+    constructor(context: Context) : this(
+        AndroidLocationSource(context),
+        { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sendLocationToCar(context) },
+        { isOnline(context) },
+    )
 
-    @Volatile private var last: Location? = null
-    private val listener = LocationListener { last = it }
+    @Volatile private var last: LocationFix? = null
     private var started = false
+    private var ended = false
 
-    fun start() {
-        if (started || !hasLocation()) return
-        val lm = context.getSystemService(LocationManager::class.java)
-        try {
-            lm.getProviders(true).forEach { p ->
-                lm.getLastKnownLocation(p)?.let { if (last == null || it.time > last!!.time) last = it }
-                lm.requestLocationUpdates(p, 1000L, 0f, listener, Looper.getMainLooper())
-            }
-            started = true
-        } catch (_: SecurityException) {
-        }
+    /** Starts the updates at the car's first request, so the phone's location is not read for a car that never asks. */
+    @Synchronized
+    private fun startOnFirstRequest() {
+        if (started || ended) return
+        last = source.lastKnown()
+        started = source.startUpdates { last = it }
     }
 
+    /** The session ended: stops the updates and drops the fix. Nothing starts again. */
+    @Synchronized
     fun stop() {
-        if (!started) return
-        runCatching { context.getSystemService(LocationManager::class.java).removeUpdates(listener) }
+        ended = true
+        stopUpdates()
+    }
+
+    /** The setting changed in the middle of a session: with it off, the updates stop at once. */
+    @Synchronized
+    fun settingChanged() {
+        if (!enabled()) stopUpdates()
+    }
+
+    private fun stopUpdates() {
+        if (started) source.stopUpdates()
         started = false
+        last = null
     }
 
     fun replyBody(cmd: Int): ByteArray? = when (cmd) {
@@ -50,31 +137,29 @@ class CarFeatures(private val context: Context) {
     }
 
     private fun gps(): JSONObject {
+        if (!enabled()) return JSONObject().put("status", false)
+        startOnFirstRequest()
         val loc = last ?: return JSONObject().put("status", false)
         return JSONObject()
             .put("status", true)
             .put("longitude", loc.longitude)
             .put("latitude", loc.latitude)
-            .put("speed", loc.speed.toDouble())
+            .put("speed", loc.speed)
             .put("altitude", loc.altitude)
-            .put("course", loc.bearing.toDouble())
+            .put("course", loc.bearing)
             .put("time", loc.time)
             .put("province", "").put("city", "").put("district", "")
             .put("road", "").put("number", "").put("poiname", "")
     }
 
-    private fun online(): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
-
-    private fun hasLocation() =
-        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
     companion object {
         const val QUERY_GPS = 0x10430
         const val CHECK_NETWORK = 0x10750
+
+        private fun isOnline(context: Context): Boolean {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
     }
 }

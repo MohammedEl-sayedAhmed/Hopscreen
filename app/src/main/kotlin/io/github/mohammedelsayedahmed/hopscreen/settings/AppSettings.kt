@@ -261,6 +261,19 @@ object AppSettings {
     /** The 60 fps bar is on for 60 or more; every other stored value (24, 30) is 30 fps, as AaServiceDiscovery reads it. */
     fun frameRateIs60(context: Context): Boolean = frameRate(context) >= 60
 
+    /** Stored key of "Send location to the car". A stored value: it never changes. */
+    const val KEY_SEND_LOCATION_TO_CAR = "send_location_to_car"
+    private const val DEFAULT_SEND_LOCATION_TO_CAR = false
+
+    /**
+     * "Send location to the car" (#3). Off by default: the car gets the phone's location only after
+     * the owner turns this on. See AgDR-0018. A running car session sees a change at once.
+     */
+    fun sendLocationToCar(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SEND_LOCATION_TO_CAR, DEFAULT_SEND_LOCATION_TO_CAR)
+
+    fun setSendLocationToCar(context: Context, value: Boolean) = putBoolean(context, KEY_SEND_LOCATION_TO_CAR, value)
+
     /** Developer tools stay hidden until About's version is tapped 7 times (#44). */
     fun developerToolsUnlocked(context: Context): Boolean = prefs(context).getBoolean("developer_tools_unlocked", false)
     fun setDeveloperToolsUnlocked(context: Context) = prefs(context).edit { putBoolean("developer_tools_unlocked", true) }
