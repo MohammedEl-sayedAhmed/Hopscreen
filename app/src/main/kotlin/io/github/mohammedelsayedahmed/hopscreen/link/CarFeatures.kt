@@ -26,7 +26,10 @@ interface LocationSource {
     /** The newest fix the phone already has, or null. Starts nothing. */
     fun lastKnown(): LocationFix?
 
-    /** Starts location updates, one a second; false when they cannot start (no permission). */
+    /**
+     * Starts location updates, one a second; false when they cannot start (no permission, or a provider
+     * refused). After false, no updates run.
+     */
     fun startUpdates(onFix: (LocationFix) -> Unit): Boolean
 
     fun stopUpdates()
@@ -55,7 +58,8 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
             lm.getProviders(true).forEach { lm.requestLocationUpdates(it, 1000L, 0f, l, Looper.getMainLooper()) }
             listener = l
             true
-        } catch (_: SecurityException) {
+        } catch (_: Exception) {
+            // A provider can refuse after others took the listener: remove it from all of them.
             runCatching { lm.removeUpdates(l) }
             false
         }
@@ -86,6 +90,8 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
  * With the setting off, or before the first fix, the reply is `{"status":false}`.
  * The first reply after a start is the phone's last known location (read at the start), or
  * `{"status":false}` when it has none; the next request gets the first fresh fix.
+ * When the start fails, the replies are `{"status":false}`, and the next try comes only after the setting
+ * goes off and on again, or in a new session; not at each request.
  */
 class CarFeatures(
     private val source: LocationSource,
@@ -101,14 +107,21 @@ class CarFeatures(
 
     @Volatile private var last: LocationFix? = null
     private var started = false
+    /** The last start failed. Cleared when the setting goes off, so the next "on" tries once more. */
+    private var startFailed = false
     private var ended = false
 
     /** Starts the updates at the car's first request, so the phone's location is not read for a car that never asks. */
     @Synchronized
     private fun startOnFirstRequest() {
-        if (started || ended) return
+        if (started || startFailed || ended) return
         last = source.lastKnown()
         started = source.startUpdates { fix -> onFix(fix) }
+        if (!started) {
+            // Nothing runs, so no reply carries a fix, not even the last known one.
+            startFailed = true
+            last = null
+        }
     }
 
     /** The session ended: stops the updates and drops the fix. Nothing starts again. */
@@ -133,6 +146,7 @@ class CarFeatures(
     private fun stopUpdates() {
         if (started) source.stopUpdates()
         started = false
+        startFailed = false
         last = null
     }
 
@@ -145,7 +159,7 @@ class CarFeatures(
     /**
      * The check of the setting, the start of the updates and the read of the fix are one step under the
      * lock. [settingChanged] and [stop] take the same lock, so a change cannot fall between the check and
-     * the start, and a reply never carries a location after the setting went off.
+     * the start, and no reply that reads the setting after it went off carries a location.
      */
     @Synchronized
     private fun gps(): JSONObject {

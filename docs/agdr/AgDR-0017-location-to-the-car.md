@@ -2,7 +2,7 @@
 
 **Ticket**: #3
 **Date**: 2026-12-08
-**Status**: accepted. The owner chose these rules on a decision page. This record covers the link and the setting. The text and the screen come in the same PR, in later commits.
+**Status**: accepted. The owner chose these rules on a decision page. This record covers the link, the setting, the texts and the Settings screen.
 
 ## Context
 
@@ -32,9 +32,10 @@
 6. Precision stays full: position, speed, altitude, heading and time. The setting is the control. A coarse mode would add a second choice for no stated need.
 7. Night mode does not change.
 8. Without the location permission nothing starts, and the reply is `{"status":false}`. This is as before.
+9. When the start fails, the reply is `{"status":false}`, and the app tries to start again only once per new session, or once after the setting goes off and on again. It does not try again at each request.
 
 ## Consequences
 
-- A driver who relied on the car getting the phone's position must turn the setting on once. The text next to the setting (later commit in this PR) says what is sent and to whom.
+- A driver who relied on the car getting the phone's position must turn the setting on once. The text next to the setting says what is sent and to whom.
 - The phone reads less location data: none on QDLink, none on a car that never asks, none with the setting off.
 - Unit tests cover the reply with the setting on and off, the start at the first request, the stop at the session end, and the stop when the setting turns off. They use a fake location source, because no Carbit car is available. The live behaviour of a Carbit car with `{"status":false}` stays unconfirmed until a car test.

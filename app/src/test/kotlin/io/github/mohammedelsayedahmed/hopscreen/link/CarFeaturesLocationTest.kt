@@ -200,6 +200,47 @@ class CarFeaturesLocationTest {
     }
 
     @Test
+    fun `a source that cannot start is asked once, not at every request, and sends no fix`() {
+        val failing = FakeSource(known = fix, canStart = false)
+        val f = CarFeatures(failing, enabled = { true }, online = { true })
+        repeat(5) { assertEquals(noFix, String(f.replyBody(CarFeatures.QUERY_GPS)!!, Charsets.UTF_8)) }
+        assertEquals(1, failing.starts)
+        // A new session builds new features, and tries once more.
+        val next = CarFeatures(failing, enabled = { true }, online = { true })
+        repeat(3) { next.replyBody(CarFeatures.QUERY_GPS) }
+        assertEquals(2, failing.starts)
+    }
+
+    @Test
+    fun `after a failed start, the setting going off and on again gives one more try`() {
+        val failing = FakeSource(known = fix, canStart = false)
+        var setting = true
+        val f = CarFeatures(failing, enabled = { setting }, online = { true })
+        repeat(3) { f.replyBody(CarFeatures.QUERY_GPS) }
+        assertEquals(1, failing.starts)
+        // A change that leaves the setting on gives no new try.
+        f.settingChanged()
+        repeat(3) { f.replyBody(CarFeatures.QUERY_GPS) }
+        assertEquals(1, failing.starts)
+        setting = false
+        f.settingChanged()
+        repeat(3) { assertEquals(noFix, String(f.replyBody(CarFeatures.QUERY_GPS)!!, Charsets.UTF_8)) }
+        assertEquals(1, failing.starts)
+        setting = true
+        f.settingChanged()
+        repeat(3) { assertEquals(noFix, String(f.replyBody(CarFeatures.QUERY_GPS)!!, Charsets.UTF_8)) }
+        assertEquals(2, failing.starts)
+        f.stop()
+        setting = false
+        f.settingChanged()
+        setting = true
+        f.settingChanged()
+        f.replyBody(CarFeatures.QUERY_GPS)
+        assertEquals(2, failing.starts)
+        assertEquals(0, failing.stops)
+    }
+
+    @Test
     fun `the network reply does not depend on the location setting`() {
         on = false
         assertEquals("""{"status":1}""", String(features.replyBody(CarFeatures.CHECK_NETWORK)!!, Charsets.UTF_8))
