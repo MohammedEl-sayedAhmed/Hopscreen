@@ -108,7 +108,7 @@ class CarFeatures(
     private fun startOnFirstRequest() {
         if (started || ended) return
         last = source.lastKnown()
-        started = source.startUpdates { last = it }
+        started = source.startUpdates { fix -> onFix(fix) }
     }
 
     /** The session ended: stops the updates and drops the fix. Nothing starts again. */
@@ -124,6 +124,12 @@ class CarFeatures(
         if (!enabled()) stopUpdates()
     }
 
+    /** A fix from the phone. One that arrives after the updates stopped (it was queued before) is dropped. */
+    @Synchronized
+    private fun onFix(fix: LocationFix) {
+        if (started) last = fix
+    }
+
     private fun stopUpdates() {
         if (started) source.stopUpdates()
         started = false
@@ -136,6 +142,12 @@ class CarFeatures(
         else -> null
     }
 
+    /**
+     * The check of the setting, the start of the updates and the read of the fix are one step under the
+     * lock. [settingChanged] and [stop] take the same lock, so a change cannot fall between the check and
+     * the start, and a reply never carries a location after the setting went off.
+     */
+    @Synchronized
     private fun gps(): JSONObject {
         if (!enabled()) return JSONObject().put("status", false)
         startOnFirstRequest()

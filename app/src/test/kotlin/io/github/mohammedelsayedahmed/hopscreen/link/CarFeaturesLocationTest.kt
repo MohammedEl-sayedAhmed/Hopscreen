@@ -21,12 +21,16 @@ class CarFeaturesLocationTest {
         var running = false
         private var sink: ((LocationFix) -> Unit)? = null
 
+        /** The callback of the newest start, kept after the stop: the phone can still deliver a fix queued before it. */
+        var captured: ((LocationFix) -> Unit)? = null
+
         override fun lastKnown() = known
         override fun startUpdates(onFix: (LocationFix) -> Unit): Boolean {
             starts++
             if (!canStart) return false
             running = true
             sink = onFix
+            captured = onFix
             return true
         }
         override fun stopUpdates() { stops++; running = false; sink = null }
@@ -131,6 +135,39 @@ class CarFeaturesLocationTest {
         assertEquals(1, source.stops)
         assertEquals(noFix, rawGps())
     }
+
+    @Test
+    fun `a fix that arrives after the stop is dropped`() {
+        queryGps()
+        val late = source.captured!!
+        features.stop()
+        late(fix.copy(latitude = 12.0))
+        assertEquals(noFix, rawGps())
+    }
+
+    @Test
+    fun `a setting turned off while a request runs stops the updates after it and never leaves them running`() {
+        var thread: Thread? = null
+        var first = true
+        val racing = CarFeatures(source, enabled = {
+            val value = on
+            if (first) {
+                first = false
+                // The owner turns the setting off just after the request checked it.
+                on = false
+                thread = Thread { features2!!.settingChanged() }.also { it.start(); it.join(200) }
+            }
+            value
+        }, online = { true })
+        features2 = racing
+        racing.replyBody(CarFeatures.QUERY_GPS)
+        thread!!.join(5_000)
+        assertFalse(source.running)
+        assertEquals(noFix, String(racing.replyBody(CarFeatures.QUERY_GPS)!!, Charsets.UTF_8))
+        assertFalse(source.running)
+    }
+
+    private var features2: CarFeatures? = null
 
     @Test
     fun `turning the setting off drops the old fix, and turning it on again starts afresh`() {
