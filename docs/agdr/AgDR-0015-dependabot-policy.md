@@ -1,0 +1,45 @@
+# Dependabot policy: groups, Kotlin limit and compileSdk limit
+
+**Ticket**: #10
+**Date**: 2026-12-08
+**Status**: accepted (PR for #10). It carries out the Dependabot plan of AgDR-0001.
+
+## Context
+
+- AgDR-0001 plans a Dependabot config under #10. The config must keep Kotlin below 2.4.30 until CodeQL supports newer versions.
+- The build has no version catalog. Versions sit in `app/build.gradle.kts` (libraries) and `build.gradle.kts` (plugins). The build declares Kotlin only through the plugin id `org.jetbrains.kotlin.plugin.compose`. `kotlin-stdlib` comes in through other packages. AGP 9 compiles Kotlin itself, so there is no separate Kotlin Gradle plugin line.
+- The owner reviews every pull request by hand and a Dependabot pull request needs a GitHub "Approve" review before it can merge. One pull request per package would be too many to review.
+- The Compose BOM, core-ktx and activity-compose were at 2024.06.00, 1.13.1 and 1.9.0. Updating them under #10 showed a second limit. Compose 1.12 (BOM 2026.08.00 and later) and core 1.19 need `compileSdk` 37. The app compiles against 36. Checked in the `aar-metadata.properties` of each release. The newest versions that work with compileSdk 36 are BOM 2026.06.01 (Compose 1.11.4, Material 3 1.4.0), core-ktx 1.18.0 and activity-compose 1.13.0.
+
+## Options Considered
+
+| Question | Options | Chosen |
+|----------|---------|--------|
+| Grouping | (a) one pull request per package; (b) one group for everything; (c) one group for `androidx.*`, one group for other minor and patch updates, and each major update alone | (c): Jetpack and Compose move together, so their pull request tests them together. A major update (a new AGP, for example) is the risky one, so it stays alone |
+| Kotlin limit | (a) ignore `>=2.4.30` for `org.jetbrains.kotlin:*` and `org.jetbrains.kotlin.*`; (b) ignore only the two ids that the build uses today; (c) pin Kotlin and ignore all Kotlin updates | (a): it covers a Kotlin artifact that a later change adds, and it still lets patch versions below 2.4.30 through. `org.jetbrains.kotlinx` is a different package family and is not matched |
+| compileSdk limit | (a) ignore the versions that need compileSdk 37; (b) let Dependabot open them and let CI fail; (c) raise compileSdk to 37 now | (a): a pull request that cannot build only costs review time. (c) is a separate change that moves the compile target and needs its own check |
+| Open-PR limit | default 5; 3 for Gradle and 2 for the actions | 3 and 2: with groups this is at most about 3 Gradle pull requests (androidx, minor and patch, one major) and 1 for the actions |
+| Schedule | weekly on Monday | weekly: the ticket asks for it |
+
+## Decision
+
+- `.github/dependabot.yml` has two entries, `gradle` and `github-actions`, both weekly on Monday, with the commit prefix `chore(deps)`.
+- Gradle groups: `androidx` (pattern `androidx.*`, all update types) and `gradle-minor-patch` (pattern `*`, minor and patch only). A major update that is not in `androidx` gets its own pull request. The actions have one group.
+- Ignore `org.jetbrains.kotlin:*` and `org.jetbrains.kotlin.*` at `>=2.4.30`.
+- The `github-actions` entry scans `/` and `/.github/actions/*`, so the composite action that pins `actions/setup-java` is covered too. A plain `directory: /` scans the workflows only.
+- Ignore `androidx.compose:compose-bom` at `>=2026.08.00`, and `androidx.core:core` and `androidx.core:core-ktx` at `>=1.19.0`, until compileSdk is 37.
+- Use BOM 2026.06.01, core-ktx 1.18.0 and activity-compose 1.13.0 in this PR.
+- `androidx.compose.material:material-icons-core` becomes an explicit dependency. Material 3 1.4.0 no longer brings it along, and the screens use its icons (all of them are in the core set).
+
+## Consequences
+
+- The owner can expect about two or three Dependabot pull requests a week at most. Each runs the normal CI and the dependency review.
+- When CodeQL supports Kotlin 2.4.30 or later, remove the two Kotlin ignore rules in the same pull request that moves Kotlin (#108 tracks that).
+- When compileSdk goes to 37, remove the three compileSdk ignore rules in the same pull request (#109). Other `androidx` releases can also need compileSdk 37. Dependabot then opens a pull request that fails CI, and the fix is the same.
+- A Gradle wrapper update can bring a newer Kotlin into `buildSrc`, because `kotlin-dsl` takes its Kotlin from Gradle. The required CodeQL check on that pull request shows it. Such a pull request waits for #108.
+- The Dependabot version rules have a cost: a rule that nobody removes holds an update back for good. Each rule names the condition that ends it, in the config comments and here.
+
+## Artifacts
+
+- Issue #10 and its pull request
+- `.github/dependabot.yml`, `app/build.gradle.kts`
