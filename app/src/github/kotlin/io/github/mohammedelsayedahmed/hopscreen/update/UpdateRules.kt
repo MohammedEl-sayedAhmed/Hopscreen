@@ -87,12 +87,36 @@ internal fun isStale(readyVersion: String, installedName: String): Boolean {
 /** What to do with the daily job. */
 internal enum class JobAction { SCHEDULE, CANCEL, KEEP, NOTHING }
 
-/** [pending] is true if the job is scheduled. [current] is true if the scheduled job has the interval and flags that this app version wants. */
+/** [pending] is true if the job is scheduled. [current] is true if the scheduled job is the one that this app version wants (see [jobMismatch]). */
 internal fun jobAction(autoCheck: Boolean, pending: Boolean, current: Boolean): JobAction = when {
     autoCheck && pending && current -> JobAction.KEEP
     autoCheck -> JobAction.SCHEDULE
     pending -> JobAction.CANCEL
     else -> JobAction.NOTHING
+}
+
+/** What the app start does about the update check. */
+internal enum class AppStartCheck { NONE, LEAVE_TO_JOB, RUN }
+
+/** [scheduledNow] is true if this start scheduled a new daily job. That job usually runs within seconds, and its run is the check of this start. */
+internal fun appStartCheck(autoCheck: Boolean, scheduledNow: Boolean): AppStartCheck = when {
+    !autoCheck -> AppStartCheck.NONE
+    scheduledNow -> AppStartCheck.LEAVE_TO_JOB
+    else -> AppStartCheck.RUN
+}
+
+/**
+ * Why a scheduled job is not the one this app version wants, or null if it is the same job. The job is the same when the
+ * service and the spec version (an extra that the job carries, see UpdateJobs) match. The interval, flex, flags and network
+ * type are not compared: a phone may report them changed, and a compare on them made the app schedule the job again at
+ * every start. Change the spec version when the job's own settings change.
+ */
+internal fun jobMismatch(hasPending: Boolean, service: String?, wantedService: String, specVersion: Int?, wantedSpecVersion: Int): String? = when {
+    !hasPending -> "no pending job"
+    service != wantedService -> "service differs (found $service, wanted $wantedService)"
+    specVersion == null -> "the job has no spec version (wanted $wantedSpecVersion)"
+    specVersion != wantedSpecVersion -> "spec version differs (found $specVersion, wanted $wantedSpecVersion)"
+    else -> null
 }
 
 /** The `If-None-Match` value to send: the stored ETag, but only while the answer it belongs to is still stored. */
