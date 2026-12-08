@@ -25,9 +25,12 @@ class SocketTransport(
     private val logger: DiagnosticLogger,
     private val handlerFor: (service: String) -> AdbTransport.StreamHandler?,
     private val onClosed: (reason: String) -> Unit,
+    /** Runs first on every read and write thread. A test swaps it, because the Android stub for it throws on the JVM. */
+    private val raisePriority: () -> Unit = { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) },
 ) : CarTransport {
 
-    private val running = AtomicBoolean(false)
+    /** Internal so that a test can mark the transport as started without binding the real ports. */
+    internal val running = AtomicBoolean(false)
     private val servers = CopyOnWriteArrayList<ServerSocket>()
     private val streams = CopyOnWriteArrayList<SocketStream>()
     private val nextId = AtomicInteger(1)
@@ -78,18 +81,18 @@ class SocketTransport(
             val stream = SocketStream(nextId.getAndIncrement(), socket)
             streams += stream
             thread(name = "SocketTransport-read-$port", isDaemon = true) {
-                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+                raisePriority()
                 readLoop(stream, handler, port)
             }
         }
     }
 
-    private fun readLoop(stream: SocketStream, handler: AdbTransport.StreamHandler, port: Int) {
-        synchronized(dispatch) { handler.onOpen(stream) }
+    internal fun readLoop(stream: SocketStream, handler: AdbTransport.StreamHandler, port: Int) {
         val buf = ByteArray(64 * 1024)
         var reads = 0
         var reason = "car closed tcp:$port"
         try {
+            synchronized(dispatch) { handler.onOpen(stream) }
             val input = stream.socket.getInputStream()
             while (true) {
                 val n = input.read(buf)
@@ -99,21 +102,41 @@ class SocketTransport(
             }
         } catch (e: IOException) {
             reason = "read failed on tcp:$port: ${e.message}"
+        } catch (e: RuntimeException) {
+            // A short or odd message from the car must close the link, not end the app (same guard as AdbTransport).
+            reason = "handler for tcp:$port threw: $e"
+            logger.error("$reason\n${e.stackTraceToString()}")
         }
         logger.log(reason)
         stream.close()
         streams -= stream
-        synchronized(dispatch) { handler.onClose(stream) }
+        try {
+            synchronized(dispatch) { handler.onClose(stream) }
+        } catch (e: RuntimeException) {
+            logger.error("onClose for tcp:$port threw: $e\n${e.stackTraceToString()}")
+        }
         if (port == PXC_PORT) stop(reason)
     }
 
-    inner class SocketStream(override val localId: Int, val socket: Socket) : MirrorStream {
+    /** [startWriter] starts the writer thread. It runs once the thread is stored in [writer]. A test can swap it. */
+    inner class SocketStream(
+        override val localId: Int,
+        val socket: Socket,
+        startWriter: (Thread) -> Unit = Thread::start,
+    ) : MirrorStream {
         private val queue = LinkedBlockingQueue<Queued>()
         @Volatile override var closed = false
             private set
 
-        private val writer = thread(name = "SocketTransport-write-$localId", isDaemon = true) {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        // The thread must be stored before it starts: on a write error it calls close(), which interrupts [writer].
+        private val writer = Thread({ writeLoop() }, "SocketTransport-write-$localId").apply { isDaemon = true }
+
+        init {
+            startWriter(writer)
+        }
+
+        private fun writeLoop() {
+            raisePriority()
             try {
                 val out = socket.getOutputStream()
                 while (!closed) {
