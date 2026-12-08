@@ -77,7 +77,7 @@ class CarSession(
                 accessoryModel = accessory.model, lastError = null,
                 carName = io.github.mohammedelsayedahmed.hopscreen.car.CarNameStore.last(context), carIdentity = null)
         }
-        features.start()
+        watchLocationSetting()
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
             QdTransport(conn, logger, this, ::onTransportClosed).also { it.start() }
         } else {
@@ -90,8 +90,21 @@ class CarSession(
     fun startWireless() {
         logBuild()
         pictureSignal.clear()
-        features.start()
+        watchLocationSetting()
         transport = SocketTransport(logger, channels(), ::onTransportClosed).also { it.start() }
+    }
+
+    // SharedPreferences keeps its listeners in a weak map; this field keeps ours alive for the session.
+    private var locationSettingListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    /** Tells [features] when "Send location to the car" changes, so turning it off stops the location updates at once. */
+    private fun watchLocationSetting() {
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.KEY_SEND_LOCATION_TO_CAR) features.settingChanged()
+        }
+        locationSettingListener = l
+        io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sharedPreferences(context)
+            .registerOnSharedPreferenceChangeListener(l)
     }
 
     private fun channels(): (String) -> AdbTransport.StreamHandler? {
@@ -134,7 +147,12 @@ class CarSession(
         if (!keepAndroidAuto) io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active?.stop()
         aaDecoder?.stop()
         aaDecoder = null
-        android.os.Handler(android.os.Looper.getMainLooper()).post { features.stop() }
+        locationSettingListener?.let {
+            io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sharedPreferences(context)
+                .unregisterOnSharedPreferenceChangeListener(it)
+        }
+        locationSettingListener = null
+        features.stop()
         encoder?.release()
         encoder = null
         display.release()
