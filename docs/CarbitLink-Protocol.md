@@ -28,10 +28,9 @@ they start with `app/`.
   holds its public SDK type system (`ECTypes.java`); these are the IVI
   app's own internal API enums, not necessarily the literal over-the-wire
   byte values (those are confirmed separately, from real captures).
-- **Head-unit logcat** (`Reverse engineering Claude/*.txt`, kept outside
-  this repo): logcat/shell dumps captured on that same real head unit
-  while it was actually mirroring, over both USB-AOA and
-  `EC_TRANSPORT_ANDROID_WIFI`.
+- **Head-unit logcat** (text files kept outside this repo): logcat/shell
+  dumps captured on that same real head unit while it was actually
+  mirroring, over both USB-AOA and `EC_TRANSPORT_ANDROID_WIFI`.
 - **BLECarbitlink** (`docs/protocol.md` in that external repo, GPL-3.0):
   cross-checked for the generic ADB-over-AOA transport layer. Facts
   paraphrased here, not copied.
