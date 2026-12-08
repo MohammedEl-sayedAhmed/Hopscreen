@@ -114,7 +114,9 @@ class AddedLinesTest(unittest.TestCase):
         self.assertEqual(cf.added_lines(diff), "")
 
 
-class CommandTest(unittest.TestCase):
+class RepoCase(unittest.TestCase):
+    """A throwaway git repo for one test class. A subclass makes its commits in build()."""
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -123,12 +125,7 @@ class CommandTest(unittest.TestCase):
         cls.env["GIT_CONFIG_GLOBAL"] = os.devnull
         cls.env["GIT_CONFIG_SYSTEM"] = os.devnull
         cls.git("init", "-q")
-        cls.base = cls.commit("a.txt", "one\n", CLEAN)
-        cls.clean = cls.commit("b.txt", "two\n", CLEAN)
-        cls.trailer = cls.commit("c.txt", "three\n", f"feat(GH-2): add c\n\n{PLAIN_TRAILER}")
-        cls.added = cls.commit("d.txt", f"{SAMPLES['powered-by']}\n", CLEAN)
-        cls.plus = cls.commit("e.txt", f"++ {SAMPLES['powered-by']}\n", CLEAN)
-        cls.allowed = cls.commit(cf.ALLOWED[0], f"{SAMPLES['powered-by']}\n", CLEAN)
+        cls.build()
 
     @classmethod
     def tearDownClass(cls):
@@ -162,6 +159,17 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("::error::", result.stdout)
 
+
+class CommandTest(RepoCase):
+    @classmethod
+    def build(cls):
+        cls.base = cls.commit("a.txt", "one\n", CLEAN)
+        cls.clean = cls.commit("b.txt", "two\n", CLEAN)
+        cls.trailer = cls.commit("c.txt", "three\n", f"feat(GH-2): add c\n\n{PLAIN_TRAILER}")
+        cls.added = cls.commit("d.txt", f"{SAMPLES['powered-by']}\n", CLEAN)
+        cls.plus = cls.commit("e.txt", f"++ {SAMPLES['powered-by']}\n", CLEAN)
+        cls.allowed = cls.commit(cf.ALLOWED[0], f"{SAMPLES['powered-by']}\n", CLEAN)
+
     def test_clean_range_passes(self):
         self.assert_clean(self.run_check(self.base, self.clean))
 
@@ -193,6 +201,53 @@ class CommandTest(unittest.TestCase):
         result = self.run_check("0" * 40, self.clean)
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("Traceback", result.stderr)
+
+
+BODY = "".join(f"line {n}\n" for n in range(40))
+
+
+class RenameTest(RepoCase):
+    @classmethod
+    def build(cls):
+        cls.base = cls.commit("old.txt", BODY, CLEAN)
+        cls.commit("moved.txt", BODY, CLEAN)  # unrelated file, so renames below have a clear source
+        cls.rename_clean = cls.rename("old.txt", "new.txt", BODY, CLEAN)
+        cls.rename_only = cls.rename("new.txt", "newer.txt", BODY, CLEAN)
+        cls.rename_edit = cls.rename("newer.txt", "newest.txt", BODY + "clean added line\n", CLEAN)
+        cls.rename_bad = cls.rename("newest.txt", "final.txt", BODY + "clean added line\n" + SAMPLES["powered-by"] + "\n",
+                                    CLEAN)
+        cls.put_allowed = cls.commit(cf.ALLOWED[0], BODY + SAMPLES["powered-by"] + "\n", CLEAN)
+        cls.away = cls.rename(cf.ALLOWED[0], "away.txt", BODY + SAMPLES["powered-by"] + "\n", CLEAN)
+        cls.commit("src.txt", BODY, CLEAN)
+        cls.back = cls.rename("src.txt", cf.ALLOWED[0], BODY + SAMPLES["powered-by"] + "\n", CLEAN)
+
+    @classmethod
+    def rename(cls, old, new, content, message):
+        Path(cls.repo, new).parent.mkdir(parents=True, exist_ok=True)
+        cls.git("mv", old, new)
+        Path(cls.repo, new).write_text(content, encoding="utf-8")
+        cls.git("add", new)
+        cls.git("commit", "-q", "-m", message)
+        return cls.git("rev-parse", "HEAD")
+
+    def test_git_reports_these_as_renames(self):
+        status = self.git("diff-tree", "--no-commit-id", "--name-status", "-M", self.rename_bad)
+        self.assertTrue(status.startswith("R"), status)
+
+    def test_pure_rename_passes(self):
+        self.assert_clean(self.run_check(self.rename_clean, self.rename_only))
+
+    def test_rename_with_clean_change_passes(self):
+        self.assert_clean(self.run_check(self.rename_only, self.rename_edit))
+
+    def test_rename_with_footprint_in_added_line_fails(self):
+        self.assert_found(self.run_check(self.rename_edit, self.rename_bad), "powered-by", "commit .*\\(added lines\\)")
+
+    def test_allowed_file_renamed_away_is_scanned(self):
+        self.assert_found(self.run_check(self.put_allowed, self.away), "powered-by", "commit .*\\(added lines\\)")
+
+    def test_file_renamed_to_the_allowed_path_passes(self):
+        self.assert_clean(self.run_check(self.away, self.back))
 
 
 if __name__ == "__main__":

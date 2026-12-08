@@ -82,6 +82,26 @@ def git(*args):
                           check=True).stdout
 
 
+def moved_out_of_allowed(sha):
+    """The text of every file that a commit renames away from a file in ALLOWED.
+
+    A rename shows only the lines that changed, so the patterns that the allowed file names would move out of it
+    unscanned. The whole new file is scanned instead.
+    """
+    fields = git("diff-tree", "--root", "-r", "-M", "-z", "--name-status", "--no-commit-id", sha).split("\0")
+    texts, i = [], 0
+    while i < len(fields) and fields[i]:
+        status = fields[i]
+        if status[0] in "RC":
+            old, new = fields[i + 1], fields[i + 2]
+            if status[0] == "R" and old in ALLOWED and new not in ALLOWED:
+                texts.append(git("show", f"{sha}:{new}"))
+            i += 3
+        else:
+            i += 2
+    return "\n".join(texts)
+
+
 def report(where, found):
     for tag, line in found:
         print(f"::error::{where}: [{tag}] {line[:200]}".replace("\r", " ").replace("\n", " "))
@@ -98,8 +118,9 @@ def check(base, head, title="", body="", bot=False):
     for sha in shas:
         subject = git("log", "-1", "--format=%h %s", sha).strip()
         for where, text in ((f"commit {subject} (message)", git("log", "-1", "--format=%B", sha)),
-                            (f"commit {subject} (added lines)", added_lines(git("show", "--format=", "-U0", "--no-color",
-                                                                              "--diff-filter=AM", sha)))):
+                            (f"commit {subject} (added lines)",
+                             added_lines(git("show", "--format=", "-U0", "--no-color", "-M", "--diff-filter=AMR", sha))
+                             + "\n" + moved_out_of_allowed(sha))):
             found = scan(text)
             report(where, found)
             bad += bool(found)
