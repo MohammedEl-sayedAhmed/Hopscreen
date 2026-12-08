@@ -11,7 +11,7 @@ home_description = "Hopscreen بيجيب Android Auto للعربيات اللي 
 help_title = "لو حصلت مشكلة: Hopscreen"
 help_description = "حلول للمشاكل اللي ممكن تقابلك مع Hopscreen:‏ Android Auto محتاج لمسة، التشغيل واقف على Starting، تطبيق QDLink بيفتح بدل Hopscreen، أو مش لاقي العربية."
 privacy_title = "الخصوصية: Hopscreen"
-privacy_description = "إشعار الخصوصية بتاع Hopscreen لسه ما اتكتبش."
+privacy_description = "Hopscreen بيعمل إيه بموقعك. باقي إشعار الخصوصية لسه ما اتكتبش."
 og_alt = "علامة Hopscreen بتلف جوه الدايرة على شاشة عربية موصولة بموبايل."
 skip = "تخطّى للمحتوى"
 main_nav = "القايمة الرئيسية"
@@ -166,7 +166,9 @@ legal = "مفتوح المصدر، GPL-3.0. Android Auto علامة تجارية
 
 [privacy]
 title = "الخصوصية"
-text = "إشعار الخصوصية لسه ما اتكتبش. هيظهر في الصفحة دي."
+location_title = "الموقع"
+location_text = "Hopscreen بيستخدم موقع موبايلك لـ night mode. ده بيفضل على موبايلك. Hopscreen مبيبعتش موقعك للعربية إلا لو شغّلت «إرسال الموقع إلى السيارة» في Settings. ساعتها، لما العربية تطلبه، بيبعت موقعك وسرعتك وارتفاعك واتجاهك. ومبيحفظوش."
+text = "باقي إشعار الخصوصية لسه ما اتكتبش."
 back = "ارجع للصفحة الرئيسية"
 
 [lost]

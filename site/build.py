@@ -3,10 +3,10 @@ English pages at the top and the Egyptian Arabic ones under ar/. Standard librar
 
 Each page is a template (site/templates/) filled with the words of copy/en.toml or copy/ar.toml, so the two languages
 have the same sections by construction. There are three pages in each language, the home page, the help page
-(help/) and the privacy page (privacy/, a stub until the notice is written), and one 404 page for both. Next to them
-go the stylesheet, the theme script, the fonts the stylesheet names with their licence, the favicons, the app icons
-and two pictures drawn from the mark in code (art.py): the 1200 x 630 share picture the pages name, and a
-1280 x 640 social preview to upload in the repository's settings.
+(help/) and the privacy page (privacy/, a Location section and a stub for the rest of the notice until it is written),
+and one 404 page for both. Next to them go the stylesheet, the theme script, the fonts the stylesheet names with
+their licence, the favicons, the app icons and two pictures drawn from the mark in code (art.py): the 1200 x 630
+share picture the pages name, and a 1280 x 640 social preview to upload in the repository's settings.
 
 The download area has two states. With the latest release's details (a folder given with --release, holding
 release.json from `gh api repos/OWNER/NAME/releases/latest` and, for a release without digests, SHA256SUMS.txt) it
