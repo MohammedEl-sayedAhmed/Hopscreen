@@ -71,19 +71,28 @@ class AdbTransport(
             sendPacket(CMD_WRTE, localId, remoteId, chunk)
         }
 
+        /** stop() calls this outside the read loop's catch, so a throwing handler must not escape. */
+        private fun notifyClosed() {
+            try {
+                handler.onClose(this)
+            } catch (e: Exception) {
+                logger.error("handler $service onClose threw: $e\n${e.stackTraceToString()}")
+            }
+        }
+
         fun close() {
             if (closed) return
             closed = true
             sendPacket(CMD_CLSE, localId, remoteId, EMPTY)
             streams.remove(localId)
-            handler.onClose(this)
+            notifyClosed()
         }
 
         internal fun closedByRemote() {
             if (closed) return
             closed = true
             streams.remove(localId)
-            handler.onClose(this)
+            notifyClosed()
         }
     }
 
