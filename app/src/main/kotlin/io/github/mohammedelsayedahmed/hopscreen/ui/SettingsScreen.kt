@@ -83,6 +83,7 @@ fun SubScreen(title: String, name: String, onBack: () -> Unit, content: @Composa
 fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit) {
     SubScreen(stringResource(R.string.settings), "settings", onBack) {
         WirelessCarGroup()
+        PrivacyGroup()
         GroupLabel(stringResource(R.string.settings_group_app))
         DashGroup {
             // The "Check for updates" row exists only in the GitHub flavor (AppUpdates).
@@ -119,6 +120,23 @@ private fun WirelessCarGroup() {
                 }) { Text(stringResource(R.string.settings_forget), color = Dash.Text, fontWeight = FontWeight.Medium) }
             },
         )
+    }
+}
+
+/** What leaves the phone: the location the car may ask for. Off until the owner turns it on. */
+@Composable
+private fun PrivacyGroup() {
+    val context = LocalContext.current
+    var send by remember { mutableStateOf(AppSettings.sendLocationToCar(context)) }
+    GroupLabel(stringResource(R.string.settings_group_privacy))
+    DashGroup {
+        SwitchRow(
+            stringResource(R.string.settings_send_location), stringResource(R.string.settings_send_location_body),
+            send, "settings.send_location",
+        ) {
+            AppSettings.setSendLocationToCar(context, it)
+            send = it
+        }
     }
 }
 
