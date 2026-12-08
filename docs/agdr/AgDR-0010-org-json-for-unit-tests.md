@@ -31,7 +31,7 @@
 ## Consequences
 
 - A package of a new kind is on the test classpath. The dependency graph (the `dependency-review` workflow) tracks it like any other package. Its review fails a PR that adds a package with a high or critical advisory, and a Dependabot security alert follows a later advisory.
-- The version is an exact pin, so it does not move by itself. The repo has no `dependabot.yml` yet (AgDR-0001 plans one in #10). Until it exists, move the pin by hand when an alert comes or when a test needs a newer parser. When it exists, its Gradle ecosystem covers this line.
+- The version is an exact pin, so it does not move by itself. Dependabot's Gradle ecosystem covers this line (`.github/dependabot.yml`, AgDR-0015). A minor or patch update arrives in the weekly `gradle-minor-patch` pull request.
 - The test copy can differ from the Android copy in small details, such as how a malformed document fails. The tests use well-formed made-up lists, and `optString` and `optJSONObject` in the parser do not throw, so the difference does not matter here. A phone check with a real release covers the rest.
 
 ## Artifacts
