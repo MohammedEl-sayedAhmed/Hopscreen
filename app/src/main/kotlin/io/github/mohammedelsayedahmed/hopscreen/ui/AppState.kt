@@ -1,9 +1,12 @@
 package io.github.mohammedelsayedahmed.hopscreen.ui
 
+import androidx.annotation.StringRes
+import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.Screen
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.WirelessPhase
+import io.github.mohammedelsayedahmed.hopscreen.link.QdTransport
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 
@@ -35,6 +38,48 @@ fun isRepeatedAttach(redelivered: Boolean, snapshot: ConnectionSnapshot): Boolea
 
 fun ConnectionPhase.isCarConnected(): Boolean =
     this == ConnectionPhase.ATTACHED || this == ConnectionPhase.STREAMING || this == ConnectionPhase.RECONNECTING
+
+/** Which phone-link app the driver opens: QDLink on a cable to a QDriveLink head unit, else the car's own. */
+enum class CarKind { QDLINK, OTHER }
+
+fun carKind(snapshot: ConnectionSnapshot): CarKind =
+    if (snapshot.link == CarLink.CABLE && snapshot.accessoryManufacturer == QdTransport.MANUFACTURER) CarKind.QDLINK else CarKind.OTHER
+
+/** How the Home card names the car: with "Connected to", or by its name alone. */
+enum class LinkedTitle { CONNECTED_TO, NAME }
+
+/** What the Home card and the car picture say while the car is linked. */
+data class LinkedHome(
+    val title: LinkedTitle,
+    @StringRes val body: Int,
+    /** A quiet line under the body; null when the body already says it. */
+    @StringRes val hint: Int?,
+    val picture: CarView,
+    /** The picture's label (null when it is Android Auto) and its caption. */
+    @StringRes val pictureLabel: Int?,
+    @StringRes val caption: Int,
+)
+
+/**
+ * What Home says for [phase], [kind] and [carShowsPicture]; null when the car is not linked. A linked cable alone
+ * does not mean the car shows the picture: a QDLink car sits on its own home page until the driver opens QDLink.
+ * So the claim waits for [carShowsPicture], and before it the card says what to do (#40).
+ */
+fun linkedHome(phase: ConnectionPhase, kind: CarKind, carShowsPicture: Boolean): LinkedHome? {
+    if (!phase.isCarConnected()) return null
+    val qd = kind == CarKind.QDLINK
+    return if (carShowsPicture) {
+        LinkedHome(
+            LinkedTitle.NAME, R.string.home_connected_body, if (qd) R.string.home_shown_hint_qd else R.string.home_shown_hint,
+            CarView.LINKED, null, R.string.home_car_caption,
+        )
+    } else {
+        LinkedHome(
+            LinkedTitle.CONNECTED_TO, if (qd) R.string.home_linked_body_qd else R.string.home_linked_body, null,
+            CarView.WAITING, R.string.ring_waiting, R.string.home_car_caption_waiting,
+        )
+    }
+}
 
 data class SetupProgress(
     val permissionsGranted: Boolean,

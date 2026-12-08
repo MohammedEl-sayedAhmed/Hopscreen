@@ -73,6 +73,12 @@ interface MirrorHost {
     fun onCaptureConfig(config: CaptureConfig)
     fun onStartVideo(): Boolean
     fun onTouch(touch: CarTouch)
+    /**
+     * The car proved that it shows the phone's picture: QDLink asked for a key frame, or the driver touched the
+     * picture. Called more than once per session. A data-stream open or PlayStatus never counts: the car sends
+     * them at link-up, even when it shows its own home page.
+     */
+    fun onCarShowsPicture() {}
     fun onKey(key: Int)
     fun onDataStreamOpen(stream: MirrorStream)
     fun onDataStreamClosed(stream: MirrorStream)
@@ -158,6 +164,8 @@ class MirrorControlChannel(
                 val y = bb.short.toInt()
                 bb.short // slot
                 val key = bb.short.toInt() and 0xFFFF
+                // A touch cannot happen unless the car shows the picture.
+                if (evType in 1..3) host.onCarShowsPicture()
                 when (evType) {
                     1 -> host.onTouch(CarTouch.single(MotionEvent.ACTION_UP, x, y))
                     2 -> host.onTouch(CarTouch.single(MotionEvent.ACTION_DOWN, x, y))

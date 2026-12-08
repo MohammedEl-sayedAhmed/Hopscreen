@@ -4,7 +4,6 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.tracked
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.car.CarIdentityFinder
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarIdentity
-import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -123,9 +122,8 @@ private fun stopLink(context: Context) {
     context.startService(Intent(context, UsbLinkForegroundService::class.java).setAction(UsbLinkForegroundService.ACTION_STOP))
 }
 
-/** What the car's screen shows in each state. */
+/** What the car's screen shows in each state; a linked car's picture comes from [linkedHome]. */
 fun carView(state: HomeState): CarView = when (state) {
-    HomeState.CONNECTED -> CarView.LINKED
     HomeState.SEARCHING, HomeState.CONNECTING -> CarView.SEARCHING
     else -> CarView.OFF
 }
@@ -172,19 +170,21 @@ fun HomeContent(
             verticalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.height(8.dp))
-            val screenLabel = when (state) {
-                HomeState.SEARCHING -> stringResource(R.string.ring_searching)
-                HomeState.CONNECTING -> stringResource(R.string.ring_connecting)
+            val linked = linkedHome(connection.phase, carKind(connection), connection.carShowsPicture).takeIf { state == HomeState.CONNECTED }
+            val view = linked?.picture ?: carView(state)
+            val screenLabel = when {
+                linked != null -> linked.pictureLabel?.let { stringResource(it) } ?: stringResource(R.string.car_screen_aa)
+                state == HomeState.SEARCHING -> stringResource(R.string.ring_searching)
+                state == HomeState.CONNECTING -> stringResource(R.string.ring_connecting)
                 else -> stringResource(R.string.state_not_connected)
             }
-            CarScreenPicture(carView(state), screenLabel, Modifier.padding(horizontal = 12.dp))
+            CarScreenPicture(view, screenLabel, Modifier.padding(horizontal = 12.dp))
             Spacer(Modifier.height(4.dp))
             // Screen readers skip the picture, so the caption also says what the picture shows.
-            val caption = stringResource(R.string.home_car_caption)
-            val shown = if (carView(state) == CarView.LINKED) stringResource(R.string.car_screen_aa) else screenLabel
+            val caption = stringResource(linked?.caption ?: R.string.home_car_caption)
             Text(
                 caption, color = Dash.Muted, fontSize = 12.sp,
-                modifier = Modifier.semantics { contentDescription = "$caption: $shown" },
+                modifier = Modifier.semantics { contentDescription = "$caption: $screenLabel" },
             )
             Spacer(Modifier.height(20.dp))
             StatusCard(state, connection, carName, searchName, serverRunning, carConnected) { editingName = true }
@@ -215,12 +215,16 @@ private fun StatusCard(
     onChangeName: () -> Unit,
 ) {
     val context = LocalContext.current
-    // On a cable the car counts as connected from the first message, before Android Auto shows.
-    val starting = state == HomeState.CONNECTED && connection.phase == ConnectionPhase.ATTACHED
+    // A linked car does not yet show the picture: see linkedHome.
+    val linked = linkedHome(connection.phase, carKind(connection), connection.carShowsPicture).takeIf { state == HomeState.CONNECTED }
     val title = when (state) {
         HomeState.READY -> stringResource(R.string.home_ready_title)
         HomeState.NEEDS_TAP -> stringResource(R.string.home_needs_tap_title)
-        HomeState.CONNECTED -> connection.carName?.takeIf { starting }?.let { stringResource(R.string.home_connecting_to, it) } ?: carName
+        HomeState.CONNECTED -> when (linked?.title) {
+            LinkedTitle.CONNECTED_TO ->
+                (connection.carName ?: searchName)?.let { stringResource(R.string.home_linked_to, it) } ?: stringResource(R.string.home_connected_title)
+            else -> carName
+        }
         HomeState.SEARCHING, HomeState.CONNECTING -> searchName ?: stringResource(R.string.nearby_your_car)
         HomeState.NOT_FOUND -> if (connection.wireless == WirelessPhase.FAILED) {
             stringResource(R.string.home_failed_title, searchName ?: "")
@@ -232,7 +236,7 @@ private fun StatusCard(
     val body = when (state) {
         HomeState.READY -> R.string.home_ready_body
         HomeState.NEEDS_TAP -> R.string.home_needs_tap_body
-        HomeState.CONNECTED -> if (starting) R.string.home_connecting_body else R.string.home_connected_body
+        HomeState.CONNECTED -> linked?.body ?: R.string.home_connected_body
         HomeState.SEARCHING -> R.string.home_searching_body
         HomeState.CONNECTING -> R.string.home_connecting_body
         HomeState.NOT_FOUND -> R.string.home_not_found_body
@@ -244,6 +248,10 @@ private fun StatusCard(
         Text(title, color = Dash.Text, fontSize = 22.sp, lineHeight = 28.sp, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
         Text(stringResource(body), color = Dash.Secondary, fontSize = 15.sp, lineHeight = 21.sp)
+        linked?.hint?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(it), color = Dash.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
         val identity = connection.carIdentity
         val name = connection.carName
         if (state == HomeState.CONNECTED && identity != null && !identity.confirmed && name != null) {

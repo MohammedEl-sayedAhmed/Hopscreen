@@ -11,6 +11,8 @@ class FakeMirrorHost(private val startVideoResult: Boolean = true) : MirrorHost 
     val closed = mutableListOf<MirrorStream>()
     val frameRequests = mutableListOf<MirrorStream>()
     var startVideoCalls = 0
+    /** How often the car proved that it shows the picture. */
+    var shownCalls = 0
 
     override fun onCaptureConfig(config: CaptureConfig) {
         capturedConfigs.add(config)
@@ -25,6 +27,10 @@ class FakeMirrorHost(private val startVideoResult: Boolean = true) : MirrorHost 
         carTouches.add(touch)
         val first = touch.points.first()
         touches.add(Triple(touch.action, first.x.toInt(), first.y.toInt()))
+    }
+
+    override fun onCarShowsPicture() {
+        shownCalls++
     }
 
     override fun onKey(key: Int) {

@@ -36,6 +36,7 @@ class CarSession(
     private var pxc: PxcChannel? = null
     private val features = CarFeatures(context)
     private val display = CarDisplay(context, onOpenAa = { openAndroidAuto() })
+    private val pictureSignal = CarPictureSignal()
 
     /** The driver left Android Auto on purpose; stay on Closed until they tap to reopen. */
     private fun closeAa() {
@@ -69,6 +70,7 @@ class CarSession(
             return false
         }
         logger.log("Opened accessory ${accessory.manufacturer}/${accessory.model}")
+        pictureSignal.clear()
         // Until the car says who it is, show the last car's name; the car's first message replaces it.
         ConnectionStateHolder.update {
             it.copy(phase = ConnectionPhase.ATTACHED, accessoryManufacturer = accessory.manufacturer,
@@ -87,6 +89,7 @@ class CarSession(
     /** The same channels over the car's Wi-Fi Direct TCP connections; the car shows up on its first CLIENT_INFO. */
     fun startWireless() {
         logBuild()
+        pictureSignal.clear()
         features.start()
         transport = SocketTransport(logger, channels(), ::onTransportClosed).also { it.start() }
     }
@@ -121,6 +124,7 @@ class CarSession(
 
     private fun release() {
         released = true
+        pictureSignal.clear()
         aaWatchdog.removeCallbacksAndMessages(null)
         pollThread?.interrupt()
         pollThread = null
@@ -450,6 +454,10 @@ class CarSession(
     }
 
     @Volatile private var autoLaunchedAa = false
+
+    override fun onCarShowsPicture() {
+        if (!released) pictureSignal.onShown()
+    }
 
     override fun onStartVideo(): Boolean {
         encoder?.requestKeyFrame()
