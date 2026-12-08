@@ -26,16 +26,16 @@ updates:
           - patch
     ignore:
       # Keep Kotlin below 2.4.30 until CodeQL can scan newer versions
-      # (AgDR-0001). The rule covers every Kotlin artifact and plugin id of
-      # the build: kotlin-stdlib, the Compose compiler plugin
-      # (org.jetbrains.kotlin.plugin.compose), the Kotlin Gradle plugin and the
-      # other org.jetbrains.kotlin modules.
+      # (AgDR-0001, #108). The build declares Kotlin through the Compose
+      # compiler plugin (org.jetbrains.kotlin.plugin.compose). The
+      # org.jetbrains.kotlin:* rule also covers a Kotlin library that a later
+      # change adds. Remove both rules in the pull request for #108.
       - dependency-name: "org.jetbrains.kotlin:*"
         versions: [">=2.4.30"]
       - dependency-name: "org.jetbrains.kotlin.*"
         versions: [">=2.4.30"]
       # These versions need compileSdk 37. The app compiles against 36. Remove
-      # the three rules in the pull request that raises compileSdk.
+      # the three rules in the pull request that raises compileSdk (#109).
       - dependency-name: "androidx.compose:compose-bom"
         versions: [">=2026.08.00"]
       - dependency-name: "androidx.core:core"
@@ -44,7 +44,11 @@ updates:
         versions: [">=1.19.0"]
 
   - package-ecosystem: github-actions
-    directory: /
+    # "/" scans the workflows. The second entry scans the composite actions,
+    # which pin actions of their own (.github/actions/setup-android).
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
       day: monday
