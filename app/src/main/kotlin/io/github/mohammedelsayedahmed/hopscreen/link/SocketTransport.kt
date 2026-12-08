@@ -102,8 +102,9 @@ class SocketTransport(
             }
         } catch (e: IOException) {
             reason = "read failed on tcp:$port: ${e.message}"
-        } catch (e: RuntimeException) {
-            // A short or odd message from the car must close the link, not end the app (same guard as AdbTransport).
+        } catch (e: Exception) {
+            // A short or odd message from the car must not end the app. AdbTransport drops that one message and
+            // keeps the link. Here the link closes, so the car reconnects with a clean state.
             reason = "handler for tcp:$port threw: $e"
             logger.error("$reason\n${e.stackTraceToString()}")
         }
@@ -112,7 +113,7 @@ class SocketTransport(
         streams -= stream
         try {
             synchronized(dispatch) { handler.onClose(stream) }
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             logger.error("onClose for tcp:$port threw: $e\n${e.stackTraceToString()}")
         }
         if (port == PXC_PORT) stop(reason)

@@ -295,7 +295,7 @@ class QdTransport(
     private fun sendCmd(name: String, para: JSONObject? = null) =
         sendJson(QdFrames.TYPE_CMD, JSONObject().put("CMD", name).apply { if (para != null) put("PARA", para) }.toString())
 
-    private fun writeLoop() {
+    internal fun writeLoop() {
         try {
             while (!closed.get()) {
                 val f = queue.take()
@@ -307,6 +307,10 @@ class QdTransport(
         } catch (_: InterruptedException) {
         } catch (e: IOException) {
             stop("write failed: ${e.message}")
+        } catch (e: Exception) {
+            // Close the session the normal way instead of ending the app on this thread.
+            logger.error("QD write loop threw: $e\n${e.stackTraceToString()}")
+            stop("write loop threw: $e")
         }
     }
 
@@ -315,7 +319,7 @@ class QdTransport(
     /** Car bytes into the frame reader; the read loop calls it, and so do the unit tests. */
     internal fun feed(data: ByteArray, len: Int) = reader.feed(data, len)
 
-    private fun readLoop() {
+    internal fun readLoop() {
         val buf = ByteArray(QdFrames.CHUNK)
         try {
             while (!closed.get()) {
@@ -331,6 +335,10 @@ class QdTransport(
             }
         } catch (e: IOException) {
             stop("read failed: ${e.message}")
+        } catch (e: Exception) {
+            // A bad frame or a fault in a handler closes the session instead of ending the app on this thread.
+            logger.error("QD read loop threw: $e\n${e.stackTraceToString()}")
+            stop("read loop threw: $e")
         }
     }
 

@@ -24,13 +24,15 @@ class SocketTransportTest {
     private val closedReasons = CopyOnWriteArrayList<String>()
     private val sockets = mutableListOf<Socket>()
     private lateinit var listener: ServerSocket
+    private lateinit var logDir: java.io.File
     private lateinit var logger: DiagnosticLogger
     private lateinit var transport: SocketTransport
 
     @Before
     fun setUp() {
         val context = mock(Context::class.java)
-        `when`(context.getExternalFilesDir(null)).thenReturn(createTempDirectory().toFile())
+        logDir = createTempDirectory().toFile()
+        `when`(context.getExternalFilesDir(null)).thenReturn(logDir)
         listener = ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
         logger = DiagnosticLogger(context, "test")
         transport = SocketTransport(
@@ -45,6 +47,8 @@ class SocketTransportTest {
     fun tearDown() {
         sockets.forEach { runCatching { it.close() } }
         listener.close()
+        logger.latestLogFile() // waits until the logger's own thread has written its lines
+        logDir.deleteRecursively()
     }
 
     /** A connected pair on loopback: the car's end and the phone's end. */
