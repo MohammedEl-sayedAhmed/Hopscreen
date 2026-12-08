@@ -3,6 +3,7 @@
 **Ticket**: #10
 **Date**: 2026-12-04
 **Status**: executed. Kotlin later went to 2.4.21, because CodeQL does not support 2.5.0 yet (AgDR-0001, #28).
+**Later change**: since #115, Dependabot may raise the constraints above their first patched versions, and a constraint is removed when AGP brings the first patched version. See AgDR-0015.
 
 ## Context
 
