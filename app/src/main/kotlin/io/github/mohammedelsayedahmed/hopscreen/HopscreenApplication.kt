@@ -96,8 +96,15 @@ class HopscreenApplication : Application() {
                     ActivityLog.appVisible(true)
                 }
             }
-            override fun onActivityResumed(a: android.app.Activity) = ActivityLog.activityResumed(a.javaClass.simpleName)
-            override fun onActivityPaused(a: android.app.Activity) = ActivityLog.activityPaused(a.javaClass.simpleName)
+            override fun onActivityResumed(a: android.app.Activity) {
+                inFront = true
+                ActivityLog.activityResumed(a.javaClass.simpleName)
+                frontListeners.forEach { it() }
+            }
+            override fun onActivityPaused(a: android.app.Activity) {
+                inFront = false
+                ActivityLog.activityPaused(a.javaClass.simpleName)
+            }
             override fun onActivityStopped(a: android.app.Activity) {
                 if (--started == 0) {
                     inForeground = false
@@ -157,5 +164,21 @@ class HopscreenApplication : Application() {
         @Volatile
         var inForeground = false
             private set
+
+        /** True while an activity of this app is resumed. Behind the lock screen the activity is paused. */
+        @Volatile
+        var inFront = false
+            private set
+
+        private val frontListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+        /** Called on the main thread each time an activity of this app is resumed. */
+        fun addFrontListener(listener: () -> Unit) {
+            frontListeners.add(listener)
+        }
+
+        fun removeFrontListener(listener: () -> Unit) {
+            frontListeners.remove(listener)
+        }
     }
 }
