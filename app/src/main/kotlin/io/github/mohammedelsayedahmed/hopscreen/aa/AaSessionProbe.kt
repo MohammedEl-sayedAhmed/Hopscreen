@@ -662,11 +662,8 @@ class AaSessionProbe(
                     if (chId == AaFraming.MSG_MEDIA_DATA && !sniffing) {
                         meter.add("${AaFraming.channelName(message.channelId)}-rx", chBody.size)
                     } else {
-                        val hex = if (sniffing) " " + io.github.mohammedelsayedahmed.hopscreen.diagnostics.ProtocolSniffer.hexPreview(chBody) else ""
-                        logger.log(
-                            "MESSAGE on ${AaFraming.channelName(message.channelId)} " +
-                                "${AaFraming.controlMessageName(chId ?: -1)} (${chBody.size}B)$hex",
-                        )
+                        // No hex for a message that holds personal data (#134).
+                        logger.log(AaMessageLine.text(message.channelId, chId, chBody, sniffing))
                     }
                     if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
                         // ChannelOpenRequest{priority=1 sint32, service_id=2 int32}. We

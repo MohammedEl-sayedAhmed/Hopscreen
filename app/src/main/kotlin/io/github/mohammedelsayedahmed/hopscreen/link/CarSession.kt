@@ -79,7 +79,7 @@ class CarSession(
         }
         watchLocationSetting()
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
-            QdTransport(conn, logger, this, ::onTransportClosed).also { it.start() }
+            QdTransport(conn, logger, this, onClosed = ::onTransportClosed).also { it.start() }
         } else {
             AdbTransport(conn, logger, channels(), ::onTransportClosed).also { it.start() }
         }

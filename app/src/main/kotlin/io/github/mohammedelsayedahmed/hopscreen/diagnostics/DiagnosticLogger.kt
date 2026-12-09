@@ -35,16 +35,7 @@ class DiagnosticLogger(
     fun error(line: String) = write(context, LogCategory.ERROR, tag, line)
 
     /** Logs [bytes] as a classic hex+ASCII dump, [direction] e.g. "RX"/"TX". */
-    fun logBytes(direction: String, bytes: ByteArray, length: Int) {
-        val hex = StringBuilder()
-        val ascii = StringBuilder()
-        for (i in 0 until length) {
-            val b = bytes[i]
-            hex.append(String.format("%02X ", b))
-            ascii.append(if (b in 0x20..0x7e) b.toInt().toChar() else '.')
-        }
-        log("$direction ($length bytes): $hex | $ascii")
-    }
+    fun logBytes(direction: String, bytes: ByteArray, length: Int) = log(bytesText(direction, bytes, length))
 
     fun latestLogFile(): File = flushedCurrentFile(context)
 
@@ -101,6 +92,18 @@ class DiagnosticLogger(
         val sessionId: String = String.format(Locale.US, "%06x", java.util.Random().nextInt(0x1000000))
         private val sessionStartNanos = System.nanoTime()
 
+        /** The text of [logBytes]: the first [length] bytes as a hex+ASCII dump. */
+        fun bytesText(direction: String, bytes: ByteArray, length: Int): String {
+            val hex = StringBuilder()
+            val ascii = StringBuilder()
+            for (i in 0 until length) {
+                val b = bytes[i]
+                hex.append(String.format("%02X ", b))
+                ascii.append(if (b in 0x20..0x7e) b.toInt().toChar() else '.')
+            }
+            return "$direction ($length bytes): $hex | $ascii"
+        }
+
         /**
          * Writes [files] into [zip], masked with one [LogMasker] across all of them, and [metadata]
          * as `metadata.json` when it is given (it holds no ID, so it is not masked); returns how
@@ -124,7 +127,7 @@ class DiagnosticLogger(
                 }
                 out.putNextEntry(ZipEntry("README.txt"))
                 out.write(("Hopscreen logs. ${masker.size} personal values or unique IDs are masked as <id-N>; " +
-                    "the same value has the same N in every file. Values in car request bodies were masked " +
+                    "the same value has the same N in every file. Values in car request bodies and car commands were masked " +
                     "when the log was written, as <pxc-SESSION-N>; N is counted inside one session. " +
                     "metadata.json says which build, phone, Android Auto and car the logs come from, " +
                     "which time they cover and which sessions crashed.\n").toByteArray())

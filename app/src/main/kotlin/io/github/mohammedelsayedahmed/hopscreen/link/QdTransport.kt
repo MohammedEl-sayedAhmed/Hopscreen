@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Process
 import android.view.MotionEvent
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.WriteMasker
 import io.github.mohammedelsayedahmed.hopscreen.usb.UsbAccessoryConnection
 import org.json.JSONObject
 import java.io.IOException
@@ -214,6 +215,8 @@ class QdTransport(
     private val conn: UsbAccessoryConnection,
     private val logger: DiagnosticLogger,
     private val host: MirrorHost,
+    /** Masks addresses, IDs and secrets in car text before it is written to the log (#134). */
+    private val mask: (String) -> String = WriteMasker.session::mask,
     private val onClosed: (String) -> Unit,
 ) : CarTransport {
 
@@ -314,7 +317,7 @@ class QdTransport(
         }
     }
 
-    private val reader = QdReader(::onFrame, ::onBin) { junk -> logger.logBytes("QD RX junk", junk, minOf(junk.size, 64)) }
+    private val reader = QdReader(::onFrame, ::onBin) { junk -> logMaskedBytes("QD RX junk", junk, minOf(junk.size, 64)) }
 
     /** Car bytes into the frame reader; the read loop calls it, and so do the unit tests. */
     internal fun feed(data: ByteArray, len: Int) = reader.feed(data, len)
@@ -330,7 +333,7 @@ class QdTransport(
                 }
                 if (n == 0) continue
                 lastReadAt = System.currentTimeMillis()
-                if (++reads <= RAW_READS_LOGGED) logger.logBytes("QD RX raw #$reads", buf, n)
+                if (++reads <= RAW_READS_LOGGED) logMaskedBytes("QD RX raw #$reads", buf, n)
                 feed(buf, n)
             }
         } catch (e: IOException) {
@@ -397,15 +400,25 @@ class QdTransport(
         when {
             payloadFormat == QdFrames.FORMAT_JSON -> {
                 val text = String(payload)
-                if ("\"HEARTBEAT\"" in text) meter.add("heartbeat-rx", payload.size) else logger.log("QD RX type=$msgType: $text")
+                if ("\"HEARTBEAT\"" in text) meter.add("heartbeat-rx", payload.size) else logger.log(rxLine(msgType, text))
                 if (msgType == QdFrames.TYPE_CMD) {
                     runCatching { onCommand(JSONObject(text)) }.onFailure { logger.log("QD command failed: $it") }
                 }
             }
             msgType == QdFrames.TYPE_TOUCH -> onTouch(payload)
-            else -> logger.logBytes("QD RX type=$msgType format=$payloadFormat size=${payload.size}", payload, minOf(payload.size, 64))
+            else -> logMaskedBytes("QD RX type=$msgType format=$payloadFormat size=${payload.size}", payload, minOf(payload.size, 64))
         }
     }
+
+    /**
+     * The line of a JSON message from the car, with addresses, IDs and secrets masked, so the log
+     * file on the phone holds no `BluetoothAddr` of the car (#134). The rest of the JSON stays.
+     */
+    private fun rxLine(msgType: Int, text: String): String = "QD RX type=$msgType: ${mask(text)}"
+
+    /** A hex+ASCII dump of car bytes that can hold a JSON message, masked like [rxLine]. */
+    private fun logMaskedBytes(label: String, bytes: ByteArray, length: Int) =
+        logger.log(mask(DiagnosticLogger.bytesText(label, bytes, length)))
 
     private fun onCommand(msg: JSONObject) {
         val para = msg.optJSONObject("PARA") ?: JSONObject()
