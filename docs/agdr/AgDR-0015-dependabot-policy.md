@@ -3,6 +3,7 @@
 **Ticket**: #10
 **Date**: 2026-12-08
 **Status**: accepted (PR for #10). It carries out the Dependabot plan of AgDR-0001.
+**Later change**: #109 raised compileSdk to 37 and ended the compileSdk limit. See "Change from #109".
 
 ## Context
 
@@ -46,8 +47,21 @@ Dependabot pull request #111 raised the build-classpath constraints in `build.gr
 - Dependabot may raise the build-classpath constraints (the `buildscript` list and the `androidLintTool` list) through the `gradle-minor-patch` group. The floor of each constraint is the first patched version of its advisory, which the comment on each line names. Remove a line when AGP brings the first patched version or later by itself, not when it brings the pinned version. This replaces the removal rule in AgDR-0003.
 - Dependabot pull request bodies are exempt from the Glossary and ticket-link rules. Dependabot writes the body and can rewrite it at each update, so an edit can be lost. The squash-merge message names the policy ticket (#10, or a later ticket that changes this policy) instead.
 
+## Change from #109 (2026-12-09)
+
+The app now compiles against API 37 (`compileSdk = 37`), so the compileSdk limit of this record has ended.
+
+- targetSdk stays 36. A targetSdk raise changes how the app behaves on newer phones and is a separate decision.
+- AGP 9.5.3 supports compileSdk 37: 37 is the highest level that this AGP version was tested with. AGP, Gradle and Kotlin do not change. AGP still uses build-tools 36.0.0 (AgDR-0003).
+- CI installs `platforms;android-37.0`. From API 37 the platform package has a minor version in its name, and `sdkmanager` has no `platforms;android-37`.
+- The three compileSdk ignore rules are gone from `.github/dependabot.yml`. Dependabot can now open the Compose BOM 2026.08.00 and later, and core and core-ktx 1.19.0 and later, in the `androidx` group. The #109 pull request does not change a library version.
+- API 37 marks the result of `MediaCodecInfo.CodecCapabilities.getEncoderCapabilities()` as nullable. With API 36 that was a compiler warning in `CarVideoEncoder`, and with API 37 it is an error. The code now uses a safe call. The result is the same as before: without the capabilities, the encoder does not ask for a constant bit rate.
+- API 37 deprecates `AudioManager.setBluetoothScoOn`. `AaMicCapture` keeps the call and suppresses that one warning. A different call can change which mic the car session gets, and that needs a test in a car.
+- For the next time: when an `androidx` release needs a compileSdk above 37, its Dependabot pull request fails CI. Raise compileSdk first, in its own pull request, as #109 did. Add an ignore rule only when the raise must wait, and name the condition that ends the rule.
+
 ## Artifacts
 
 - Issue #10 and its pull request
 - Issue #115, done on the #111 branch
-- `.github/dependabot.yml`, `app/build.gradle.kts`, `build.gradle.kts`
+- Issue #109 and its pull request
+- `.github/dependabot.yml`, `.github/actions/setup-android/action.yml`, `app/build.gradle.kts`, `build.gradle.kts`

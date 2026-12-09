@@ -37,7 +37,6 @@ object UpdateChecker {
     private const val OWNER = "MohammedEl-sayedAhmed"
     private const val REPO = "Hopscreen"
     private const val CHANNEL_ID = "app_updates"
-    private const val NOTIFICATION_ID = 4
 
     // The update state, in its own file so the settings change log does not see it.
     private const val STATE_PREFS = "update_download"
@@ -127,7 +126,7 @@ object UpdateChecker {
         val update = found?.update
         if (update == null) {
             found?.unreadableTag?.let { logger(context).log("update check: the newest release tag '$it' is not a version the app can read") }
-            synchronized(lock) { offerWhenFree(context, manual = false) }
+            synchronized(lock) { readyAsk(result.isFailure, plan = null, manual)?.let { offerWhenFree(context, it) } }
             return
         }
         synchronized(lock) {
@@ -135,8 +134,9 @@ object UpdateChecker {
             // Only a download that waits (queued or paused) may be replaced. A query that fails counts as a download that runs.
             val withStatus = if (stored.pendingVersion == null) stored
             else stored.copy(pendingState = downloadState(downloadStatus(context, storedId(context))?.first).let { if (it == DownloadState.WAITING) it else DownloadState.RUNNING })
-            when (planOffer(update.version, withStatus, manual)) {
-                OfferPlan.OFFER_READY -> offerWhenFree(context, manual, stillOffered = true)
+            val plan = planOffer(update.version, withStatus, manual)
+            when (plan) {
+                OfferPlan.OFFER_READY -> readyAsk(failed = false, plan, manual)?.let { offerWhenFree(context, it) }
                 OfferPlan.WAIT_FOR_DOWNLOAD -> {
                     logger(context).log("update ${update.version}: the download is already running")
                     if (manual) toastLater(context, R.string.update_already_downloading)
@@ -154,7 +154,7 @@ object UpdateChecker {
 
     /**
      * Starts the download if the release allows it and no car session runs. A session holds the download back, so no progress notification shows during it.
-     * A download that started before the session keeps running, with Android's own progress notification: the app cannot hide it (AgDR-0018).
+     * A download that started before the session keeps running, with Android's own progress notification: the app does not hide it (AgDR-0018).
      */
     private fun download(context: Context, update: UpdateInfo, manual: Boolean): Boolean {
         val url = update.apkUrl
@@ -531,7 +531,8 @@ object UpdateChecker {
             remove(KEY_READY_NOTIFIED_AT)
             remove(KEY_REJECTED)
         }
-        offerWhenFree(context, manual)
+        // A first offer: the look at the list does not hold it back.
+        offerWhenFree(context, ReadyAsk(manual, ListLook.STILL_OFFERED))
     }
 
     /** Stores [version] as rejected, so the daily job does not download it again each day, and tells the user if they asked for it. */
@@ -545,16 +546,17 @@ object UpdateChecker {
 
     /**
      * Offers the checked APK that is stored, if there is one and [readyOffer] allows it: a first offer, an offer
-     * that the user asked for, or a repeat of an offer that led to no install (AgDR-0018). [stillOffered] is true
-     * when the check just saw this version as the newest release of the channel. In a car session it does nothing
+     * that the user asked for, or a repeat of an offer that led to no install (AgDR-0018). [ask] says whether the user
+     * asked, and what the check saw in the release list ([readyAsk]). In a car session it does nothing
      * but wait ([SessionWaiter]). Otherwise it posts "Tap to install", or, for an update that the user asked for
      * with the app on screen, starts the installer.
      */
-    internal fun offerWhenFree(context: Context, manual: Boolean, stillOffered: Boolean = false) {
+    internal fun offerWhenFree(context: Context, ask: ReadyAsk) {
         val ready = state(context).ready ?: return
+        val manual = ask.manual
         val now = System.currentTimeMillis()
-        val offer = readyOffer(ready, manual, stillOffered, now)
-        if (offer == ReadyOffer.TOO_SOON || offer == ReadyOffer.NOT_LISTED) {
+        val offer = readyOffer(ready, manual, ask.look, now)
+        if (offer != ReadyOffer.OFFER && offer != ReadyOffer.OFFER_AGAIN) {
             logger(context).log("update ${ready.version}: offered before and not installed, no new offer now: $offer")
             return
         }
@@ -562,9 +564,8 @@ object UpdateChecker {
             clearReady(context)
             return
         }
-        val again = offer == ReadyOffer.OFFER_AGAIN
         val action = offerAction(manual, HopscreenApplication.inForeground, isCarSessionActive(ConnectionStateHolder.snapshot))
-        logger(context).log("update ${ready.version} is ready: $action" + if (again) " (offered again)" else "")
+        logger(context).log("update ${ready.version} is ready: $action" + if (offer == ReadyOffer.OFFER_AGAIN) " (offered again)" else "")
         when (action) {
             OfferAction.WAIT_FOR_SESSION -> SessionWaiter.arm(context.applicationContext, manual = false)
             OfferAction.OPEN_INSTALLER -> {
@@ -576,12 +577,12 @@ object UpdateChecker {
                 val shown = shownVersion(ready.version)
                 post(
                     context,
+                    // A repeat does not alert again while the earlier notification is still in the shade.
+                    readyNotice(offer),
                     context.getString(if (ready.preview) R.string.update_ready_preview_title else R.string.update_ready_title),
                     context.getString(if (ready.preview) R.string.update_ready_preview_text else R.string.update_ready_text, shown),
                     // An explicit intent to our own activity, which starts the installer when the user taps.
                     PendingIntent.getActivity(context, 0, Intent(context, InstallUpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
-                    // A repeat does not alert again while the earlier notification is still in the shade.
-                    quietIfShown = again,
                 )
             }
         }
@@ -625,7 +626,7 @@ object UpdateChecker {
         if (manual || AppSettings.updateAutoCheck(app)) {
             runBackgroundCheck(app, manual, wait = true)
         } else {
-            guarded({ logger(app).log(it) }, "update offer") { synchronized(lock) { offerWhenFree(app, manual = false) } }
+            guarded({ logger(app).log(it) }, "update offer") { synchronized(lock) { offerWhenFree(app, ReadyAsk(manual = false, look = ListLook.NOT_OFFERED)) } }
         }
     }
 
@@ -673,14 +674,15 @@ object UpdateChecker {
             logger(context).log("update notice held back during a car session (text ${context.resources.getResourceEntryName(text)})")
             return
         }
-        post(context, context.getString(R.string.update_download_failed_title), context.getString(text), null)
+        post(context, FAILED_NOTICE, context.getString(R.string.update_download_failed_title), context.getString(text), null)
     }
 
     /**
-     * One update notification at a time: a newer state replaces the older one. With [quietIfShown], the post does
-     * not alert again if an update notification is still in the shade. If none is there, it alerts as usual.
+     * Posts an update notification in the slot of its kind ([UpdateNotice]): a newer post of the same kind replaces the older one.
+     * With [NoticeSpec.onlyAlertOnce], the post does not alert again while the notification of that kind is still in the shade.
+     * If none is there, it alerts as usual.
      */
-    private fun post(context: Context, title: String, text: String, tap: PendingIntent?, quietIfShown: Boolean = false) {
+    private fun post(context: Context, spec: NoticeSpec, title: String, text: String, tap: PendingIntent?) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.update_notification_channel), NotificationManager.IMPORTANCE_DEFAULT),
@@ -692,8 +694,8 @@ object UpdateChecker {
             .setContentText(text)
             .setContentIntent(tap)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(quietIfShown)
+            .setOnlyAlertOnce(spec.onlyAlertOnce)
             .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        manager.notify(spec.notice.id, notification)
     }
 }

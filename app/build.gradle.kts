@@ -86,7 +86,7 @@ fun versionCodeOf(name: String): Int =
 
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.mohammedelsayedahmed.hopscreen"
