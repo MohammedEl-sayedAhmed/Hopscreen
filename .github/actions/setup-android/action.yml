@@ -18,6 +18,9 @@ runs:
 
     # Keep these in step with compileSdk in app/build.gradle.kts and with the
     # build-tools version that the Android Gradle Plugin uses (AgDR-0003).
+    # From API 37 the platform package has a minor version in its name:
+    # compileSdk = 37 needs "platforms;android-37.0", and "android-37" does
+    # not exist.
     - name: Install the SDK platform and build tools
       shell: bash
-      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
