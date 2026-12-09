@@ -55,7 +55,7 @@
 
 ### Why 20 hours, not 24
 
-- The daily job (JobScheduler job 3601) uses `setPeriodic` with one day and the default flex. The default flex is the whole period: Android runs the job once in each one-day window, at a time it chooses. So two runs can come less than 24 hours apart.
+- The daily job (JobScheduler job 3601) uses `setPeriodic` with one day and the default flex. The default flex is the whole period: Android runs the job at most once in each one-day window, at a time it chooses. So two runs can come less than 24 hours apart.
 - With a 24-hour limit, a run that comes a few hours early is too soon. The repeat then waits for the run after it, so a repeat from the daily job alone can take about two days.
 - With 20 hours, a run that comes up to 4 hours early still repeats the offer. Only a run that comes more than 4 hours early waits for the next one. The v1.0.1 release notes say "at most once a day". 20 hours still fits "about once a day".
 - A much shorter limit would let the app starts of one day offer the update more than once.
@@ -73,8 +73,8 @@
 ## Consequences
 
 - A user who cancels the installer, or swipes the notification away, gets the offer again. It comes at the first automatic check that runs 20 hours or more after the last offer.
-- Android chooses the time of the daily job inside each day. The next daily run after the first offer repeats it. An app start after the 20 hours repeats it at once.
-- A user who never installs the update gets one notification a day. Two settings stop it: "Check for updates automatically" in the app, and the "App updates" notification channel in Android.
+- Android chooses the time of the daily job inside each day. The daily run that comes 20 hours or more after the last offer repeats it. Most runs are about a day apart, but two runs can be closer, and then the repeat waits one more run. An app start after the 20 hours repeats it at once.
+- A user who never installs the update gets about one notification a day. Two settings stop it: "Check for updates automatically" in the app, and the "App updates" notification channel in Android.
 - The 20 hours count from the last offer, not from the tap. A user who cancels a day after the offer can get the next offer at the next automatic check.
 - Unit tests cover the rule and the stored state. A phone check with a release-signed build is still open. It covers the notification after 20 hours, and the quiet repeat while the old notification shows.
 - A "Tap to install" notification that a build before #118 posted (ID 4) is not replaced by a post of this build (ID 10). The update that installs this build makes the stored update stale, so no new offer of that version comes.
