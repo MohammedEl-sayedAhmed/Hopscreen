@@ -8,14 +8,14 @@ Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed
 
 ## Tech stack
 
-- Kotlin 2.4.21, JVM target 17, Android min SDK 29, target SDK 36 (compile SDK 36). The Android Gradle Plugin compiles Kotlin itself; the Compose compiler plugin sets the Kotlin version. Keep Kotlin below 2.4.30 until CodeQL supports newer versions, or the Kotlin scan fails.
+- Kotlin 2.4.21, JVM target 17, Android min SDK 29, target SDK 36 (compile SDK 37). The Android Gradle Plugin compiles Kotlin itself; the Compose compiler plugin sets the Kotlin version. Keep Kotlin below 2.4.30 until CodeQL supports newer versions, or the Kotlin scan fails.
 - Jetpack Compose with Material 3, AndroidX Preference
 - Gradle 9.9.3 wrapper, Android Gradle Plugin 9.5.3. The root `build.gradle.kts` raises a few build-tool packages to patched versions (constraints on the build and lint classpaths). Remove a line there when the plugin brings that version itself.
 - JUnit 4 and Mockito for unit tests. No instrumented tests.
 
 ## Commands
 
-Needs JDK 17 and the Android SDK (platform 36, build-tools 36.0.0).
+Needs JDK 17 and the Android SDK (platform 37.0, build-tools 36.0.0). The sdkmanager package is `platforms;android-37.0`.
 
 ```bash
 # build both flavors and run their unit tests (the same command as CI)
@@ -54,7 +54,7 @@ app/src/github/            only the github flavor: self-update from GitHub Relea
 app/src/play/              only the play flavor: AppUpdates, a seam that does nothing
 app/src/test/kotlin/       unit tests of both flavors
 app/src/testGithub/kotlin/ unit tests of the update code
-docs/CarbitLink-Protocol.md  protocol notes
+docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Direct, QDLink over USB
 ```
 
 ## Conventions
@@ -73,7 +73,7 @@ docs/CarbitLink-Protocol.md  protocol notes
 - **Roles are easy to mix up.** Toward the car, the phone is the USB accessory and the head unit is the USB host. Toward Android Auto, the app is the head unit.
 - **The wire formats were reverse-engineered.** Byte layouts, delays, and retry counts in `link/` and `aa/` come from captures of real head units. Do not "clean up" a timing or a byte value without a capture that shows the change is safe.
 - **Unit tests cannot replace a car.** A change to `link/`, `aa/`, `video/`, or `wireless/` needs a test on a real head unit before release.
-- **`docs/CarbitLink-Protocol.md` is partly out of date.** Trust the code over the doc. Many comments cite `claude/roadmap.md` or `research_notes/`, which are not in the repo.
+- **`docs/protocol.md` describes the code at one commit.** Trust the code over the doc, and fix the doc in the same PR as a protocol change. Many code comments cite notes files that are not in the repo (#46).
 - **The debug keystore is committed on purpose** (`app/debug.keystore`). Never commit a release keystore or `keystore.properties`.
 - **The head-unit key in `assets/aa/` is public.** It is the aasdk key. Do not treat it as a project secret, and do not replace it without reading `PROVENANCE.md`. `.gitleaksignore` lists it by fingerprint, so a changed key fails the secret scan.
 - **Logs can hold car details.** Never commit logcat dumps, `.pcap` files, or session logs. `.gitignore` already blocks the common names.

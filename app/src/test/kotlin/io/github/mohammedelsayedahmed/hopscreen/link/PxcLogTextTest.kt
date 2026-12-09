@@ -9,7 +9,7 @@ import org.junit.Test
 /** What a car request body becomes in the log: masked by default, raw only with Verbose logging. */
 class PxcLogTextTest {
 
-    // The shapes of docs/CarbitLink-Protocol.md, with made-up values.
+    // The shapes of the CarbitLink request bodies in docs/protocol.md, with made-up values.
     private val clientInfo = """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_0000","btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely"}"""
     private val ftp = """{"port":11021,"pwd":"ftp-secret-77","userName":"carbit_ec_ftp_user9"}"""
     private val secrets = listOf("HU-7F3A9C21D4E5", "AA:BB:CC:00:11:22", "Ali's car", "4821", "ftp-secret-77", "carbit_ec_ftp_user9")
