@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" width="960" height="690" role="img" aria-label="Flow chart of the four setup steps: allow notifications, location and microphone. Turn on Android Auto developer mode. Start Android Auto's server. Connect to your car. Then Home opens." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<title>Flow chart of the four setup steps: allow notifications, location and microphone. Turn on Android Auto developer mode. Start Android Auto's server. Connect to your car. Then Home opens.</title>
+<rect x=".5" y=".5" width="959" height="689" rx="20" fill="#111214" stroke="#2a2b30"/>
+<text x="40" y="58" font-size="24" fill="#f4f4f5" font-weight="600">The four setup steps</text>
+<text x="286" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle">The app shows</text>
+<text x="720" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle">You do</text>
+<!-- step 1 -->
+<circle cx="64" cy="162" r="16" fill="#f4f4f5"/>
+<text x="64" y="167.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">1</text>
+<rect x="100" y="124" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="286" y="155.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Allow notifications,</text>
+<text x="286" y="179.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">location and microphone</text>
+<path d="M476 162 L516 162" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M518 162 L506 167.5 L506 156.5Z" fill="#a4a5aa"/>
+<rect x="520" y="124" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="720" y="156" font-size="15" fill="#f4f4f5" text-anchor="middle">Tap Allow.</text>
+<text x="720" y="178.5" font-size="15" fill="#f4f4f5" text-anchor="middle">Allow each permission.</text>
+<path d="M286 204 L286 224" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M286 226 L280.5 214 L291.5 214Z" fill="#a4a5aa"/>
+<!-- step 2 -->
+<circle cx="64" cy="266" r="16" fill="#f4f4f5"/>
+<text x="64" y="271.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">2</text>
+<rect x="100" y="228" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="286" y="259.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Turn on Android Auto</text>
+<text x="286" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">developer mode</text>
+<path d="M476 266 L516 266" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M518 266 L506 271.5 L506 260.5Z" fill="#a4a5aa"/>
+<rect x="520" y="228" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="720" y="260" font-size="15" fill="#f4f4f5" text-anchor="middle">Tap Open Android Auto. Tap Version</text>
+<text x="720" y="282.5" font-size="15" fill="#f4f4f5" text-anchor="middle">10 times. Go back and tap “I did this”.</text>
+<path d="M286 308 L286 328" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M286 330 L280.5 318 L291.5 318Z" fill="#a4a5aa"/>
+<!-- step 3 -->
+<circle cx="64" cy="370" r="16" fill="#f4f4f5"/>
+<text x="64" y="375.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">3</text>
+<rect x="100" y="332" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="286" y="375.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Start Android Auto's server</text>
+<path d="M476 370 L516 370" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M518 370 L506 375.5 L506 364.5Z" fill="#a4a5aa"/>
+<rect x="520" y="332" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="720" y="364" font-size="15" fill="#f4f4f5" text-anchor="middle">Tap Open Android Auto. Open the three-dot</text>
+<text x="720" y="386.5" font-size="15" fill="#f4f4f5" text-anchor="middle">menu. Tap Start head unit server.</text>
+<path d="M286 412 L286 432" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M286 434 L280.5 422 L291.5 422Z" fill="#a4a5aa"/>
+<!-- step 4 -->
+<circle cx="64" cy="474" r="16" fill="#f4f4f5"/>
+<text x="64" y="479.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">4</text>
+<rect x="100" y="436" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="286" y="479.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Connect to your car</text>
+<path d="M476 474 L516 474" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M518 474 L506 479.5 L506 468.5Z" fill="#a4a5aa"/>
+<rect x="520" y="436" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="720" y="468" font-size="15" fill="#f4f4f5" text-anchor="middle">Plug in, then choose Hopscreen and</text>
+<text x="720" y="490.5" font-size="15" fill="#f4f4f5" text-anchor="middle">Always. Or connect without a cable.</text>
+<!-- the end -->
+<path d="M286 516 L286 536" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M286 538 L280.5 526 L291.5 526Z" fill="#a4a5aa"/>
+<rect x="100" y="540" width="372" height="64" rx="14" fill="#f4f4f5" stroke="#f4f4f5"/>
+<text x="286" y="577.6" font-size="16" fill="#111214" text-anchor="middle" font-weight="600">Setup is done. Home opens.</text>
+<text x="40" y="650" font-size="14" fill="#a4a5aa">The app moves to the next step by itself when a step is done.</text>
+</svg>

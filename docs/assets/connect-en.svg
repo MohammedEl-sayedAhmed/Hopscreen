@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 772" width="960" height="772" role="img" aria-label="Flow: with a cable, plug in and, the first time, choose Hopscreen and Always. Without a cable, keep the car on its phone-link page, open Hopscreen and, the first time, tap Connect without a cable and your car. Home then says Phone linked. If the car still shows its own home page, open its phone-link app. Then Android Auto is on the car screen." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<title>Flow: with a cable, plug in and, the first time, choose Hopscreen and Always. Without a cable, keep the car on its phone-link page, open Hopscreen and, the first time, tap Connect without a cable and your car. Home then says Phone linked. If the car still shows its own home page, open its phone-link app. Then Android Auto is on the car screen.</title>
+<rect x=".5" y=".5" width="959" height="771" rx="20" fill="#111214" stroke="#2a2b30"/>
+<text x="40" y="58" font-size="24" fill="#f4f4f5" font-weight="600">What happens when you connect</text>
+<!-- two ways to start -->
+<text x="250" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle">With a cable</text>
+<text x="710" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle">Without a cable</text>
+<rect x="60" y="124" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="250" y="159.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Plug the phone into</text>
+<text x="250" y="183.6" font-size="16" fill="#a4a5aa" text-anchor="middle">the car's USB port</text>
+<rect x="520" y="124" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="710" y="159.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Keep the car on its phone-link page,</text>
+<text x="710" y="183.6" font-size="16" fill="#a4a5aa" text-anchor="middle">then open Hopscreen</text>
+<path d="M250 212 L250 244" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 246 L244.5 234 L255.5 234Z" fill="#a4a5aa"/>
+<path d="M710 212 L710 244" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M710 246 L704.5 234 L715.5 234Z" fill="#a4a5aa"/>
+<rect x="60" y="248" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="250" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">First time only:</text>
+<text x="250" y="307.6" font-size="16" fill="#a4a5aa" text-anchor="middle">choose Hopscreen, then Always</text>
+<rect x="520" y="248" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="710" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">First time only: tap</text>
+<text x="710" y="307.6" font-size="16" fill="#a4a5aa" text-anchor="middle">Connect without a cable, then your car</text>
+<!-- both ways meet -->
+<path d="M250 336 L250 366 L480 366" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M710 336 L710 366 L480 366" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 366 L480 396" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 398 L474.5 386 L485.5 386Z" fill="#a4a5aa"/>
+<rect x="250" y="400" width="460" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="480" y="435.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Home says “Phone linked”</text>
+<text x="480" y="459.6" font-size="16" fill="#a4a5aa" text-anchor="middle">The phone and the car are connected</text>
+<path d="M480 488 L480 520" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 522 L474.5 510 L485.5 510Z" fill="#a4a5aa"/>
+<rect x="250" y="524" width="460" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="480" y="559.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">Car still shows its own home page?</text>
+<text x="480" y="583.6" font-size="16" fill="#a4a5aa" text-anchor="middle">Open its phone-link app, for example QDLink</text>
+<path d="M480 612 L480 644" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 646 L474.5 634 L485.5 634Z" fill="#a4a5aa"/>
+<rect x="250" y="648" width="460" height="84" rx="14" fill="#f4f4f5" stroke="#f4f4f5"/>
+<text x="480" y="683.6" font-size="16" fill="#111214" text-anchor="middle" font-weight="600">Android Auto is on your car screen</text>
+<text x="480" y="707.6" font-size="16" fill="#3f4045" text-anchor="middle">Home says the same</text>
+</svg>

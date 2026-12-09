@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="رسم للصفحة الرئيسية للعربية وعليها مربعات تطبيقات. مربع واحد اسمه QDLink متعلّم عليه: افتح تطبيق ربط الموبايل." font-family="'Segoe UI','Noto Sans Arabic','Geeza Pro','Noto Naskh Arabic',Tahoma,Arial,sans-serif">
+<title>رسم للصفحة الرئيسية للعربية وعليها مربعات تطبيقات. مربع واحد اسمه QDLink متعلّم عليه: افتح تطبيق ربط الموبايل.</title>
+<rect x=".5" y=".5" width="959" height="429" rx="20" fill="#111214" stroke="#2a2b30"/>
+<rect x="120" y="32" width="720" height="340" rx="26" fill="#050506" stroke="#45464b" stroke-width="2"/>
+<rect x="136" y="48" width="688" height="308" rx="12" fill="#111214"/>
+<rect x="420" y="372" width="120" height="14" fill="#050506"/>
+<rect x="340" y="386" width="280" height="12" rx="6" fill="#050506" stroke="#45464b"/>
+<!-- the car's own home page: plain tiles, one of them the phone-link app -->
+<text x="796" y="86" font-size="15" fill="#86878d" direction="rtl">الصفحة الرئيسية للعربية</text>
+<rect x="650" y="110" width="146" height="110" rx="14" fill="#212226"/>
+<rect x="705" y="140" width="36" height="36" rx="10" fill="#45464b"/>
+<rect x="488" y="110" width="146" height="110" rx="14" fill="#212226"/>
+<rect x="543" y="140" width="36" height="36" rx="10" fill="#45464b"/>
+<rect x="326" y="110" width="146" height="110" rx="14" fill="#18191c" stroke="#f4f4f5" stroke-width="2.5"/>
+<rect x="408" y="132" width="20" height="34" rx="5" fill="none" stroke="#f4f4f5" stroke-width="2.2"/>
+<rect x="368" y="138" width="30" height="22" rx="4" fill="none" stroke="#f4f4f5" stroke-width="2.2"/>
+<path d="M408 149 L398 149" fill="none" stroke="#f4f4f5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="399" y="200" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600">QDLink</text>
+<rect x="164" y="110" width="146" height="110" rx="14" fill="#212226"/>
+<rect x="219" y="140" width="36" height="36" rx="10" fill="#45464b"/>
+<!-- the call-out -->
+<path d="M399 268 L399 232" fill="none" stroke="#f4f4f5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M399 230 L404.5 242 L393.5 242Z" fill="#f4f4f5"/>
+<rect x="249" y="270" width="300" height="46" rx="23" fill="#f4f4f5"/>
+<text x="399" y="299" font-size="17" fill="#111214" text-anchor="middle" font-weight="600" direction="rtl">افتح تطبيق ربط الموبايل</text>
+</svg>

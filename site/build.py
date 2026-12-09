@@ -43,6 +43,8 @@ URL = "https://mohammedel-sayedahmed.github.io/Hopscreen/"
 BASE = urlsplit(URL).path  # /Hopscreen/, where the 404 page finds the site's files
 REPO = "https://github.com/MohammedEl-sayedAhmed/Hopscreen"
 LATEST = f"{REPO}/releases"  # without the release's details, the page of the releases
+# the user guide, as GitHub shows it: one file for each language
+GUIDE = {"en": f"{REPO}/blob/main/docs/guide.md", "ar": f"{REPO}/blob/main/docs/guide.ar.md"}
 DOWNLOADS = f"{REPO}/releases/download/"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 STABLE = re.compile(r"v(\d+(?:\.\d+)*)")
@@ -441,7 +443,7 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
                       title=w[f"page.{kind}_title"], description=w[f"page.{kind}_description"],
                       preloads="\n".join(f'<link rel="preload" href="{root}fonts/{n}-normal.woff2" as="font" type="font/woff2" crossorigin>'
                                          for n in PRELOAD[lang]),
-                      stage=stage(w), kebab=kebab(w), chevron=chevron(), releases_url=LATEST,
+                      stage=stage(w), kebab=kebab(w), chevron=chevron(), releases_url=LATEST, guide_url=GUIDE[lang],
                       gallery=gallery(lang, w, root),
                       download=statement, download_file=details,
                       header_get=f'<a class="pill get" href="{html.escape(rel["url"])}">{w["dl.get"]}</a>' if rel else "",

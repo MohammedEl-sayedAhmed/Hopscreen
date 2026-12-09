@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 772" width="960" height="772" role="img" aria-label="مسار: بكابل، وصّل الموبايل وأول مرة اختار Hopscreen و«دائمًا». من غير كابل، خلّي العربية على صفحة ربط الموبايل وافتح Hopscreen وأول مرة اضغط «الاتصال بدون كابل» واختار عربيتك. بعدها الشاشة الرئيسية بتقول «تم ربط الهاتف». لو العربية لسه عارضة صفحتها الرئيسية افتح تطبيق ربط الموبايل عليها. وبعدين Android Auto بيظهر على شاشة العربية." font-family="'Segoe UI','Noto Sans Arabic','Geeza Pro','Noto Naskh Arabic',Tahoma,Arial,sans-serif">
+<title>مسار: بكابل، وصّل الموبايل وأول مرة اختار Hopscreen و«دائمًا». من غير كابل، خلّي العربية على صفحة ربط الموبايل وافتح Hopscreen وأول مرة اضغط «الاتصال بدون كابل» واختار عربيتك. بعدها الشاشة الرئيسية بتقول «تم ربط الهاتف». لو العربية لسه عارضة صفحتها الرئيسية افتح تطبيق ربط الموبايل عليها. وبعدين Android Auto بيظهر على شاشة العربية.</title>
+<rect x=".5" y=".5" width="959" height="771" rx="20" fill="#111214" stroke="#2a2b30"/>
+<text x="920" y="58" font-size="24" fill="#f4f4f5" font-weight="600" direction="rtl">إيه اللي بيحصل لما توصّل</text>
+<!-- two ways to start -->
+<text x="710" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">بكابل</text>
+<text x="250" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">من غير كابل</text>
+<rect x="520" y="124" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="710" y="159.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">وصّل الموبايل</text>
+<text x="710" y="183.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">بمنفذ USB في العربية</text>
+<rect x="60" y="124" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="250" y="159.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">خلّي العربية على صفحة ربط الموبايل،</text>
+<text x="250" y="183.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">وبعدين افتح Hopscreen</text>
+<path d="M710 212 L710 244" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M710 246 L704.5 234 L715.5 234Z" fill="#a4a5aa"/>
+<path d="M250 212 L250 244" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 246 L244.5 234 L255.5 234Z" fill="#a4a5aa"/>
+<rect x="520" y="248" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="710" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">أول مرة بس:</text>
+<text x="710" y="307.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">اختار Hopscreen وبعدين «دائمًا»</text>
+<rect x="60" y="248" width="380" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="250" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">أول مرة بس: اضغط</text>
+<text x="250" y="307.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">«الاتصال بدون كابل» وبعدين عربيتك</text>
+<!-- both ways meet -->
+<path d="M710 336 L710 366 L480 366" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 336 L250 366 L480 366" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 366 L480 396" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 398 L474.5 386 L485.5 386Z" fill="#a4a5aa"/>
+<rect x="250" y="400" width="460" height="84" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="480" y="435.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">الشاشة الرئيسية بتقول «تم ربط الهاتف»</text>
+<text x="480" y="459.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">الموبايل والعربية اتوصّلوا</text>
+<path d="M480 488 L480 520" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 522 L474.5 510 L485.5 510Z" fill="#a4a5aa"/>
+<rect x="250" y="524" width="460" height="84" rx="14" fill="#18191c" stroke="#2a2b30" stroke-dasharray="6 6"/>
+<text x="480" y="559.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">العربية لسه عارضة صفحتها الرئيسية؟</text>
+<text x="480" y="583.6" font-size="16" fill="#a4a5aa" text-anchor="middle" direction="rtl">افتح تطبيق ربط الموبايل عليها، زي QDLink</text>
+<path d="M480 612 L480 644" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M480 646 L474.5 634 L485.5 634Z" fill="#a4a5aa"/>
+<rect x="250" y="648" width="460" height="84" rx="14" fill="#f4f4f5" stroke="#f4f4f5"/>
+<text x="480" y="683.6" font-size="16" fill="#111214" text-anchor="middle" font-weight="600" direction="rtl">Android Auto على شاشة عربيتك</text>
+<text x="480" y="707.6" font-size="16" fill="#3f4045" text-anchor="middle" direction="rtl">والشاشة الرئيسية بتقول كده برضه</text>
+</svg>

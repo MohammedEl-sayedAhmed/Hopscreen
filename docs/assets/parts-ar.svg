@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-label="رسم: على الموبايل Android Auto بيطلّع الصورة و Hopscreen بيبعتها لتطبيق ربط الموبايل في العربية بكابل USB أو Wi-Fi Direct. اللمسات بترجع للموبايل. والصوت بيروح لسماعات العربية عن طريق Bluetooth الموبايل." font-family="'Segoe UI','Noto Sans Arabic','Geeza Pro','Noto Naskh Arabic',Tahoma,Arial,sans-serif">
+<title>رسم: على الموبايل Android Auto بيطلّع الصورة و Hopscreen بيبعتها لتطبيق ربط الموبايل في العربية بكابل USB أو Wi-Fi Direct. اللمسات بترجع للموبايل. والصوت بيروح لسماعات العربية عن طريق Bluetooth الموبايل.</title>
+<rect x=".5" y=".5" width="959" height="499" rx="20" fill="#111214" stroke="#2a2b30"/>
+<text x="920" y="58" font-size="24" fill="#f4f4f5" font-weight="600" direction="rtl">الأجزاء بتتوصل إزاي</text>
+<!-- the phone -->
+<text x="805" y="106" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">موبايلك</text>
+<rect x="690" y="120" width="230" height="340" rx="32" fill="#18191c" stroke="#45464b" stroke-width="2"/>
+<rect x="710" y="148" width="190" height="96" rx="14" fill="#212226" stroke="#2a2b30"/>
+<text x="805" y="190" font-size="18" fill="#f4f4f5" text-anchor="middle" font-weight="600">Android Auto</text>
+<text x="805" y="216" font-size="13" fill="#a4a5aa" text-anchor="middle" direction="rtl">بيطلّع الصورة</text>
+<path d="M805 252 L805 288" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M805 290 L799.5 278 L810.5 278Z" fill="#a4a5aa"/>
+<rect x="710" y="296" width="190" height="136" rx="14" fill="#212226" stroke="#2a2b30"/>
+<g transform="translate(782 315) scale(0.4792)"><path d="M48 12L58 50L48 44L38 50Z" fill="#f4f4f5"/><path d="M48 44L58 50L48 74L38 50Z" fill="#f4f4f5" opacity=".45"/><path d="M16 82h64" stroke="#f4f4f5" stroke-width="6" stroke-linecap="round"/></g>
+<text x="805" y="390" font-size="18" fill="#f4f4f5" text-anchor="middle" font-weight="600">Hopscreen</text>
+<text x="805" y="414" font-size="13" fill="#a4a5aa" text-anchor="middle" direction="rtl">بيبعتها للعربية</text>
+<!-- the car screen and the car speakers -->
+<text x="160" y="106" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">شاشة عربيتك</text>
+<rect x="40" y="120" width="240" height="220" rx="20" fill="#050506" stroke="#45464b" stroke-width="2"/>
+<rect x="52" y="132" width="216" height="196" rx="10" fill="#18191c"/>
+<text x="160" y="164" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">تطبيق ربط الموبايل</text>
+<text x="160" y="186" font-size="13" fill="#a4a5aa" text-anchor="middle" direction="rtl">CarbitLink أو QDLink</text>
+<rect x="72" y="202" width="176" height="110" rx="8" fill="#111214" stroke="#2a2b30"/>
+<g transform="translate(144 220) scale(0.3333)"><path d="M48 12L58 50L48 44L38 50Z" fill="#f4f4f5"/><path d="M48 44L58 50L48 74L38 50Z" fill="#f4f4f5" opacity=".45"/><path d="M16 82h64" stroke="#f4f4f5" stroke-width="6" stroke-linecap="round"/></g>
+<text x="160" y="276" font-size="14" fill="#f4f4f5" text-anchor="middle" font-weight="600">Android Auto</text>
+<text x="160" y="296" font-size="12.5" fill="#a4a5aa" text-anchor="middle" direction="rtl">بيظهر هنا</text>
+<rect x="40" y="388" width="240" height="72" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="160" y="430" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">سماعات العربية</text>
+<!-- what goes between them -->
+<text x="485" y="180" font-size="17" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">كابل USB</text>
+<path d="M672 196 L298 196" fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M296 196 L308 190.5 L308 201.5Z" fill="#f4f4f5"/>
+<text x="485" y="222" font-size="13" fill="#a4a5aa" text-anchor="middle" direction="rtl">أو Wi-Fi Direct، مع CarbitLink بس</text>
+<text x="485" y="276" font-size="16" fill="#f4f4f5" text-anchor="middle" direction="rtl">اللمسات بترجع للموبايل</text>
+<path d="M298 292 L672 292" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674 292 L662 297.5 L662 286.5Z" fill="#a4a5aa"/>
+<text x="485" y="408" font-size="16" fill="#f4f4f5" text-anchor="middle" direction="rtl">الصوت عن طريق Bluetooth الموبايل</text>
+<path d="M672 424 L298 424" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 8"/>
+<path d="M296 424 L308 418.5 L308 429.5Z" fill="#a4a5aa"/>
+<text x="485" y="450" font-size="13" fill="#a4a5aa" text-anchor="middle" direction="rtl">خلّي الموبايل مقترن بالعربية</text>
+</svg>
