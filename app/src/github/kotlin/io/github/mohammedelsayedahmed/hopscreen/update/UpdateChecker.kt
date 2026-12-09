@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
-import android.text.BidiFormatter
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -57,11 +56,9 @@ object UpdateChecker {
 
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
     private data class UpdateInfo(val version: String, val isPreview: Boolean, val htmlUrl: String, val apkUrl: String?, val apkSize: Long?) {
-        /** The version with its `v`, kept in one left-to-right run inside Arabic text. */
-        fun shownVersion(): String = BidiFormatter.getInstance().unicodeWrap("v$version")
-
+        /** The title. Each string isolates its placeholder, so the version goes in plain (AgDR-0016). */
         fun title(context: Context): String =
-            context.getString(if (isPreview) R.string.update_preview_title else R.string.update_title, shownVersion())
+            context.getString(if (isPreview) R.string.update_preview_title else R.string.update_title, shownVersion(version))
     }
 
     /** What one look at GitHub found. [unreadableTag] is set when the newest release has a tag that is not a version. */
@@ -258,10 +255,10 @@ object UpdateChecker {
         }
     }
 
-    /** The failure toast. The reason is platform text, in English, so it stays in one left-to-right run inside Arabic text. */
+    /** The failure toast. The reason is platform text, in English. The string isolates it, so it goes in plain (AgDR-0016). */
     private fun failureText(context: Context, error: Throwable?): String {
-        val reason = error?.message?.takeIf { it.isNotBlank() } ?: return context.getString(R.string.update_check_failed_plain)
-        return context.getString(R.string.update_check_failed, BidiFormatter.getInstance().unicodeWrap(reason))
+        val reason = failureReason(error) ?: return context.getString(R.string.update_check_failed_plain)
+        return context.getString(R.string.update_check_failed, reason)
     }
 
     private fun toast(context: Context, text: String) =
@@ -576,7 +573,7 @@ object UpdateChecker {
             }
             OfferAction.NOTIFY_INSTALL -> {
                 markNotified(stateStore(context), now)
-                val shown = BidiFormatter.getInstance().unicodeWrap("v${ready.version}")
+                val shown = shownVersion(ready.version)
                 post(
                     context,
                     context.getString(if (ready.preview) R.string.update_ready_preview_title else R.string.update_ready_title),
