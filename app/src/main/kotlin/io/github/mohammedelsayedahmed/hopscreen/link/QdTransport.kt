@@ -453,6 +453,8 @@ class QdTransport(
             }
             "LAND_MODE_REQ" -> sendCmd("LAND_MODE_RSP", JSONObject().put("Orientation", para.optInt("Orientation"))
                 .put("Authority", 1).put("StatusArg", 0))
+            // The car's Bluetooth state, as one readable line for #131. Logged only: the app does not answer it.
+            "BT_ADDR" -> logger.log(carBluetoothLine(para))
         }
     }
 
@@ -769,5 +771,21 @@ class QdTransport(
         }
 
         private fun even(v: Int) = if (v % 2 != 0) v + 1 else v
+
+        /**
+         * `car bluetooth: status=0 needAutoConnect=1` from the PARA of a `BT_ADDR` command. Reads the two
+         * number fields only, never `BluetoothAddr`. The meaning of the fields is not known (#131).
+         */
+        internal fun carBluetoothLine(para: JSONObject): String =
+            "car bluetooth: status=${numberField(para, "BluetoothStatus")} " +
+                "needAutoConnect=${numberField(para, "NeedAutoConnect")}"
+
+        /** A number or a boolean as it is; `missing` or `other` for anything else, so no text reaches the log. */
+        private fun numberField(para: JSONObject, key: String): String = when (val v = para.opt(key)) {
+            null, JSONObject.NULL -> "missing"
+            is Number, is Boolean -> v.toString()
+            is String -> v.trim().toLongOrNull()?.toString() ?: "other"
+            else -> "other"
+        }
     }
 }
