@@ -70,6 +70,8 @@ The app then walks you through the rest the first time:
    - **Cable:** plug the phone into the car's USB port, then choose Hopscreen and Always.
    - **Wireless:** tap Connect without a cable, then tap your car. Keep the car screen on the phone-link page.
 
+Do not run another app that connects your phone to the car's screen while Hopscreen is on. Both apps answer the same car, so the connection fails.
+
 ## Every drive
 
 - **Cable:** plug in. On some cars, such as a car with a QDLink head unit, you then open the car's phone-link app (for example QDLink) on the car screen. Android Auto shows there. Home says "Phone linked" until the car shows the picture.
