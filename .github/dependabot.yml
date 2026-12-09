@@ -34,14 +34,6 @@ updates:
         versions: [">=2.4.30"]
       - dependency-name: "org.jetbrains.kotlin.*"
         versions: [">=2.4.30"]
-      # These versions need compileSdk 37. The app compiles against 36. Remove
-      # the three rules in the pull request that raises compileSdk (#109).
-      - dependency-name: "androidx.compose:compose-bom"
-        versions: [">=2026.08.00"]
-      - dependency-name: "androidx.core:core"
-        versions: [">=1.19.0"]
-      - dependency-name: "androidx.core:core-ktx"
-        versions: [">=1.19.0"]
 
   - package-ecosystem: github-actions
     # "/" scans the workflows. The second entry scans the composite actions,
