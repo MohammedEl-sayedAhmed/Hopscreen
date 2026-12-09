@@ -200,6 +200,15 @@ class QdLogPrivacyTest {
     }
 
     @Test
+    fun `a command that is not valid JSON logs the error class only`() {
+        // Cut before the end: the JSON error message would hold the whole text.
+        feed(btAddr.dropLast(3))
+        val failed = logged().filter { it.startsWith("QD command failed") }
+        assertEquals(listOf("QD command failed: org.json.JSONException"), failed)
+        assertTrue(logged().none(::holdsAddress))
+    }
+
+    @Test
     fun `a payload of an unknown format logs its size only`() {
         val payload = btAddr.toByteArray()
         val frame = QdFrames.frame(QdFrames.TYPE_APP, 9, payload)

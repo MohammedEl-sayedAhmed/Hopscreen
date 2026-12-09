@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.WriteMasker
 import io.github.mohammedelsayedahmed.hopscreen.usb.UsbAccessoryConnection
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -420,7 +421,10 @@ class QdTransport(
                 val text = String(payload)
                 if ("\"HEARTBEAT\"" in text) meter.add("heartbeat-rx", payload.size) else logger.log(rxLine(msgType, text))
                 if (msgType == QdFrames.TYPE_CMD) {
-                    runCatching { onCommand(JSONObject(text)) }.onFailure { logger.log("QD command failed: $it") }
+                    // A JSON error holds the whole command text, so only its class is written (#134).
+                    runCatching { onCommand(JSONObject(text)) }.onFailure {
+                        logger.log(if (it is JSONException) "QD command failed: ${it.javaClass.name}" else mask("QD command failed: $it"))
+                    }
                 }
             }
             msgType == QdFrames.TYPE_TOUCH -> onTouch(payload)

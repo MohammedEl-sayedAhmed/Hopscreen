@@ -107,16 +107,17 @@ class DiagnosticLogger(
         /**
          * Writes [files] into [zip], masked with one [LogMasker] across all of them, and [metadata]
          * as `metadata.json` when it is given (it holds no ID, so it is not masked); returns how
-         * many values it masked.
+         * many values it masked. Lines that earlier versions wrote with personal data are first
+         * rewritten to their current form ([OldLogLines]).
          */
         internal fun writeMaskedZip(files: List<File>, zip: File, metadata: String? = null): Int {
             val masker = LogMasker()
-            files.forEach { f -> f.useLines { lines -> lines.forEach(masker::collect) } }
+            files.forEach { f -> f.useLines { lines -> lines.forEach { masker.collect(OldLogLines.rewrite(it)) } } }
             ZipOutputStream(zip.outputStream()).use { out ->
                 files.forEach { f ->
                     out.putNextEntry(ZipEntry(f.name))
                     val w = out.bufferedWriter()
-                    f.useLines { lines -> lines.forEach { w.write(masker.mask(it)); w.write("\n") } }
+                    f.useLines { lines -> lines.forEach { w.write(masker.mask(OldLogLines.rewrite(it))); w.write("\n") } }
                     w.flush()
                     out.closeEntry()
                 }
