@@ -64,7 +64,7 @@
     <string name="help">Help</string>
     <string name="setup_title">Let\'s set it up</string>
     <string name="setup_perm_title">Allow notifications, location and microphone</string>
-    <string name="setup_perm_body">Notifications tell you when Android Auto needs a tap. Location sets night mode. If you turn it on in Settings, Hopscreen also sends your position, speed, altitude and heading to the car when it asks. The microphone is for voice.</string>
+    <string name="setup_perm_body">Notifications tell you when Android Auto needs a tap. Location sets night mode. If you turn it on in Settings, Hopscreen also sends your position, speed, altitude and heading, and the time of the reading, to the car when it asks. The microphone is for voice.</string>
     <string name="setup_perm_button">Allow</string>
     <string name="setup_dev_title">Turn on Android Auto developer mode</string>
     <string name="setup_dev_body">In Android Auto settings, tap Version 10 times.</string>
@@ -121,7 +121,7 @@
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="settings_group_privacy">Privacy</string>
     <string name="settings_send_location">Send location to the car</string>
-    <string name="settings_send_location_body">When the car asks, Hopscreen sends your position, speed, altitude and heading.</string>
+    <string name="settings_send_location_body">When the car asks, Hopscreen sends your position, speed, altitude and heading, and the time of the reading.</string>
     <string name="settings_group_app">App</string>
     <string name="settings_group_experts">For experts</string>
     <string name="settings_advanced_body">Picture and sound</string>

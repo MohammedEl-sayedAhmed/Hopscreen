@@ -53,8 +53,8 @@ LINKED_HOSTS = {"github.com"}
 # the words of copy that the tests name: the privacy stub says the notice is not written yet
 STUB = {"en": "not written yet", "ar": "لسه ما اتكتبش"}
 # what the privacy page's Location section must say: the setting's name, what is sent, and that it is not saved
-LOCATION_WORDS = {"en": ["Send location to the car", "position, speed, altitude and heading", "does not save it"],
-                  "ar": ["إرسال الموقع إلى السيارة", "موقعك وسرعتك وارتفاعك واتجاهك", "ومبيحفظوش"]}
+LOCATION_WORDS = {"en": ["Send location to the car", "position, speed, altitude and heading, and the time of the reading", "does not save it"],
+                  "ar": ["إرسال الموقع إلى السيارة", "موقعك وسرعتك وارتفاعك واتجاهك ووقت القراءة", "ومبيحفظوش"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}

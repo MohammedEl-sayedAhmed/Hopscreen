@@ -63,12 +63,14 @@ Install the APK first:
 
 The app then walks you through the rest the first time:
 
-1. Allow notifications, location and the microphone. The app uses location for night mode, on the phone only. It sends your position, speed, altitude and heading to the car only if you turn on **Send location to the car** in Settings. Wireless also needs Nearby devices on Android 13 or newer, or precise location on Android 10 to 12. The Nearby cars screen asks for it when it opens.
+1. Allow notifications, location and the microphone. The app uses location for night mode, on the phone only. It sends your position, speed, altitude and heading, and the time of the reading, to the car only if you turn on **Send location to the car** in Settings. Wireless also needs Nearby devices on Android 13 or newer, or precise location on Android 10 to 12. The Nearby cars screen asks for it when it opens.
 2. Turn on Android Auto developer mode: open Android Auto settings and tap Version 10 times.
 3. Start Android Auto's server: tap ⋮, then Start head unit server.
 4. Connect to your car:
    - **Cable:** plug the phone into the car's USB port, then choose Hopscreen and Always.
    - **Wireless:** tap Connect without a cable, then tap your car. Keep the car screen on the phone-link page.
+
+Do not run another app that connects your phone to the car's screen while Hopscreen is on. Both apps answer the same car, so the connection fails.
 
 ## Every drive
 
