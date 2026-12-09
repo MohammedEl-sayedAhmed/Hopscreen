@@ -44,8 +44,40 @@ internal fun offerAction(manual: Boolean, appVisible: Boolean, sessionActive: Bo
  */
 internal data class ReadyUpdate(val version: String, val preview: Boolean, val notified: Boolean, val notifiedAtMs: Long? = null)
 
-/** The shortest time between two automatic offers of the same stored update: 24 hours. */
-internal const val REPEAT_OFFER_MS = 24L * 60 * 60 * 1000
+/**
+ * The shortest time between two automatic offers of the same stored update: 20 hours (AgDR-0018).
+ * The daily job is periodic with a period of one day and the default flex, so two runs can come less than
+ * 24 hours apart. With a 24-hour limit such a run is too soon, and the repeat slips to the run after it.
+ */
+internal const val REPEAT_OFFER_MS = 20L * 60 * 60 * 1000
+
+/** What the check saw of the stored version in the release list. */
+internal enum class ListLook {
+    /** The check read the list, and the stored version is still the newest release of the channel. */
+    STILL_OFFERED,
+
+    /** The check read the list, and the channel offers another version or none. Also the offer after a car session with automatic checks off: it reads no list. */
+    NOT_OFFERED,
+
+    /** The check could not read the list: no network, or an HTTP error. */
+    CHECK_FAILED,
+}
+
+/** What a background check passes to [readyOffer]. */
+internal data class ReadyAsk(val manual: Boolean, val look: ListLook)
+
+/**
+ * Whether a background check asks [readyOffer] about the stored update, and with what. [failed] is true when the check
+ * could not read the release list. [plan] is the plan for the newest release of the channel, or null when the channel
+ * offers nothing newer than the installed app. Null: the check asks nothing, because it downloads the newest release or waits for it.
+ * Only [OfferPlan.OFFER_READY] says that the stored version is still offered, so only that plan allows a repeat.
+ */
+internal fun readyAsk(failed: Boolean, plan: OfferPlan?, manual: Boolean): ReadyAsk? = when {
+    failed -> ReadyAsk(manual = false, look = ListLook.CHECK_FAILED)
+    plan == null -> ReadyAsk(manual = false, look = ListLook.NOT_OFFERED)
+    plan == OfferPlan.OFFER_READY -> ReadyAsk(manual, ListLook.STILL_OFFERED)
+    else -> null
+}
 
 /** What a check does with the stored update (AgDR-0018). */
 internal enum class ReadyOffer {
@@ -60,21 +92,46 @@ internal enum class ReadyOffer {
 
     /** It was offered before, and this check did not see its version as the newest release of the channel. Do nothing. */
     NOT_LISTED,
+
+    /** It was offered before, and this check could not read the release list. Do nothing. */
+    CHECK_FAILED,
 }
 
 /**
  * Decides whether a check offers the stored update. A manual check and a first offer are never held back.
- * An automatic check repeats an offer at most once in [REPEAT_OFFER_MS], and only when [stillOffered] is true:
+ * An automatic check repeats an offer at most once in [REPEAT_OFFER_MS], and only when [look] is [ListLook.STILL_OFFERED]:
  * the check read the release list, and the stored version is still the one that the channel offers. So a release
  * that was withdrawn, or a channel that the user left, is not offered again each day.
  * A stored time that is missing, or later than [nowMs] (the clock was set back), does not hold the offer back.
  */
-internal fun readyOffer(ready: ReadyUpdate, manual: Boolean, stillOffered: Boolean, nowMs: Long): ReadyOffer = when {
+internal fun readyOffer(ready: ReadyUpdate, manual: Boolean, look: ListLook, nowMs: Long): ReadyOffer = when {
     manual || !ready.notified -> ReadyOffer.OFFER
-    !stillOffered -> ReadyOffer.NOT_LISTED
+    look == ListLook.CHECK_FAILED -> ReadyOffer.CHECK_FAILED
+    look == ListLook.NOT_OFFERED -> ReadyOffer.NOT_LISTED
     ready.notifiedAtMs == null || nowMs < ready.notifiedAtMs || nowMs - ready.notifiedAtMs >= REPEAT_OFFER_MS -> ReadyOffer.OFFER_AGAIN
     else -> ReadyOffer.TOO_SOON
 }
+
+/**
+ * An update notification. Each kind has its own ID, so a repeat offer does not replace a failure notice that still shows.
+ * The IDs are not the ones of `src/main`: 1 (the link service), 3 (the Android Auto server) and 4 (open the app to reconnect).
+ */
+internal enum class UpdateNotice(val id: Int) {
+    /** "Tap to install". */
+    READY(10),
+
+    /** The download failed, the APK failed its checks, or the installer did not start. */
+    FAILED(11),
+}
+
+/** How one update notification is posted. With [onlyAlertOnce], it makes no new sound while a notification with the same ID still shows. */
+internal data class NoticeSpec(val notice: UpdateNotice, val onlyAlertOnce: Boolean)
+
+/** The "Tap to install" notification for [offer]. A repeat is quiet while the earlier one still shows. A first offer alerts. */
+internal fun readyNotice(offer: ReadyOffer): NoticeSpec = NoticeSpec(UpdateNotice.READY, onlyAlertOnce = offer == ReadyOffer.OFFER_AGAIN)
+
+/** A failure notice. It alerts each time. */
+internal val FAILED_NOTICE = NoticeSpec(UpdateNotice.FAILED, onlyAlertOnce = false)
 
 /** What the stored state says about an update. Versions are the tag without the leading `v`. */
 internal data class UpdateState(

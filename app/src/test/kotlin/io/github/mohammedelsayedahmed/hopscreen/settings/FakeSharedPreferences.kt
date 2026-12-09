@@ -9,6 +9,8 @@ import org.mockito.Mockito
 /** Stored settings in memory, so a test can run the code that reads and moves them. */
 class FakeSharedPreferences(initial: Map<String, Any?> = emptyMap()) : SharedPreferences {
     private val values = HashMap<String, Any?>(initial)
+    /** The registered listeners. The real store holds them weakly; this one holds them until unregistered. */
+    val listeners = LinkedHashSet<SharedPreferences.OnSharedPreferenceChangeListener>()
 
     override fun getAll(): MutableMap<String, *> = HashMap(values)
     override fun getString(key: String, defValue: String?): String? = values[key] as? String ?: defValue
@@ -19,8 +21,8 @@ class FakeSharedPreferences(initial: Map<String, Any?> = emptyMap()) : SharedPre
     override fun getFloat(key: String, defValue: Float): Float = values[key] as? Float ?: defValue
     override fun getBoolean(key: String, defValue: Boolean): Boolean = values[key] as? Boolean ?: defValue
     override fun contains(key: String): Boolean = key in values
-    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {}
-    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {}
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) { listeners += listener }
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) { listeners -= listener }
 
     override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
         private val pending = HashMap<String, Any?>()
@@ -39,6 +41,8 @@ class FakeSharedPreferences(initial: Map<String, Any?> = emptyMap()) : SharedPre
             if (clear) values.clear()
             removed.forEach { values.remove(it) }
             values.putAll(pending)
+            // Like the real store: each written key is reported to every listener.
+            (removed + pending.keys).forEach { key -> listeners.toList().forEach { it.onSharedPreferenceChanged(this@FakeSharedPreferences, key) } }
         }
     }
 
