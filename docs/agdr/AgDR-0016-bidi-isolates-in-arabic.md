@@ -28,7 +28,8 @@
 - Use no RLM in Arabic strings. A full stop or comma after a PDI, between Arabic and the end of the line, takes the direction of the line, so the RLM is no longer needed. The old RLM in `car_lead`, `about_build`, `about_build_label` and `dev_tls_started` is removed.
 - For text that code builds, use `BidiText.isolate` (a pure function). The Home footer is `BidiText.byline`: the author string, ` · `, and `v<version> (<sha>)` as one isolate.
 - Do not change the English strings. In LTR text an isolate has no visible effect, so the English side needs no change.
-- `ArabicStringsBidiTest` enforces the rule: it fails for a Latin run that is not isolated, for a plain space inside a run, for a known multi-word name with a plain space, for unpaired or nested isolates, and for any RLM.
+- Text that code puts into a placeholder that the string already isolates goes in plain, with no marks of its own. The update code used `BidiFormatter.unicodeWrap` there, which put an embedding and an RLM inside the isolate. #112 removed it.
+- `ArabicStringsBidiTest` enforces the rule: it fails for a Latin run that is not isolated, for a plain space inside a run, for a known multi-word name with a plain space, for two isolates joined only by spaces (one name split in two), for unpaired or nested isolates, and for any RLM. A Latin run includes accented and full-width Latin letters. It reads the Arabic file of `main` and of the `github` flavor.
 
 ## Consequences
 
@@ -43,3 +44,4 @@
 - `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/ui/BidiText.kt`
 - `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/ui/ArabicStringsBidiTest.kt`
 - `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/ui/BidiTextTest.kt`
+- Issue #112: `app/src/github/kotlin/io/github/mohammedelsayedahmed/hopscreen/update/UpdateText.kt`, `app/src/testGithub/kotlin/io/github/mohammedelsayedahmed/hopscreen/update/UpdateTextBidiTest.kt`
