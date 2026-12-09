@@ -204,6 +204,24 @@ class QdReader(
 
     companion object {
         private const val MAX_FRAME = 4 * 1024 * 1024
+
+        /** The largest type that a !BIN block carries; text in its place reads as a far larger number. */
+        private const val MAX_BIN_TYPE = 0xFFFF
+
+        /**
+         * True when the first [length] bytes of [b] start with a whole header: the 5A5A magic and a
+         * total size that the reader accepts, or the !BIN magic and a small type. Text from the middle
+         * of a JSON command fails both: its bytes are 0x20 or more, so the size or the type is far too large.
+         */
+        fun isFrameHeader(b: ByteArray, length: Int): Boolean {
+            if (length < QdFrames.HEADER || b.size < QdFrames.HEADER) return false
+            val bb = ByteBuffer.wrap(b, 0, QdFrames.HEADER)
+            if (QdBin.isBin(b)) return bb.getInt(4) in 0..MAX_BIN_TYPE
+            if (bb.getInt(0) != QdFrames.MAGIC) return false
+            val total = bb.getInt(4)
+            val ext = bb.getShort(8).toInt() and 0xFFFF
+            return total >= QdFrames.HEADER + ext && total <= MAX_FRAME
+        }
     }
 }
 
@@ -317,7 +335,7 @@ class QdTransport(
         }
     }
 
-    private val reader = QdReader(::onFrame, ::onBin) { junk -> logMaskedBytes("QD RX junk", junk, minOf(junk.size, 64)) }
+    private val reader = QdReader(::onFrame, ::onBin) { junk -> logFrameStart("QD RX junk", junk, junk.size) }
 
     /** Car bytes into the frame reader; the read loop calls it, and so do the unit tests. */
     internal fun feed(data: ByteArray, len: Int) = reader.feed(data, len)
@@ -333,7 +351,7 @@ class QdTransport(
                 }
                 if (n == 0) continue
                 lastReadAt = System.currentTimeMillis()
-                if (++reads <= RAW_READS_LOGGED) logMaskedBytes("QD RX raw #$reads", buf, n)
+                if (++reads <= RAW_READS_LOGGED) logFrameStart("QD RX raw #$reads", buf, n)
                 feed(buf, n)
             }
         } catch (e: IOException) {
@@ -406,7 +424,8 @@ class QdTransport(
                 }
             }
             msgType == QdFrames.TYPE_TOUCH -> onTouch(payload)
-            else -> logMaskedBytes("QD RX type=$msgType format=$payloadFormat size=${payload.size}", payload, minOf(payload.size, 64))
+            // No bytes: a payload of an unknown format can hold anything the car sends (#134).
+            else -> logger.log("QD RX type=$msgType format=$payloadFormat size=${payload.size}")
         }
     }
 
@@ -416,9 +435,19 @@ class QdTransport(
      */
     private fun rxLine(msgType: Int, text: String): String = "QD RX type=$msgType: ${mask(text)}"
 
-    /** A hex+ASCII dump of car bytes that can hold a JSON message, masked like [rxLine]. */
-    private fun logMaskedBytes(label: String, bytes: ByteArray, length: Int) =
-        logger.log(mask(DiagnosticLogger.bytesText(label, bytes, length)))
+    /**
+     * The length of car bytes, for framing problems, and their header when they start with a valid
+     * frame header ([QdReader.isFrameHeader]). No other byte is written: a read can start or end
+     * anywhere in a JSON command, so any other byte can be part of a value, such as the car's
+     * `BluetoothAddr` (#134). A header holds no value.
+     */
+    private fun logFrameStart(label: String, bytes: ByteArray, length: Int) {
+        if (QdReader.isFrameHeader(bytes, length)) {
+            logger.log(DiagnosticLogger.bytesText("$label of $length bytes, header", bytes, QdFrames.HEADER))
+        } else {
+            logger.log("$label ($length bytes): no frame start")
+        }
+    }
 
     private fun onCommand(msg: JSONObject) {
         val para = msg.optJSONObject("PARA") ?: JSONObject()
