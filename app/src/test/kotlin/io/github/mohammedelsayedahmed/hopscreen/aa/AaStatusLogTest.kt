@@ -133,6 +133,18 @@ class AaStatusLogTest {
     }
 
     @Test
+    fun `the app name drops format characters and line separators`() {
+        val bidi = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
+        val zeroWidth = "\u200B\u200C\u200D\uFEFF"
+        assertEquals("Tunebox", AaStatusLog.appName("Tu${bidi}ne${zeroWidth}box"))
+        assertEquals("Tunebox", AaStatusLog.appName("Tune\u2028box\u2029"))
+        assertEquals("Radio \u0645\u0635\u0631", AaStatusLog.appName("Radio \u0645\u0635\u0631")) // Arabic letters stay
+        // The 40-character cut never leaves half of a two-unit character.
+        val name = "x".repeat(39) + "\uD83C\uDFB5"
+        assertEquals("x".repeat(39), AaStatusLog.appName(name))
+    }
+
+    @Test
     fun `the song data message is never decoded`() {
         status.onMessage(media, AaStatusLog.MSG_PLAYBACK_METADATA, metadata())
         status.onMessage(media, AaStatusLog.MSG_PLAYBACK_METADATA, playback(2)) // even if it looked like a status
@@ -181,6 +193,45 @@ class AaStatusLogTest {
         status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(call(1), call(2)))
 
         assertEquals("call status: IN_CALL, ON_HOLD", lines.single())
+    }
+
+    @Test
+    fun `at most 8 call states in a line, and the capped line is the change key`() {
+        val ten = Array(10) { call(if (it < 9) 1 else 2) }
+        status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(*ten))
+        // A change after the cap does not change the line, so it gives no new line.
+        val tenOther = Array(10) { call(if (it < 9) 1 else 3) }
+        status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(*tenOther))
+        status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(*Array(8) { call(1) }))
+
+        assertEquals(
+            listOf(
+                "call status: " + List(8) { "IN_CALL" }.joinToString(", ") + ", +2 more",
+                "call status: " + List(8) { "IN_CALL" }.joinToString(", "),
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `reading a call stops at its state`() {
+        // A call whose picture field claims 100,000 bytes but has 10: a full parse throws, the state is still read.
+        val cut = AaProtobuf.Writer().int(1, 4).build() + byteArrayOf(0x32, 0xA0.toByte(), 0x8D.toByte(), 0x06) + ByteArray(10)
+        assertEquals(listOf(4L), AaStatusLog.callStates(phoneStatus(cut)))
+
+        // A state after the other fields is still found.
+        val stateLast = AaProtobuf.Writer().string(3, number).bytes(6, thumbnail).int(1, 2).build()
+        assertEquals(listOf(2L), AaStatusLog.callStates(phoneStatus(stateLast)))
+    }
+
+    @Test
+    fun `a broken phone status is unreadable, never an exception`() {
+        val outerTooLong = byteArrayOf(0x0A, 0x7F, 0x08, 0x01) // a call that claims 127 bytes
+        val badWireType = byteArrayOf(0x0F) // wire type 7
+        val cutFixed = byteArrayOf(0x09, 0x01) // a fixed64 with 1 of its 8 bytes
+        val hugeLength = byteArrayOf(0x0A, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x0F)
+
+        listOf(outerTooLong, badWireType, cutFixed, hugeLength).forEach { assertNull(AaStatusLog.callStates(it)) }
     }
 
     @Test

@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #131: what the phone-audio log writes during a car session, and only on a change. */
+/** #131: what the phone-audio log writes while its watch runs, and only on a change. */
 class PhoneAudioTrackerTest {
 
     private val lines = mutableListOf<String>()
@@ -31,7 +31,7 @@ class PhoneAudioTrackerTest {
     fun `the start line has outputs, mode and players`() {
         startWithCar()
 
-        assertEquals("car session: phone audio outputs: A2DP, earpiece, speaker; mode: normal; players: media on A2DP", lines.single())
+        assertEquals("phone audio watch started: outputs: A2DP, earpiece, speaker; mode: normal; players: media on A2DP", lines.single())
     }
 
     @Test
@@ -51,7 +51,7 @@ class PhoneAudioTrackerTest {
 
         assertEquals(
             listOf(
-                "car session: phone audio outputs: earpiece, speaker; mode: normal; players: none",
+                "phone audio watch started: outputs: earpiece, speaker; mode: normal; players: none",
                 "audio output added: A2DP (now: A2DP, earpiece, speaker)",
                 "audio output removed: A2DP (now: earpiece, speaker)",
             ),
@@ -107,7 +107,7 @@ class PhoneAudioTrackerTest {
         tracker.stop()
         tracker.outputsRemoved(listOf(a2dp))
         tracker.noisy()
-        assertEquals(listOf("car session ended: phone audio watch stopped"), lines.drop(1))
+        assertEquals(listOf("phone audio watch stopped: the car link is down"), lines.drop(1))
     }
 
     @Test
@@ -117,8 +117,38 @@ class PhoneAudioTrackerTest {
         tracker.start(listOf(speaker, sco), AudioManager.MODE_IN_COMMUNICATION, emptyList())
         tracker.outputsAdded(listOf(a2dp))
 
-        assertEquals("car session: phone audio outputs: SCO, speaker; mode: in communication; players: none", lines[2])
+        assertEquals("phone audio watch started: outputs: SCO, speaker; mode: in communication; players: none", lines[2])
         assertEquals("audio output added: A2DP (now: A2DP, SCO, speaker)", lines[3])
+    }
+
+    @Test
+    fun `each new car session logs a fresh snapshot and the change rules start from it`() {
+        startWithCar()
+        // The cable is pulled and plugged in again within 30 s: the same watch, a new car session.
+        tracker.snapshot(listOf(earpiece, speaker), AudioManager.MODE_NORMAL, emptyList())
+        tracker.outputsAdded(listOf(a2dp))
+        tracker.players(emptyList()) // same as the snapshot
+        tracker.snapshot(listOf(earpiece, speaker, a2dp), AudioManager.MODE_IN_CALL, listOf(musicOnCar))
+        tracker.mode(AudioManager.MODE_IN_CALL) // same as the snapshot
+
+        assertEquals(
+            listOf(
+                "car session start: outputs: earpiece, speaker; mode: normal; players: none",
+                "audio output added: A2DP (now: A2DP, earpiece, speaker)",
+                "car session start: outputs: A2DP, earpiece, speaker; mode: in call; players: media on A2DP",
+            ),
+            lines.drop(1),
+        )
+    }
+
+    @Test
+    fun `no snapshot outside a watch`() {
+        tracker.snapshot(listOf(speaker), AudioManager.MODE_NORMAL, emptyList())
+        startWithCar()
+        tracker.stop()
+        tracker.snapshot(listOf(speaker), AudioManager.MODE_NORMAL, emptyList())
+
+        assertEquals(2, lines.size)
     }
 
     @Test

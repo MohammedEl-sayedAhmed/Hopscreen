@@ -15,14 +15,19 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
+import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 
 /**
- * Logs the phone's own sound while a car session runs (#131): the sound outputs at the start and
- * each one added or removed, the "audio becoming noisy" broadcast, the active players by usage, and
- * the audio mode. A car session is the time the cable or Wi-Fi link to a car is up. The watchers
- * are registered when it starts and unregistered when it ends. Lines are written only on a change.
+ * Logs the phone's own sound around car sessions (#131): the sound outputs, each one added or
+ * removed, the "audio becoming noisy" broadcast, the active players by usage, and the audio mode.
+ *
+ * The watchers run while the link state is not NONE: from the cable attach or the start of a
+ * wireless search, until the service cleans up, about 30 s after the cable is pulled. A re-plug
+ * inside those 30 s keeps the same watch. So each new car session (each time the phase enters
+ * ATTACHED) also logs a fresh snapshot of the outputs, the mode and the players. Other lines are
+ * written only on a change.
  *
  * Device types only: no product name, no address, no device ID. No permission is needed.
  * Nothing here changes the sound: it only listens.
@@ -38,23 +43,46 @@ object PhoneAudioLog {
         // All watcher work and every callback run on the main thread, so the watcher needs no lock.
         val handler = Handler(Looper.getMainLooper())
         val watch = PhoneAudioWatch(app, logger, handler)
-        ConnectionStateHolder.addListener(CarLinkEdge { up -> handler.post { if (up) watch.start() else watch.stop() } })
+        ConnectionStateHolder.addListener(
+            CarLinkEdge { event ->
+                handler.post {
+                    when (event) {
+                        CarLinkEdge.Event.LINK_UP -> watch.start()
+                        CarLinkEdge.Event.CAR_ATTACHED -> watch.carAttached()
+                        CarLinkEdge.Event.LINK_DOWN -> watch.stop()
+                    }
+                }
+            },
+        )
     }
 }
 
 /**
- * Calls [onChange] with true when a car link comes up and with false when it goes down. The state
- * holder calls a listener on every update, also for the byte counters, so this passes on only a
- * change of the link. The holder calls its listeners one at a time.
+ * Turns link state updates into three events: the link leaves NONE ([Event.LINK_UP]), a car
+ * session starts while the link is up ([Event.CAR_ATTACHED]: the phase enters ATTACHED, at each
+ * plug and re-plug), and the link goes back to NONE ([Event.LINK_DOWN]). The state holder calls a
+ * listener on every update, also for the byte counters, so this passes on only these changes. The
+ * holder calls its listeners one at a time.
  */
-internal class CarLinkEdge(private val onChange: (Boolean) -> Unit) : (ConnectionSnapshot) -> Unit {
+internal class CarLinkEdge(private val onEvent: (Event) -> Unit) : (ConnectionSnapshot) -> Unit {
+    enum class Event { LINK_UP, CAR_ATTACHED, LINK_DOWN }
+
     @Volatile private var up = false
+    @Volatile private var attached = false
 
     override fun invoke(now: ConnectionSnapshot) {
         val nowUp = now.link != CarLink.NONE
-        if (nowUp == up) return
-        up = nowUp
-        onChange(nowUp)
+        if (nowUp && !up) {
+            up = true
+            onEvent(Event.LINK_UP)
+        }
+        val nowAttached = nowUp && now.phase == ConnectionPhase.ATTACHED
+        if (nowAttached && !attached) onEvent(Event.CAR_ATTACHED)
+        attached = nowAttached
+        if (!nowUp && up) {
+            up = false
+            onEvent(Event.LINK_DOWN)
+        }
     }
 }
 
@@ -96,15 +124,26 @@ internal class PhoneAudioWatch(private val context: Context, private val logger:
         // The first call of this callback lists the outputs again; the tracker logs only new ones.
         step("output watch") { audio.registerAudioDeviceCallback(devices, handler) }
         step("player watch") { audio.registerAudioPlaybackCallback(playback, handler) }
-        // Exported like the receiver in SystemEventsLog: the action is a protected broadcast, so only
-        // the system can send it, and another app cannot fake a line.
+        // Not exported: the action is a protected broadcast from the system, which Android still
+        // delivers to a not-exported receiver. No other app can reach this receiver.
         step("noisy watch") {
             ContextCompat.registerReceiver(
                 context, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), null, handler,
-                ContextCompat.RECEIVER_EXPORTED,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) step("mode watch") { addModeListener() }
+    }
+
+    /** A new car session started while the watch runs: logs a fresh snapshot, so each re-plug has its own. */
+    fun carAttached() {
+        if (!running) return
+        step("snapshot") {
+            tracker.snapshot(
+                outputs(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)), audio.mode,
+                audio.activePlaybackConfigurations.map(::player),
+            )
+        }
     }
 
     fun stop() {
@@ -147,7 +186,7 @@ internal class PhoneAudioWatch(private val context: Context, private val logger:
 
 /**
  * The rules of [PhoneAudioLog], free of Android calls so they can be unit-tested: what to log, and
- * only on a change. Every method does nothing outside a session ([start] to [stop]).
+ * only on a change. Every method does nothing outside a watch ([start] to [stop]).
  */
 internal class PhoneAudioTracker(private val log: (String) -> Unit) {
 
@@ -162,13 +201,23 @@ internal class PhoneAudioTracker(private val log: (String) -> Unit) {
     private var mode: Int? = null
     private var on = false
 
+    /** The watch starts: the link left NONE. Logs the first snapshot. */
     fun start(outputs: List<Output>, mode: Int, players: List<Player>) {
         on = true
+        takeSnapshot("phone audio watch started", outputs, mode, players)
+    }
+
+    /** A new car session (a plug or re-plug) while the watch runs: logs a fresh snapshot and starts the change rules from it. */
+    fun snapshot(outputs: List<Output>, mode: Int, players: List<Player>) {
+        if (on) takeSnapshot("car session start", outputs, mode, players)
+    }
+
+    private fun takeSnapshot(event: String, outputs: List<Output>, mode: Int, players: List<Player>) {
         this.outputs.clear()
         outputs.forEach { this.outputs[it.id] = it.type }
         this.mode = mode
         this.players = playersText(players)
-        log("car session: phone audio outputs: ${typesText(this.outputs.values)}; mode: ${modeName(mode)}; " +
+        log("$event: outputs: ${typesText(this.outputs.values)}; mode: ${modeName(mode)}; " +
             "players: ${this.players}")
     }
 
@@ -212,7 +261,7 @@ internal class PhoneAudioTracker(private val log: (String) -> Unit) {
         outputs.clear()
         players = null
         mode = null
-        log("car session ended: phone audio watch stopped")
+        log("phone audio watch stopped: the car link is down")
     }
 
     companion object {
