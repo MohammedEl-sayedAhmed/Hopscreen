@@ -175,6 +175,30 @@ class QdLogPrivacyTest {
         assertFalse(QdReader.isFrameHeader(frame.copyOfRange(QdFrames.HEADER, frame.size), frame.size - QdFrames.HEADER))
     }
 
+    /** A car HuMsg as the car sends it: the block, then the A6A6 text in the next 512 bytes. */
+    private fun carHuMsg(text: ByteArray) =
+        QdBin.block(QdBin.TYPE_HU, 1, 0, 0).putInt(8, 1024).putInt(64, text.size).array() + text.copyOf(512)
+
+    @Test
+    fun `the A6A6 line of a car message holds no address or ID`() {
+        val bt = QdBin.a6a6("CARBTADDRESS", """{"D":0,"T":"s","V":"$address"}""")
+        val info = QdBin.a6a6("HUINFO", """{"CarUUID":"$uuid","legal_app_watch":0}""")
+        qd().apply { for (t in listOf(bt, info)) { val b = carHuMsg(t); feed(b, b.size) } }
+        val lines = logged().filter { it.startsWith("QD RX A6A6:") }
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines[0], "CARBTADDRESS" in lines[0])
+        assertTrue(lines[1], "HUINFO" in lines[1] && "legal_app_watch" in lines[1])
+        assertTrue(logged().none(::holdsAddress))
+        assertTrue(logged().none { uuid in it })
+    }
+
+    @Test
+    fun `without the mask the A6A6 line would hold the address`() {
+        val b = carHuMsg(QdBin.a6a6("CARBTADDRESS", """{"D":0,"T":"s","V":"$address"}"""))
+        qd(mask = { it }).apply { feed(b, b.size) }
+        assertTrue(logged().any(::holdsAddress))
+    }
+
     @Test
     fun `a payload of an unknown format logs its size only`() {
         val payload = btAddr.toByteArray()

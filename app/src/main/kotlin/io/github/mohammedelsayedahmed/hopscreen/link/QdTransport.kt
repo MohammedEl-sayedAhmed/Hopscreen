@@ -614,9 +614,10 @@ class QdTransport(
         interval = bb.getInt(188)
     }
 
+    /** A car HuMsg. Its text can hold the car's Bluetooth address (CARBTADDRESS) and IDs (HUINFO), so the line is masked (#134). */
     private fun onHuMsg(p: ByteArray) {
         val logic = QdBin.logicId(p)
-        if (logic != "heartbeat") logger.log("QD RX A6A6: ${String(p)}") else meter.add("heartbeat-rx", p.size)
+        if (logic != "heartbeat") logger.log("QD RX A6A6: ${mask(String(p))}") else meter.add("heartbeat-rx", p.size)
         when (logic) {
             "HUINFO" -> {
                 Thread.sleep(500)

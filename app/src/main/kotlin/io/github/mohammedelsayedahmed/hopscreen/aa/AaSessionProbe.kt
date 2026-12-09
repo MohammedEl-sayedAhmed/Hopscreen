@@ -80,6 +80,25 @@ class AaSessionProbe(
          */
         private const val KEYFRAME_FOCUS_GAP_MS = 400L
 
+        /**
+         * The log lines of a ServiceDiscoveryRequest. The phone's device name often holds the owner's
+         * name, so only its length is written, never the name (#134).
+         */
+        internal fun discoveryRequestLines(body: ByteArray): List<String> {
+            val fields = runCatching { AaProtobuf.parse(body) }.getOrElse {
+                return listOf("  could not parse discovery request: ${it.message}")
+            }
+            return fields.mapNotNull { f ->
+                when (f.number) {
+                    4 -> "  label_text='${AaProtobuf.utf8(f)}'"
+                    5 -> AaProtobuf.utf8(f).let { if (it.isEmpty()) "  device_name: empty" else "  device_name: ${it.length} chars" }
+                    6 -> "  phone_info (${f.bytes?.size ?: 0}B)"
+                    1, 2, 3 -> "  icon field ${f.number} (${f.bytes?.size ?: 0}B)"
+                    else -> null
+                }
+            }
+        }
+
         @Volatile
         var active: AaSessionProbe? = null
             private set
@@ -1056,20 +1075,7 @@ class AaSessionProbe(
     }
 
     /** ServiceDiscoveryRequest.proto: label_text=4, device_name=5, phone_info=6. */
-    private fun decodeDiscoveryRequest(body: ByteArray) {
-        val fields = runCatching { AaProtobuf.parse(body) }.getOrElse {
-            logger.log("  could not parse discovery request: ${it.message}")
-            return
-        }
-        for (f in fields) {
-            when (f.number) {
-                4 -> logger.log("  label_text='${AaProtobuf.utf8(f)}'")
-                5 -> logger.log("  device_name='${AaProtobuf.utf8(f)}'")
-                6 -> logger.log("  phone_info (${f.bytes?.size ?: 0}B)")
-                1, 2, 3 -> logger.log("  icon field ${f.number} (${f.bytes?.size ?: 0}B)")
-            }
-        }
-    }
+    private fun decodeDiscoveryRequest(body: ByteArray) = discoveryRequestLines(body).forEach(logger::log)
 
     /** ServiceDiscoveryResponse.proto: field 1 = repeated service.Service. */
     private fun decodeServiceDiscovery(body: ByteArray) {
