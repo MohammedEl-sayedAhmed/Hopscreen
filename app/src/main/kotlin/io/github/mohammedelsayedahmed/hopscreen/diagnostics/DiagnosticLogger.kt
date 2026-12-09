@@ -112,12 +112,13 @@ class DiagnosticLogger(
          */
         internal fun writeMaskedZip(files: List<File>, zip: File, metadata: String? = null): Int {
             val masker = LogMasker()
-            files.forEach { f -> f.useLines { lines -> lines.forEach { masker.collect(OldLogLines.rewrite(it)) } } }
+            files.forEach { f -> val old = OldLogLines.Rewriter(); f.useLines { lines -> lines.forEach { masker.collect(old.rewrite(it)) } } }
             ZipOutputStream(zip.outputStream()).use { out ->
                 files.forEach { f ->
                     out.putNextEntry(ZipEntry(f.name))
                     val w = out.bufferedWriter()
-                    f.useLines { lines -> lines.forEach { w.write(masker.mask(OldLogLines.rewrite(it))); w.write("\n") } }
+                    val old = OldLogLines.Rewriter()
+                    f.useLines { lines -> lines.forEach { w.write(masker.mask(old.rewrite(it))); w.write("\n") } }
                     w.flush()
                     out.closeEntry()
                 }

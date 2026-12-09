@@ -45,6 +45,41 @@ class OldLogLinesTest {
         assertEquals(line("  device_name: 4 chars"), OldLogLines.rewrite(line("  device_name='Made")))
     }
 
+    /** The file lines of one logged [message] (a line break gives indented lines), then [after]. */
+    private fun fileLines(message: String, vararg after: String) = (line(message) + after.joinToString("") { "\n" + it }).split("\n")
+
+    private fun rewriteAll(lines: List<String>) = OldLogLines.Rewriter().let { r -> lines.map(r::rewrite) }
+
+    @Test
+    fun `the rest of an old device name with line breaks is hidden`() {
+        val next = line("MESSAGE on SENSOR CHANNEL_OPEN_REQUEST (4B) [08 01 10 02]")
+        val two = fileLines("  device_name='Made Up\nOwner Phone'", next)
+        assertEquals(listOf(line("  device_name: 7 chars"), OldLogLines.NAME_CONTINUED, next), rewriteAll(two))
+        val three = fileLines("  device_name='Made\nUp\nOwner Phone'", next)
+        assertEquals(listOf(line("  device_name: 4 chars"), OldLogLines.NAME_CONTINUED, OldLogLines.NAME_CONTINUED, next), rewriteAll(three))
+    }
+
+    @Test
+    fun `a device name without a closing quote at the end of the file hides every line after it`() {
+        val lines = fileLines("  device_name='Made Up\nOwner\nPhone")
+        assertEquals(listOf(line("  device_name: 7 chars"), OldLogLines.NAME_CONTINUED, OldLogLines.NAME_CONTINUED), rewriteAll(lines))
+    }
+
+    @Test
+    fun `a missing closing quote stops at the next timeline line`() {
+        val next = line("QD RX type=13 format=9 size=80", "qd")
+        val trace = "    at io.example.Made.up(Made.kt:1)"
+        val lines = listOf(line("  device_name='Made"), "    Up Owner", next, trace)
+        assertEquals(listOf(line("  device_name: 4 chars"), OldLogLines.NAME_CONTINUED, next, trace), rewriteAll(lines))
+    }
+
+    @Test
+    fun `a closed device name does not touch the next lines`() {
+        val trace = "    at io.example.Made.up(Made.kt:1)"
+        val lines = listOf(line("  device_name='Made'"), trace)
+        assertEquals(listOf(line("  device_name: 4 chars"), trace), rewriteAll(lines))
+    }
+
     @Test
     fun `old sniffer lines of the personal messages lose the hex`() {
         val p = preview(number)
@@ -108,6 +143,7 @@ class OldLogLinesTest {
             writeText(
                 listOf(
                     line("  device_name='$deviceName'"),
+                    line("  device_name='Second Made\nUp Phone Name'"),
                     line("MESSAGE on ch14 MEDIA_START/SENSOR_REQUEST (19B) ${preview(number)}"),
                     line(dump("QD RX raw #2", cmd.substring(0, 30)), "qd"),
                     line(dump("QD RX raw #3", cmd.substring(30)), "qd"),
@@ -119,7 +155,8 @@ class OldLogLinesTest {
         DiagnosticLogger.writeMaskedZip(listOf(log), zip)
         val text = ZipFile(zip).use { z -> z.getInputStream(z.getEntry(log.name)).reader().readText() }
 
-        assertFalse(text, deviceName.split(" ").any { it in text })
+        assertFalse(text, (deviceName.split(" ") + listOf("Second", "Name")).any { it in text })
+        assertTrue(text, OldLogLines.NAME_CONTINUED in text)
         assertFalse(text, hex(number.take(4)) in text)
         assertFalse(text, (0..address.length - 3).any { address.substring(it, it + 3) in text || hex(address.substring(it, it + 3)) in text })
         assertTrue(text, "device_name: ${deviceName.length} chars" in text)
