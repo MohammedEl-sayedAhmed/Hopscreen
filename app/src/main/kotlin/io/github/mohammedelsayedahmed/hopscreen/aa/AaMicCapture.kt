@@ -44,6 +44,9 @@ class AaMicCapture(private val context: Context, private val onChunk: (ByteArray
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.DEVICE_ONLY) {
             runCatching { audioManager?.stopBluetoothSco() }
+            // API 37 deprecates setBluetoothScoOn. The call stays as it is: another call can change which mic
+            // the car session gets, and that needs a test in a car.
+            @Suppress("DEPRECATION")
             runCatching { audioManager?.isBluetoothScoOn = false }
         }
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)

@@ -98,7 +98,7 @@ class CarVideoEncoder(
 
     private fun cbrSupported(): Boolean = runCatching {
         codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).encoderCapabilities
-            .isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            ?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true
     }.getOrDefault(false)
 
     fun requestKeyFrame() {

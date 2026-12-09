@@ -42,10 +42,10 @@ class PrivacyStringsTest {
     @Test
     fun `the summary and the setup note say what is sent`() {
         for (text in listOf(en["settings_send_location_body"]!!, en["setup_perm_body"]!!)) {
-            assertTrue(text, "position, speed, altitude and heading" in text)
+            assertTrue(text, "position, speed, altitude and heading, and the time of the reading" in text)
         }
         for (text in listOf(ar["settings_send_location_body"]!!, ar["setup_perm_body"]!!)) {
-            assertTrue(text, "موقعك وسرعتك وارتفاعك واتجاهك" in text)
+            assertTrue(text, "موقعك وسرعتك وارتفاعك واتجاهك ووقت القراءة" in text)
         }
         assertTrue("If you turn it on in Settings" in en["setup_perm_body"]!!)
     }
