@@ -94,11 +94,7 @@ class WirelessLink(
     fun connect(address: String) {
         stopScanning()
         val device = seen[address]
-        val config = WifiP2pConfig().apply {
-            deviceAddress = address
-            groupOwnerIntent = -1
-            if (device == null || device.wpsPbcSupported()) wps.setup = WpsInfo.PBC
-        }
+        val config = connectConfig(WifiP2pConfig(), address, pushButton = device == null || device.wpsPbcSupported())
         logger.log("connecting to ${device?.deviceName ?: address}")
         manager.connect(channel, config, logged("connect"))
     }
@@ -203,4 +199,14 @@ class WirelessLink(
                 .firstOrNull()
         }.getOrNull()
     }
+}
+
+/**
+ * Fills [config] for a connect to [address]. `groupOwnerIntent` keeps its platform default,
+ * [WifiP2pConfig.GROUP_OWNER_INTENT_AUTO] (-1), so Android chooses the group owner. Do not set -1 by
+ * hand: the field is annotated with the range 0 to 15, so lint reports an error.
+ */
+internal fun connectConfig(config: WifiP2pConfig, address: String, pushButton: Boolean): WifiP2pConfig = config.apply {
+    deviceAddress = address
+    if (pushButton) wps.setup = WpsInfo.PBC
 }

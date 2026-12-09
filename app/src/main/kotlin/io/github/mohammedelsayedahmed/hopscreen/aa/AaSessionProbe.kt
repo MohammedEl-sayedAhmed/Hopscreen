@@ -88,6 +88,8 @@ class AaSessionProbe(
     private val logger = DiagnosticLogger(context, "aa-session")
     /** Video and audio frames, their acks and pings as one line per second. */
     private val meter = io.github.mohammedelsayedahmed.hopscreen.diagnostics.TrafficMeter({ logger.log(it) })
+    /** The playback state and the call state as one line per change (#131). Receive thread only. */
+    private val statusLog = AaStatusLog { logger.log(it) }
     private val running = AtomicBoolean(false)
     /** Called each time the phone reaches service discovery, i.e. a session is up. */
     @Volatile
@@ -598,6 +600,7 @@ class AaSessionProbe(
             lastVideoFrameAt = System.currentTimeMillis() // grace period before the watchdog can call this stale
             lastMessageAt = lastVideoFrameAt
             videoThisConnection = false
+            statusLog.reset()
             isConnectionActive = true
 
             var index = 0
@@ -865,6 +868,8 @@ class AaSessionProbe(
                             sendNightIfChanged()
                         }
                     }
+                    // Logs only: the status channels get no reply, as before. Never throws.
+                    statusLog.onMessage(message.channelId, chId, chBody)
                     continue
                 }
                 val id = AaFraming.controlMessageId(message.payload)
