@@ -9,7 +9,16 @@ Run by .github/workflows/footprints.yml on every pull request. The title and des
 environment, never through the command line. The description of a pull request opened by a bot (PR_AUTHOR_TYPE=Bot)
 is skipped: Dependabot quotes the release notes of other projects.
 
+A merge commit is scanned too: its message, and the lines that it adds itself, which are the lines of its conflict
+resolution that are in none of its parents. The lines that a merge brings in from the other side are not its own. The
+commits that it brings in are scanned as commits when they are in BASE..HEAD; the commits of the base branch are not.
+
 The file in ALLOWED names the patterns on purpose, so the lines it adds are not scanned. Its commit messages are.
+
+Renames: a renamed file is scanned only for the lines that the commit adds to it, not for the lines that it had before.
+A file renamed away from a path in ALLOWED is scanned in full, so that its patterns cannot move out of the allowed file
+unscanned. A file renamed to a path in ALLOWED is not scanned.
+
 Invisible characters (zero-width spaces and joiners, the soft hyphen, the byte order mark) are removed before a scan,
 and a no-break space counts as a space. A footprint written with look-alike letters is not found: the check is there
 for a slip, not against someone who hides one.
@@ -62,18 +71,22 @@ def added_lines(diff):
 
     "--- " and "+++ " are path headers only before the first hunk of a file. Inside a hunk, a line that starts with
     "+++ " is an added line whose text starts with "++ ".
+
+    A combined diff of a merge commit (git show --cc) has one prefix column per parent, and its hunk header starts with
+    one "@" more than the number of parents. A line is added by the merge itself only when every column is "+": a
+    line with a space in a column is in that parent already.
     """
-    lines, skip, in_hunk = [], False, False
+    lines, skip, width = [], False, 0
     for line in diff.splitlines():
-        if line.startswith("diff --git "):
-            skip, in_hunk = False, False
+        if line.startswith(("diff --git ", "diff --cc ", "diff --combined ")):
+            skip, width = False, 0
         elif line.startswith("@@"):
-            in_hunk = True
-        elif not in_hunk and line.startswith("+++ "):
+            width = len(line) - len(line.lstrip("@")) - 1
+        elif not width and line.startswith("+++ "):
             path = line[4:].strip().removeprefix("b/")
             skip = path in ALLOWED
-        elif in_hunk and line.startswith("+") and not skip:
-            lines.append(line[1:])
+        elif width and line[:width] == "+" * width and not skip:
+            lines.append(line[width:])
     return "\n".join(lines)
 
 
@@ -110,17 +123,20 @@ def report(where, found):
 def check(base, head, title="", body="", bot=False):
     """The number of places with a footprint among the commits of BASE..HEAD, the title and the description."""
     try:
-        shas = git("rev-list", "--no-merges", "--reverse", f"{base}..{head}").split()
+        commits = [line.split() for line in git("rev-list", "--parents", "--reverse", f"{base}..{head}").splitlines()]
     except (subprocess.CalledProcessError, OSError) as e:
         print(f"::error::The commits in {base}..{head} can't be listed: {e}")
         return None
     bad = 0
-    for sha in shas:
+    for sha, *parents in commits:
         subject = git("log", "-1", "--format=%h %s", sha).strip()
+        if len(parents) > 1:
+            added = added_lines(git("show", "--format=", "--cc", "-U0", "--no-color", sha))
+        else:
+            added = (added_lines(git("show", "--format=", "-U0", "--no-color", "-M", "--diff-filter=AMR", sha))
+                     + "\n" + moved_out_of_allowed(sha))
         for where, text in ((f"commit {subject} (message)", git("log", "-1", "--format=%B", sha)),
-                            (f"commit {subject} (added lines)",
-                             added_lines(git("show", "--format=", "-U0", "--no-color", "-M", "--diff-filter=AMR", sha))
-                             + "\n" + moved_out_of_allowed(sha))):
+                            (f"commit {subject} (added lines)", added)):
             found = scan(text)
             report(where, found)
             bad += bool(found)
@@ -129,7 +145,7 @@ def check(base, head, title="", body="", bot=False):
         found = [] if skipped else scan(text)
         report(where, found)
         bad += bool(found)
-    return bad, len(shas)
+    return bad, len(commits)
 
 
 def main(argv=None):

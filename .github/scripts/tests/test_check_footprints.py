@@ -109,6 +109,19 @@ class AddedLinesTest(unittest.TestCase):
                           *self.file_diff("other.txt", "kept")])
         self.assertEqual(cf.added_lines(diff), "kept")
 
+    def test_combined_diff_keeps_only_lines_new_to_every_parent(self):
+        # A merge's own line is "++"; "+ " and " +" lines are in one parent already. "++++ text" is an own line whose
+        # text starts with "++ ".
+        diff = "\n".join(["diff --cc x", "index 1,2..3", "--- a/x", "+++ b/x", "@@@ -1,1 -1,1 +1,4 @@@",
+                          "++own", "+ from second", " +from first", "++++ text", "- -removed"])
+        self.assertEqual(cf.added_lines(diff), "own\n++ text")
+
+    def test_combined_diff_of_allowed_file_is_skipped(self):
+        diff = "\n".join(["diff --cc " + cf.ALLOWED[0], "--- a/" + cf.ALLOWED[0], "+++ b/" + cf.ALLOWED[0],
+                          "@@@ -1 -1 +1 @@@", "++allowed", "diff --cc y", "--- a/y", "+++ b/y", "@@@ -1 -1 +1 @@@",
+                          "++kept"])
+        self.assertEqual(cf.added_lines(diff), "kept")
+
     def test_deleted_file_header_is_not_an_added_line(self):
         diff = "\n".join(["diff --git a/x b/x", "--- a/x", "+++ /dev/null", "@@ -1 +0,0 @@", "-gone"])
         self.assertEqual(cf.added_lines(diff), "")
@@ -204,13 +217,19 @@ class CommandTest(RepoCase):
 
 
 BODY = "".join(f"line {n}\n" for n in range(40))
+OTHER = "".join(f"other {n}\n" for n in range(40))
+THIRD = "".join(f"third {n}\n" for n in range(40))
+# A line of the base branch with a footprint, which a merge keeps from that parent
+MAIN_LINE = SAMPLES["powered-by"]
 
 
 class RenameTest(RepoCase):
     @classmethod
     def build(cls):
         cls.base = cls.commit("old.txt", BODY, CLEAN)
-        cls.commit("moved.txt", BODY, CLEAN)  # unrelated file, so renames below have a clear source
+        # An unchanged file with the same text as old.txt. Git takes the source of a rename only from the files that
+        # the commit deletes, so the renames below still pair with old.txt and not with this file.
+        cls.commit("moved.txt", BODY, CLEAN)
         cls.rename_clean = cls.rename("old.txt", "new.txt", BODY, CLEAN)
         cls.rename_only = cls.rename("new.txt", "newer.txt", BODY, CLEAN)
         cls.rename_edit = cls.rename("newer.txt", "newest.txt", BODY + "clean added line\n", CLEAN)
@@ -220,6 +239,13 @@ class RenameTest(RepoCase):
         cls.away = cls.rename(cf.ALLOWED[0], "away.txt", BODY + SAMPLES["powered-by"] + "\n", CLEAN)
         cls.commit("src.txt", BODY, CLEAN)
         cls.back = cls.rename("src.txt", cf.ALLOWED[0], BODY + SAMPLES["powered-by"] + "\n", CLEAN)
+        # A file with a footprint line from before the range, renamed with no change
+        cls.legacy = cls.commit("legacy.txt", OTHER + SAMPLES["powered-by"] + "\n", CLEAN)
+        cls.legacy_moved = cls.rename("legacy.txt", "legacy2.txt", OTHER + SAMPLES["powered-by"] + "\n", CLEAN)
+        # One commit with two renames, where the rename away from the allowed path is the second
+        cls.pair = cls.commit("pair.txt", THIRD, CLEAN)
+        cls.git("mv", "pair.txt", "pair2.txt")
+        cls.two = cls.rename(cf.ALLOWED[0], "zz-away.txt", BODY + SAMPLES["powered-by"] + "\n", CLEAN)
 
     @classmethod
     def rename(cls, old, new, content, message):
@@ -248,6 +274,76 @@ class RenameTest(RepoCase):
 
     def test_file_renamed_to_the_allowed_path_passes(self):
         self.assert_clean(self.run_check(self.away, self.back))
+
+    def test_file_with_old_footprint_renamed_without_change_passes(self):
+        # Only the lines that the commit adds count, not the lines that the renamed file already had.
+        self.assert_clean(self.run_check(self.legacy, self.legacy_moved))
+
+    def test_git_lists_the_rename_from_the_allowed_path_second(self):
+        fields = self.git("diff-tree", "--no-commit-id", "-r", "-M", "-z", "--name-status", self.two).split("\0")
+        self.assertEqual([f for f in fields if f and not f.startswith("R")],
+                         ["pair.txt", "pair2.txt", cf.ALLOWED[0], "zz-away.txt"])
+        self.assertEqual(sum(f.startswith("R") for f in fields), 2)
+
+    def test_second_rename_in_one_commit_is_scanned(self):
+        self.assert_found(self.run_check(self.pair, self.two), "powered-by", "commit .*\\(added lines\\)")
+
+
+class MergeTest(RepoCase):
+    """The base branch gets a commit with footprints. Feature branches merge it in, some with a conflict."""
+
+    @classmethod
+    def build(cls):
+        cls.base = cls.commit("c.txt", "shared\n", CLEAN)
+        trunk = cls.git("rev-parse", "--abbrev-ref", "HEAD")
+        cls.commit("c.txt", MAIN_LINE + "\n", CLEAN)
+        cls.main = cls.commit("m.txt", SAMPLES["powered-by"] + "\n", f"feat(GH-3): add m\n\n{PLAIN_TRAILER}")
+
+        cls.clean_merge = cls.merge(trunk, "f.txt", "feature\n")
+        cls.trailer_merge = cls.merge(trunk, "f.txt", "feature\n", message=f"Merge main\n\n{PLAIN_TRAILER}")
+        cls.kept_merge = cls.merge(trunk, "c.txt", "feature side\n", resolution=f"feature side\n{MAIN_LINE}\n")
+        cls.own_merge = cls.merge(trunk, "c.txt", "feature side\n",
+                                  resolution=f"feature side\n{MAIN_LINE}\n{SAMPLES['robot-emoji']}\n")
+
+    @classmethod
+    def merge(cls, trunk, name, content, resolution=None, message="Merge main into the branch"):
+        """A feature branch from the base with one commit, and a merge of trunk into it. The new merge's SHA."""
+        cls.branch = getattr(cls, "branch", 0) + 1
+        cls.git("checkout", "-q", "-b", f"feature-{cls.branch}", cls.base)
+        cls.commit(name, content, CLEAN)
+        if resolution is None:
+            cls.git("merge", "-q", "--no-ff", "-m", message, trunk)
+        else:
+            subprocess.run(["git", "-c", "user.name=Test User", "-c", "user.email=test@example.com", "merge", "-q",
+                            "--no-ff", trunk], cwd=cls.repo, env=cls.env, capture_output=True, text=True)
+            Path(cls.repo, name).write_text(resolution, encoding="utf-8")
+            cls.git("add", name)
+            cls.git("commit", "-q", "-m", message)
+        merge = cls.git("rev-parse", "HEAD")
+        cls.git("checkout", "-q", trunk)
+        return merge
+
+    def test_these_are_merge_commits(self):
+        for sha in (self.clean_merge, self.trailer_merge, self.kept_merge, self.own_merge):
+            with self.subTest(sha=sha):
+                self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", sha).split()), 3)
+
+    def test_clean_merge_of_the_base_branch_passes(self):
+        # The base branch's commits have footprints, but they are not in the range.
+        result = self.run_check(self.main, self.clean_merge)
+        self.assert_clean(result)
+        self.assertIn("2 commit(s)", result.stdout)
+
+    def test_merge_message_with_trailer_fails(self):
+        self.assert_found(self.run_check(self.main, self.trailer_merge), "co-author", "commit .*\\(message\\)")
+
+    def test_resolution_that_keeps_a_parent_line_passes(self):
+        self.assert_clean(self.run_check(self.main, self.kept_merge))
+
+    def test_resolution_that_adds_a_footprint_fails(self):
+        result = self.run_check(self.main, self.own_merge)
+        self.assert_found(result, "robot-emoji", "commit .*Merge main.*\\(added lines\\)")
+        self.assertNotIn("[powered-by]", result.stdout)
 
 
 if __name__ == "__main__":

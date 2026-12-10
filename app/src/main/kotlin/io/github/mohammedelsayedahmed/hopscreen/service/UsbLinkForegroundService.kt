@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -20,6 +21,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.MainActivity
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
@@ -118,9 +120,16 @@ class UsbLinkForegroundService : Service() {
 
     // Testers report car blackouts on screen lock; this puts the lock next to them in the log.
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) =
+        override fun onReceive(context: Context, intent: Intent) {
             phoneLog.log(intent.action.orEmpty().substringAfterLast('.'))
+            // An app screen can resume behind the lock screen; the unlock is then the moment it is really in front.
+            if (intent.action == Intent.ACTION_USER_PRESENT) maybeAddMicType()
+        }
     }
+
+    // A start on a locked phone gets no microphone type; ask once more when the user has an app screen in front.
+    private val micRetry = MicTypeRetry()
+    private val frontListener: () -> Unit = { maybeAddMicType() }
 
     override fun onCreate() {
         super.onCreate()
@@ -129,6 +138,7 @@ class UsbLinkForegroundService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
+        HopscreenApplication.addFrontListener(frontListener)
         ConnectionStateHolder.addListener(stateListener)
         val filter = IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -277,6 +287,8 @@ class UsbLinkForegroundService : Service() {
         session?.stop()
         session = null
         ConnectionStateHolder.removeListener(stateListener)
+        HopscreenApplication.removeFrontListener(frontListener)
+        micRetry.clear()
         detachStopRunnable?.let { handler.removeCallbacks(it) }
         detachStopRunnable = null
         runCatching { unregisterReceiver(detachReceiver) }
@@ -311,27 +323,63 @@ class UsbLinkForegroundService : Service() {
 
     /**
      * Android 14 refuses a microphone-typed start from the background (transport reconnects run there),
-     * so fall back to connectedDevice alone rather than failing the session.
+     * so fall back to connectedDevice alone rather than failing the session. [maybeAddMicType] asks again later.
      */
     private fun startForegroundWithMic(wireless: Boolean = false) {
         val notification = buildNotification(ConnectionStateHolder.snapshot)
-        val micGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val micGranted = micGranted()
         // Wi-Fi Direct scans count as location access up to Android 12, so a reconnect mid-drive needs this type.
         val location = if (wireless && needsLocationForWifiDirect() && hasFineLocation()) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+        var micRefused = false
         // The microphone type only exists from Android 11; on 10 it's an undeclared type and throws.
         if (micGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 startForeground(NOTIFICATION_ID, notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or location)
                 phoneLog.log("service started with microphone")
+                micRetry.startedWithMic()
                 return
             } catch (e: SecurityException) {
                 Log.w(TAG, "startForeground with microphone refused -- retrying connectedDevice only", e)
+                micRefused = true
             }
         }
         phoneLog.log("service started without microphone (permission=$micGranted)")
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or location)
+        if (micRefused) {
+            micRetry.refusedAtStart()
+            // An app screen that came to the front during this start sends no new event.
+            handler.post { maybeAddMicType() }
+        }
     }
+
+    /**
+     * Adds the microphone type to a running service that was refused it at start, once, when an app
+     * screen is in front and the phone is unlocked. A second startForeground() call may add types
+     * (developer.android.com, "Launch a foreground service"). The call waits for an app screen in front,
+     * because a refused call may take the service out of the foreground.
+     */
+    private fun maybeAddMicType() {
+        // The microphone type only exists from Android 11.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val keyguardLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
+        val state = MicTypeRetry.State(Build.VERSION.SDK_INT, micGranted(), foregroundServiceType,
+            HopscreenApplication.inFront, keyguardLocked)
+        if (!micRetry.take(state)) return
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
+                state.currentTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            phoneLog.log("microphone type added after the app came to the front")
+        } catch (e: SecurityException) {
+            phoneLog.log("microphone type refused again: ${e.message}")
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException (Android 12 and later) is an IllegalStateException.
+            phoneLog.log("microphone type refused again: ${e.message}")
+        }
+    }
+
+    private fun micGranted() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun needsLocationForWifiDirect() = Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
 
@@ -565,6 +613,8 @@ class UsbLinkForegroundService : Service() {
     }
 
     private fun cleanUp() {
+        // A stopping service must not be put back in the foreground for the microphone.
+        micRetry.clear()
         transportReconnectRunnable?.let { handler.removeCallbacks(it) }
         transportReconnectRunnable = null
         closeWireless(disconnect = true)
