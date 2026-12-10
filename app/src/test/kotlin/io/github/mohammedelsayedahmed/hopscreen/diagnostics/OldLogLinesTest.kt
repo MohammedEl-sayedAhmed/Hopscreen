@@ -45,6 +45,17 @@ class OldLogLinesTest {
         assertEquals(line("  device_name: 4 chars"), OldLogLines.rewrite(line("  device_name='Made")))
     }
 
+    @Test
+    fun `an old device name with any line-end character is matched whole`() {
+        // readLine() splits only at \n and \r; regex line ends also include these.
+        for (c in listOf('\u0085', '\u2028', '\u2029', '\u000B', '\u000C')) {
+            val old = line("  device_name='Made${c}Upname'")
+            val out = OldLogLines.rewrite(old)
+            assertEquals("U+%04X".format(c.code), line("  device_name: 11 chars"), out)
+            assertFalse(out, "Made" in out || "Upname" in out)
+        }
+    }
+
     /** The file lines of one logged [message] (a line break gives indented lines), then [after]. */
     private fun fileLines(message: String, vararg after: String) = (line(message) + after.joinToString("") { "\n" + it }).split("\n")
 

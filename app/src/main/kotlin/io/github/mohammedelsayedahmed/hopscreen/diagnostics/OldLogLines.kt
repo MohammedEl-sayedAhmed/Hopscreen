@@ -28,18 +28,20 @@ internal object OldLogLines {
     const val BYTES_OMITTED = "[bytes omitted]"
 
     /** The closing quote is missing when the name held a line break; the rest of the name is then on the next line. */
-    private val DEVICE_NAME = Regex("(  device_name)='(.*?)'?$")
+    // The regexes use (?s) and \z: readLine() ends a line only at \n and \r, but `.` and `$` also
+    // stop at U+0085, U+2028 and U+2029 (and at U+000B and U+000C on Android), which a name can hold.
+    private val DEVICE_NAME = Regex("(?s)(  device_name)='(.*?)'?\\z")
 
     /** The names that message 0x8003 had in old lines on ch13. */
     private const val SONG_DATA_NAMES = "MEDIA_CONFIG|msg#32771"
 
     private val PERSONAL_MESSAGE = Regex(
-        "(MESSAGE on (?:ch14|ch15|ch17) \\S+ \\(\\d+B\\)|MESSAGE on ch13 (?:$SONG_DATA_NAMES) \\(\\d+B\\)) \\[[^\\]]*\\]$",
+        "(MESSAGE on (?:ch14|ch15|ch17) \\S+ \\(\\d+B\\)|MESSAGE on ch13 (?:$SONG_DATA_NAMES) \\(\\d+B\\)) \\[[^\\]]*\\]\\z",
     )
 
-    private val RAW_OR_JUNK = Regex("(QD RX (?:raw #\\d+|junk) \\(\\d+ bytes\\)): (?!no frame start$).*$")
+    private val RAW_OR_JUNK = Regex("(?s)(QD RX (?:raw #\\d+|junk) \\(\\d+ bytes\\)): (?!no frame start\\z).*\\z")
 
-    private val UNKNOWN_PAYLOAD = Regex("(QD RX type=\\d+ format=\\d+ size=\\d+) \\(\\d+ bytes\\): .*$")
+    private val UNKNOWN_PAYLOAD = Regex("(?s)(QD RX type=\\d+ format=\\d+ size=\\d+) \\(\\d+ bytes\\): .*\\z")
 
     /** Written in place of a line that holds the rest of an old device name. */
     const val NAME_CONTINUED = "    [device name omitted]"
