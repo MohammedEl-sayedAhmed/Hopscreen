@@ -34,12 +34,20 @@ class ArabicStringsBidiTest {
         nodes.map { Entry("${f.path}: ${it.getAttribute("name").ifEmpty { it.getAttribute("quantity") }}", it.textContent) }
     }
 
-    // A word is letters and digits, or a text placeholder, joined by . - / inside. A run is words
-    // joined by spaces. A number placeholder (%1$d) is masked first: digits do not need an isolate.
-    private val token = """(?:%\d+\${'$'}s|[A-Za-z0-9]+)"""
+    // A word is Latin letters (accented and full-width ones too) and digits, or a text placeholder, joined by . - / inside.
+    // A run is words joined by spaces. A number placeholder (%1$d) is masked first: digits do not need an isolate.
+    private val token = """(?:%\d+\${'$'}s|[\p{IsLatin}0-9]+)"""
     private val word = """$token(?:[./\-]$token)*"""
     private val run = Regex("""$word(?:[ $nbsp]$word)*""")
     private val numberPlaceholder = Regex("""%\d+\${'$'}d""")
+
+    /** Two isolates with only spaces or no-break spaces between them: one name split in two, which a right-to-left line shows in the wrong order. */
+    private val splitName = Regex("""$pdi[ $nbsp]*$fsi""")
+
+    /** An isolate with what it holds. */
+    private val isolated = Regex("""$fsi[^$fsi$pdi]*$pdi""")
+
+    private fun isLatin(c: Char) = Character.UnicodeScript.of(c.code) == Character.UnicodeScript.LATIN
 
     /** What is wrong with the Latin runs of [text]; empty when each run is one isolated unit. */
     private fun problems(text: String): List<String> {
@@ -47,19 +55,27 @@ class ArabicStringsBidiTest {
         val out = mutableListOf<String>()
         for (m in run.findAll(masked)) {
             val r = m.value
-            if (!r.any { it in 'A'..'Z' || it in 'a'..'z' } && '%' !in r) continue // digits only
+            if (!r.any { isLatin(it) } && '%' !in r) continue // digits only
             val before = masked.getOrNull(m.range.first - 1)
             val after = masked.getOrNull(m.range.last + 1)
             if (before != fsi || after != pdi) out += "not isolated: \"$r\""
             if (' ' in r) out += "plain space inside \"$r\" (use a no-break space)"
         }
+        for (m in splitName.findAll(text)) out += "two isolates joined by spaces at ${m.range.first} (one name must be one isolate)"
+        // A safety net under the run check: any Latin letter that is left once the isolates are removed.
+        val outside = isolated.replace(masked, "").filter { isLatin(it) }
+        if (outside.isNotEmpty()) out += "Latin letters outside an isolate: \"$outside\""
         return out
     }
 
     @Test
     fun `the Arabic files exist and the check sees their strings`() {
         assertTrue("run from the app module", files.isNotEmpty())
-        assertTrue("main strings are read", files.any { "main" in it.path })
+        val paths = files.map { it.invariantSeparatorsPath }
+        assertTrue("main strings are read: $paths", "src/main/res/values-ar/strings.xml" in paths)
+        assertTrue("github strings are read: $paths", "src/github/res/values-ar/strings.xml" in paths)
+        // The github file holds the update strings, so its strings reach the check.
+        assertTrue("github entries are checked", entries().any { it.where.endsWith(": update_ready_text") })
         assertTrue("many strings are read", entries().size > 100)
     }
 
@@ -117,5 +133,30 @@ class ArabicStringsBidiTest {
         assertEquals(emptyList<String>(), problems("ثم ⋮ ← $fsi$name$pdi."))
         assertEquals(emptyList<String>(), problems("اضغط 10 مرات، %1${'$'}d ضغطة"))
         assertEquals(emptyList<String>(), problems("الـ ${fsi}commit$pdi: $fsi%1${'$'}s$pdi"))
+    }
+
+    @Test
+    fun `the check flags one name split into two isolates`() {
+        // A right-to-left line shows this as "Auto Android".
+        assertTrue(problems("شغّل ${fsi}Android$pdi ${fsi}Auto$pdi.").any { "two isolates" in it })
+        assertTrue(problems("شغّل ${fsi}Android$pdi$nbsp${fsi}Auto$pdi.").any { "two isolates" in it })
+        assertTrue(problems("شغّل ${fsi}Android$pdi${fsi}Auto$pdi.").any { "two isolates" in it })
+        assertEquals(emptyList<String>(), problems("شغّل ${fsi}Android${nbsp}Auto$pdi."))
+        // Two isolates with an Arabic word between them are two units, as they should be.
+        assertEquals(emptyList<String>(), problems("${fsi}USB$pdi أو ${fsi}Wi-Fi$pdi"))
+    }
+
+    @Test
+    fun `the check passes an isolated accented word and flags a bare one`() {
+        val cafe = "Caf\u00E9"
+        assertEquals(emptyList<String>(), problems("مقهى $fsi$cafe$pdi."))
+        assertTrue(problems("مقهى $cafe.").isNotEmpty())
+    }
+
+    @Test
+    fun `the check flags a full-width Latin word outside an isolate`() {
+        val fullWidth = "\uFF21\uFF55\uFF54\uFF4F" // "Auto" in full-width letters
+        assertTrue(problems("شغّل $fullWidth.").isNotEmpty())
+        assertEquals(emptyList<String>(), problems("شغّل $fsi$fullWidth$pdi."))
     }
 }

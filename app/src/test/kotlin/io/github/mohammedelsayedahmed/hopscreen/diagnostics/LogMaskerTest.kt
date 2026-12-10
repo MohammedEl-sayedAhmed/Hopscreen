@@ -127,7 +127,7 @@ class LogMaskerTest {
         assertEquals("bssid <id-3>:added", out[3])
     }
 
-    // The shapes of the CarbitLink request bodies in docs/CarbitLink-Protocol.md, with made-up values.
+    // The shapes of the CarbitLink request bodies in docs/protocol.md, with made-up values.
     private val pxcBodies = listOf(
         """{"HUID":"HU-7F3A9C21D4E5","HUName":"Android_0000","bluetoothPolicy":0,"btAddress":"AA:BB:CC:00:11:22","btName":"Ali's car","btPin":"4821","carBrand":"Geely","carConfig":"cfg1","channel":"10000"}""",
         """{"port":11021,"pwd":"ftp-secret-77","userName":"carbit_ec_ftp_user9"}""",
