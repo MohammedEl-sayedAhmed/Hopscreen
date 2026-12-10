@@ -74,10 +74,21 @@ class OldLogLinesTest {
     }
 
     @Test
-    fun `a closed device name does not touch the next lines`() {
-        val trace = "    at io.example.Made.up(Made.kt:1)"
-        val lines = listOf(line("  device_name='Made'"), trace)
-        assertEquals(listOf(line("  device_name: 4 chars"), trace), rewriteAll(lines))
+    fun `a quote before the line break does not end the name`() {
+        val next = line("MESSAGE on SENSOR CHANNEL_OPEN_REQUEST (4B) [08 01 10 02]")
+        val lines = fileLines("  device_name='Bob'\ns madeup phone'", next)
+        assertEquals("    s madeup phone'", lines[1])
+        assertEquals(listOf(line("  device_name: 3 chars"), OldLogLines.NAME_CONTINUED, next), rewriteAll(lines))
+        val quotes = fileLines("  device_name='Bob'\n'\nmadeup'", next)
+        assertEquals(listOf(line("  device_name: 3 chars"), OldLogLines.NAME_CONTINUED, OldLogLines.NAME_CONTINUED, next), rewriteAll(quotes))
+    }
+
+    @Test
+    fun `a one-line device name leaves the next log line alone`() {
+        val next = line("  phone_info (7B)")
+        val after = line("QD RX type=13 format=9 size=80", "qd")
+        val lines = listOf(line("  device_name='Made'"), next, after)
+        assertEquals(listOf(line("  device_name: 4 chars"), next, after), rewriteAll(lines))
     }
 
     @Test
@@ -143,7 +154,7 @@ class OldLogLinesTest {
             writeText(
                 listOf(
                     line("  device_name='$deviceName'"),
-                    line("  device_name='Second Made\nUp Phone Name'"),
+                    line("  device_name='Second Made'\nUp Phone Name'"),
                     line("MESSAGE on ch14 MEDIA_START/SENSOR_REQUEST (19B) ${preview(number)}"),
                     line(dump("QD RX raw #2", cmd.substring(0, 30)), "qd"),
                     line(dump("QD RX raw #3", cmd.substring(30)), "qd"),

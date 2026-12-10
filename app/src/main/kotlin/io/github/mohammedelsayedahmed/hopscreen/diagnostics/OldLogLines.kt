@@ -12,9 +12,10 @@ package io.github.mohammedelsayedahmed.hopscreen.diagnostics
  * - `QD RX raw #N (n bytes): HEX | ASCII` and `QD RX junk (n bytes): HEX | ASCII` keep only the
  *   length; `QD RX type=T format=F size=S (n bytes): HEX | ASCII` keeps only the size.
  *
- * A device name with a line break went on over the next lines, indented, up to the closing quote.
- * [Rewriter] also hides those lines. It stops at the first timeline line, so a name without a
- * closing quote cannot hide the rest of the log.
+ * A device name with a line break went on over the next lines, indented. [Rewriter] hides every
+ * line after a `device_name='` line up to the next timeline line. No quote decides where the name
+ * ends, because a name can hold a quote. The old code wrote each discovery field with its own
+ * timeline line, so an indented line after the device name can only be part of the name.
  *
  * Every other line stays as it is, so old logs stay usable for car checks.
  */
@@ -43,25 +44,16 @@ internal object OldLogLines {
     /** Written in place of a line that holds the rest of an old device name. */
     const val NAME_CONTINUED = "    [device name omitted]"
 
-    /** The text after `device_name='` on an old line. */
-    private val DEVICE_NAME_START = Regex("  device_name='(.*)$")
-
     /**
-     * Rewrites the lines of one file in order, as [rewrite] does, and also hides the lines that hold
-     * the rest of a device name that a line break cut. Use one per file and pass. Not thread-safe.
+     * Rewrites the lines of one file in order, as [rewrite] does, and also hides every line after an
+     * old device name line up to the next timeline line. Use one per file and pass. Not thread-safe.
      */
     class Rewriter {
         private var inName = false
 
         fun rewrite(line: String): String {
-            if (inName) {
-                if (LogFormat.timeAndSession(line) == null) {
-                    if (line.endsWith("'")) inName = false
-                    return NAME_CONTINUED
-                }
-                inName = false
-            }
-            if ("device_name='" in line) inName = DEVICE_NAME_START.find(line)?.groupValues?.get(1)?.endsWith("'") == false
+            if (inName && LogFormat.timeAndSession(line) == null) return NAME_CONTINUED
+            inName = "  device_name='" in line
             return OldLogLines.rewrite(line)
         }
     }
