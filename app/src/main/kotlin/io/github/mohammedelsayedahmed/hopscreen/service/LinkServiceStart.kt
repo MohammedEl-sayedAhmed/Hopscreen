@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.service
 
 import android.annotation.SuppressLint
 import android.app.ForegroundServiceStartNotAllowedException
+import android.os.Build
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.ui.shouldAutoConnect
@@ -52,6 +53,8 @@ internal class LinkServiceStart<T>(
             return false
         }
         if (launched(request)) {
+            // The new start does the work of the kept one; the line closes the kept one's story in the log.
+            pending?.let { log("kept car service start replaced by a new start: kept=${it.kind.label} new=${kind.label} refusals=${it.refusals} after=${now() - it.since}ms") }
             pending = null
             return true
         }
@@ -109,7 +112,7 @@ internal class LinkServiceStart<T>(
 
     companion object {
         /** The first Android version that refuses a foreground service start from the background (Android 12). */
-        private const val REFUSAL_SDK = 31
+        private const val REFUSAL_SDK = Build.VERSION_CODES.S
 
         /** True for the error that Android 12 and later throw for a foreground service start from the background. */
         // The class only exists from Android 12; sdkInt is checked first, so an older phone never loads it.

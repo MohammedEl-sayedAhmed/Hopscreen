@@ -182,10 +182,28 @@ class LinkServiceStartTest {
     fun aNewPlugInThatStartsClearsTheKeptStart() {
         starts.start(Kind.CABLE, "cable-1")
         androidAllows = true
+        clock += 30_000
         assertTrue(starts.start(Kind.CABLE, "cable-2"))
         // The session of the new plug-in runs: the kept start of the first one must not start a second session.
         assertFalse(starts.retry("app screen in front", needed))
         assertEquals(listOf("cable-2"), launched)
+        assertEquals("kept car service start replaced by a new start: kept=cable new=cable refusals=1 after=30000ms", lines.last())
+    }
+
+    @Test
+    fun aNewWirelessStartThatAndroidTakesClosesTheKeptOneInTheLog() {
+        starts.start(Kind.WIRELESS, "wireless-1")
+        clock += 400
+        starts.retry("app screen in front", needed)
+        // After the unlock, MainActivity.onStart asks for the wireless search before any retry runs.
+        androidAllows = true
+        clock += 8_000
+        assertTrue(starts.start(Kind.WIRELESS, "wireless-2"))
+        assertNull(starts.pendingKind)
+        assertEquals(listOf("wireless-2"), launched)
+        assertEquals(3, lines.size)
+        assertEquals("kept car service start replaced by a new start: kept=wireless new=wireless refusals=2 after=8400ms", lines.last())
+        assertTrue(lines.none { "wireless-1" in it || "wireless-2" in it })
     }
 
     @Test
