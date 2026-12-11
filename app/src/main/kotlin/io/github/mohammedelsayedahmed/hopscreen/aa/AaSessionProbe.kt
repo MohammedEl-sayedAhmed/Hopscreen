@@ -80,6 +80,25 @@ class AaSessionProbe(
          */
         private const val KEYFRAME_FOCUS_GAP_MS = 400L
 
+        /**
+         * The log lines of a ServiceDiscoveryRequest. The phone's device name often holds the owner's
+         * name, so only its length is written, never the name (#134).
+         */
+        internal fun discoveryRequestLines(body: ByteArray): List<String> {
+            val fields = runCatching { AaProtobuf.parse(body) }.getOrElse {
+                return listOf("  could not parse discovery request: ${it.message}")
+            }
+            return fields.mapNotNull { f ->
+                when (f.number) {
+                    4 -> "  label_text='${AaProtobuf.utf8(f)}'"
+                    5 -> AaProtobuf.utf8(f).let { if (it.isEmpty()) "  device_name: empty" else "  device_name: ${it.length} chars" }
+                    6 -> "  phone_info (${f.bytes?.size ?: 0}B)"
+                    1, 2, 3 -> "  icon field ${f.number} (${f.bytes?.size ?: 0}B)"
+                    else -> null
+                }
+            }
+        }
+
         @Volatile
         var active: AaSessionProbe? = null
             private set
@@ -662,11 +681,8 @@ class AaSessionProbe(
                     if (chId == AaFraming.MSG_MEDIA_DATA && !sniffing) {
                         meter.add("${AaFraming.channelName(message.channelId)}-rx", chBody.size)
                     } else {
-                        val hex = if (sniffing) " " + io.github.mohammedelsayedahmed.hopscreen.diagnostics.ProtocolSniffer.hexPreview(chBody) else ""
-                        logger.log(
-                            "MESSAGE on ${AaFraming.channelName(message.channelId)} " +
-                                "${AaFraming.controlMessageName(chId ?: -1)} (${chBody.size}B)$hex",
-                        )
+                        // No hex for a message that holds personal data (#134).
+                        logger.log(AaMessageLine.text(message.channelId, chId, chBody, sniffing))
                     }
                     if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
                         // ChannelOpenRequest{priority=1 sint32, service_id=2 int32}. We
@@ -1059,20 +1075,7 @@ class AaSessionProbe(
     }
 
     /** ServiceDiscoveryRequest.proto: label_text=4, device_name=5, phone_info=6. */
-    private fun decodeDiscoveryRequest(body: ByteArray) {
-        val fields = runCatching { AaProtobuf.parse(body) }.getOrElse {
-            logger.log("  could not parse discovery request: ${it.message}")
-            return
-        }
-        for (f in fields) {
-            when (f.number) {
-                4 -> logger.log("  label_text='${AaProtobuf.utf8(f)}'")
-                5 -> logger.log("  device_name='${AaProtobuf.utf8(f)}'")
-                6 -> logger.log("  phone_info (${f.bytes?.size ?: 0}B)")
-                1, 2, 3 -> logger.log("  icon field ${f.number} (${f.bytes?.size ?: 0}B)")
-            }
-        }
-    }
+    private fun decodeDiscoveryRequest(body: ByteArray) = discoveryRequestLines(body).forEach(logger::log)
 
     /** ServiceDiscoveryResponse.proto: field 1 = repeated service.Service. */
     private fun decodeServiceDiscovery(body: ByteArray) {
