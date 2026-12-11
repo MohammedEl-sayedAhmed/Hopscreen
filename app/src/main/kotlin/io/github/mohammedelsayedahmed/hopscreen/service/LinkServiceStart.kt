@@ -29,6 +29,8 @@ internal class LinkServiceStart<T>(
     private val phoneState: () -> String = { "" },
     /** A clock in milliseconds that never goes back. */
     private val now: () -> Long = { 0L },
+    /** True while the phone is the USB accessory of a car, so the cable is in. */
+    private val cableAttached: () -> Boolean = { true },
 ) {
     enum class Kind(val label: String) { CABLE("cable"), WIRELESS("wireless") }
 
@@ -45,7 +47,10 @@ internal class LinkServiceStart<T>(
      * start does not replace a kept cable start and is not made.
      */
     fun start(kind: Kind, request: T): Boolean {
-        if (kind == Kind.WIRELESS && pending?.kind == Kind.CABLE) return false
+        if (kind == Kind.WIRELESS && pending?.kind == Kind.CABLE) {
+            log("wireless start skipped: a cable start is kept")
+            return false
+        }
         if (launched(request)) {
             pending = null
             return true
@@ -57,13 +62,19 @@ internal class LinkServiceStart<T>(
 
     /**
      * Makes the kept start again, if one waits. [stillNeeded] says whether the link it was for is
-     * still missing: a start that is not needed any more is dropped. Returns true when Android took it.
+     * still missing: a start that is not needed any more is dropped. A cable start is also dropped when
+     * no cable is in, because the detach event that drops it can be missed. Returns true when Android took it.
      */
     fun retry(trigger: String, stillNeeded: (Kind) -> Boolean): Boolean {
         val kept = pending ?: return false
         if (!stillNeeded(kept.kind)) {
             pending = null
             log("kept car service start dropped: kind=${kept.kind.label} reason=not needed any more")
+            return false
+        }
+        if (kept.kind == Kind.CABLE && !cableAttached()) {
+            pending = null
+            log("kept car service start dropped: kind=cable reason=no cable attached trigger=$trigger")
             return false
         }
         if (launched(kept.request)) {
@@ -77,12 +88,12 @@ internal class LinkServiceStart<T>(
     }
 
     /**
-     * Android said that the cable's accessory went away: a kept cable start is dropped. [stillAttached]
-     * guards against a late event from an earlier plug-in, which must not drop the start of a new one.
+     * Android said that the cable's accessory went away: a kept cable start is dropped. A cable that is
+     * in at this moment means a late event from an earlier plug-in, which must not drop the start of a new one.
      */
-    fun cableRemoved(stillAttached: (T) -> Boolean = { false }) {
+    fun cableRemoved() {
         val kept = pending ?: return
-        if (kept.kind != Kind.CABLE || stillAttached(kept.request)) return
+        if (kept.kind != Kind.CABLE || cableAttached()) return
         pending = null
         log("kept car service start dropped: kind=cable reason=cable removed")
     }

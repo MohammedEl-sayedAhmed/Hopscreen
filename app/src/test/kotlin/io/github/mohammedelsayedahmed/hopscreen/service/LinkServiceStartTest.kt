@@ -20,6 +20,7 @@ class LinkServiceStartTest {
     // The case from the issue: Android 17 (SDK 37) refuses the start that the attach event asks for on a locked phone.
     private val sdkInt = 37
     private var androidAllows = false
+    private var cableIn = true
     private var clock = 1_000L
     private val launched = mutableListOf<String>()
     private val lines = mutableListOf<String>()
@@ -36,6 +37,7 @@ class LinkServiceStartTest {
         log = { lines += it },
         phoneState = { "appInFront=false locked=true screenOn=false importance=325" },
         now = { clock },
+        cableAttached = { cableIn },
     )
 
     private val needed: (Kind) -> Boolean = { true }
@@ -98,6 +100,7 @@ class LinkServiceStartTest {
     @Test
     fun pullingTheCableDropsTheKeptStart() {
         starts.start(Kind.CABLE, "cable-1")
+        cableIn = false
         starts.cableRemoved()
         assertNull(starts.pendingKind)
         androidAllows = true
@@ -109,8 +112,29 @@ class LinkServiceStartTest {
     fun aLateDetachOfAnEarlierPlugInKeepsTheStart() {
         starts.start(Kind.CABLE, "cable-2")
         // Android delivers the detach of the first plug-in after the attach of the second: the cable is in.
-        starts.cableRemoved(stillAttached = { it == "cable-2" })
+        starts.cableRemoved()
         assertEquals(Kind.CABLE, starts.pendingKind)
+    }
+
+    @Test
+    fun aRetryDropsAKeptCableStartWhenNoCableIsIn() {
+        starts.start(Kind.CABLE, "cable-1")
+        // The detach event did not drop the start, and the cable is out when the app comes to the front.
+        cableIn = false
+        androidAllows = true
+        assertFalse(starts.retry("app screen in front", needed))
+        assertNull(starts.pendingKind)
+        assertTrue(launched.isEmpty())
+        assertEquals("kept car service start dropped: kind=cable reason=no cable attached trigger=app screen in front", lines.last())
+    }
+
+    @Test
+    fun aRetryMakesAKeptWirelessStartWithNoCableIn() {
+        starts.start(Kind.WIRELESS, "wireless-1")
+        cableIn = false
+        androidAllows = true
+        assertTrue(starts.retry("app screen in front", needed))
+        assertEquals(listOf("wireless-1"), launched)
     }
 
     @Test
@@ -126,6 +150,7 @@ class LinkServiceStartTest {
     @Test
     fun pullingTheCableDoesNotDropAWirelessStart() {
         starts.start(Kind.WIRELESS, "wireless-1")
+        cableIn = false
         starts.cableRemoved()
         assertEquals(Kind.WIRELESS, starts.pendingKind)
     }
@@ -137,6 +162,8 @@ class LinkServiceStartTest {
         androidAllows = true
         assertFalse(starts.start(Kind.WIRELESS, "wireless-1"))
         assertEquals(Kind.CABLE, starts.pendingKind)
+        // The drive log must show why the wireless search did not start.
+        assertEquals("wireless start skipped: a cable start is kept", lines.last())
         assertTrue(starts.retry("app screen in front", needed))
         assertEquals(listOf("cable-1"), launched)
     }
@@ -218,6 +245,7 @@ class LinkServiceStartTest {
     @Test
     fun theLogNamesADroppedStartInOneLine() {
         starts.start(Kind.CABLE, "cable-1")
+        cableIn = false
         starts.cableRemoved()
         starts.start(Kind.WIRELESS, "wireless-1")
         starts.retry("app screen in front") { false }

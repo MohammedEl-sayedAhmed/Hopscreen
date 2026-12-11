@@ -38,13 +38,14 @@ internal object LinkServiceStarter {
             log = logger::log,
             phoneState = { phoneState(app) },
             now = SystemClock::elapsedRealtime,
+            cableAttached = { accessoryAttached(app) },
         )
         starts = created
         HopscreenApplication.addFrontListener { retry(created, "app screen in front") }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 when (intent.action) {
-                    UsbManager.ACTION_USB_ACCESSORY_DETACHED -> created.cableRemoved { accessoryAttached(app) }
+                    UsbManager.ACTION_USB_ACCESSORY_DETACHED -> created.cableRemoved()
                     // An app screen can resume behind the lock screen; the unlock is then the moment it is really in front.
                     Intent.ACTION_USER_PRESENT -> if (HopscreenApplication.inFront) retry(created, "phone unlocked")
                 }
