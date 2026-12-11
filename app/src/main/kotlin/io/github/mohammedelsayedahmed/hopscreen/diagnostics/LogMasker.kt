@@ -285,7 +285,7 @@ class LogMasker(
         val PERSONAL_KEY = Regex(
             "(?i)\\w*uuid|vin|\\w*chassis\\w*|\\w*serial\\w*|sn|\\w*imei\\w*|\\w*(mobile|phone)(num|number)\\w*|" +
                 "\\w*email\\w*|bluetoothaddr|\\w*macaddr\\w*|mac|\\w*ssid|\\w*password|\\w*passphrase|phonename|devicename|ownername|username|" +
-                // Keys of the CarbitLink request bodies (docs/CarbitLink-Protocol.md): the head unit's ID, the Bluetooth
+                // Keys of the CarbitLink request bodies (docs/protocol.md): the head unit's ID, the Bluetooth
                 // name, address and PIN, the FTP-style user name and password, and any token.
                 "huid|\\w*pwd|bt(name|address|addr)|\\w*token(?!_?(?:type|ttl|lifetime)$|_?expir)\\w*",
         )

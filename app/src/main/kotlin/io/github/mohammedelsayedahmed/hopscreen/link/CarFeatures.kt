@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 
 /** One reading of the phone's location, in the units the car's reply uses. */
@@ -23,7 +24,7 @@ data class LocationFix(
 
 /** Where [CarFeatures] gets the phone's location; a unit test gives it a fake one. */
 interface LocationSource {
-    /** The newest fix the phone already has, or null. Starts nothing. */
+    /** The newest fix the phone already has, if it is at most two minutes old; else null. Starts nothing. */
     fun lastKnown(): LocationFix?
 
     /**
@@ -36,7 +37,11 @@ interface LocationSource {
 }
 
 /** The phone's own location providers. Needs the location permission; without it nothing starts. */
-class AndroidLocationSource(private val context: Context) : LocationSource {
+class AndroidLocationSource(
+    private val context: Context,
+    /** The time since the phone started, in nanoseconds; a unit test gives a fixed one. */
+    private val nowNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
+) : LocationSource {
 
     private var listener: LocationListener? = null
 
@@ -44,7 +49,10 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
         if (!hasLocation()) return null
         val lm = context.getSystemService(LocationManager::class.java)
         return try {
-            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.toFix()
+            val now = nowNanos()
+            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }
+                .filter { now - it.elapsedRealtimeNanos in 0..MAX_LAST_KNOWN_AGE_NANOS }
+                .maxByOrNull { it.time }?.toFix()
         } catch (_: SecurityException) {
             null
         }
@@ -76,6 +84,11 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
     private fun hasLocation() =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    companion object {
+        /** A last known fix older than two minutes can be from another place, so it is not sent (#114). */
+        const val MAX_LAST_KNOWN_AGE_NANOS = 2 * 60 * 1_000_000_000L
+    }
 }
 
 /**
@@ -89,7 +102,8 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
  * car" is on (#3, AgDR-0017): the updates start at the first QUERY_GPS of the session, not at its start.
  * With the setting off, or before the first fix, the reply is `{"status":false}`.
  * The first reply after a start is the phone's last known location (read at the start), or
- * `{"status":false}` when it has none; the next request gets the first fresh fix.
+ * `{"status":false}` when it has none or it is older than two minutes; the next request gets the first
+ * fresh fix.
  * When the start fails, the replies are `{"status":false}`, and the next try comes only after the setting
  * goes off and on again, or in a new session; not at each request.
  */

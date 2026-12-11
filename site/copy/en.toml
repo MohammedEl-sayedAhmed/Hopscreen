@@ -166,7 +166,7 @@ legal = "Open source, GPL-3.0. Android Auto is a trademark of Google LLC. Names 
 [privacy]
 title = "Privacy"
 location_title = "Location"
-location_text = "Hopscreen uses your phone's location for night mode. That stays on your phone. Hopscreen does not send your location to the car unless you turn on \"Send location to the car\" in Settings. Then, when the car asks, it sends your position, speed, altitude and heading. Hopscreen does not save it."
+location_text = "Hopscreen uses your phone's location for night mode. That stays on your phone. Hopscreen does not send your location to the car unless you turn on \"Send location to the car\" in Settings. Then, when the car asks, it sends your position, speed, altitude and heading, and the time of the reading. Hopscreen does not save it."
 text = "The rest of the privacy notice is not written yet."
 back = "Back to the home page"
 
