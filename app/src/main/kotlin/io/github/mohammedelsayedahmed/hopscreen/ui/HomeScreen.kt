@@ -68,6 +68,8 @@ import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.connection.WirelessPhase
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStart
+import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStarter
 import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
@@ -110,7 +112,8 @@ private fun rememberConnection(): ConnectionSnapshot {
 fun startWireless(context: Context, address: String? = null, name: String? = null) {
     val intent = Intent(context, UsbLinkForegroundService::class.java).setAction(UsbLinkForegroundService.ACTION_START_WIRELESS)
     if (address != null) intent.putExtra(UsbLinkForegroundService.EXTRA_CAR_ADDRESS, address).putExtra(UsbLinkForegroundService.EXTRA_CAR_NAME, name)
-    context.startForegroundService(intent)
+    // Android can refuse this start while no app screen is in front; the starter keeps it and makes it later (#145).
+    LinkServiceStarter.start(context, LinkServiceStart.Kind.WIRELESS, intent)
 }
 
 private fun retryWireless(context: Context, connection: ConnectionSnapshot) {

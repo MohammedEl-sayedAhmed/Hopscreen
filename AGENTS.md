@@ -70,6 +70,7 @@ docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Dir
 ## Traps
 
 - **Update code goes in `src/github`, never in `src/main`.** The shared code calls only the members of `AppUpdates`: `src/github` has the real object and `src/play` has one with the same name that does nothing. A new update class, string or manifest entry in `src/main` would reach the Play build. `.github/scripts/check_manifests.py` fails CI when the play manifest has an update piece.
+- **Make every foreground start of the link service (`startForegroundService`) through `LinkServiceStarter`.** Android 12 and later can refuse the start while no app screen is in front, and a direct call then crashes the app (#145). A stop request uses `startService` and stays outside it. The starter makes a refused start again when an app screen is in front or the phone is unlocked. A unit test fails on a direct call.
 - **Roles are easy to mix up.** Toward the car, the phone is the USB accessory and the head unit is the USB host. Toward Android Auto, the app is the head unit.
 - **The wire formats were reverse-engineered.** Byte layouts, delays, and retry counts in `link/` and `aa/` come from captures of real head units. Do not "clean up" a timing or a byte value without a capture that shows the change is safe.
 - **Unit tests cannot replace a car.** A change to `link/`, `aa/`, `video/`, or `wireless/` needs a test on a real head unit before release.
