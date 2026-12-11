@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaTlsReceiver
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaVersionProbe
+import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStart
+import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStarter
 import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.AboutScreen
@@ -186,7 +188,8 @@ class MainActivity : ComponentActivity() {
         val serviceIntent = Intent(this, UsbLinkForegroundService::class.java)
             .setAction(UsbLinkForegroundService.ACTION_START_SESSION)
             .putExtra(UsbManager.EXTRA_ACCESSORY, accessory)
-        startForegroundService(serviceIntent)
+        // Behind the lock screen Android can refuse this start; the starter keeps it and makes it later (#145).
+        LinkServiceStarter.start(this, LinkServiceStart.Kind.CABLE, serviceIntent)
     }
 
     override fun onStart() {
