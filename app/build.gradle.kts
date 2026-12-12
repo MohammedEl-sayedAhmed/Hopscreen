@@ -86,7 +86,11 @@ fun versionCodeOf(name: String): Int =
 
 android {
     namespace = "io.github.mohammedelsayedahmed.hopscreen"
-    compileSdk = 37
+    // API 37.1: the minor API level form of AGP 9 (#144). Keep in step with
+    // .github/actions/setup-android/action.yml.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.mohammedelsayedahmed.hopscreen"
