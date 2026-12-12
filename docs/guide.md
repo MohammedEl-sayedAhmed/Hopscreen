@@ -61,9 +61,10 @@ The README lists the cars that owners reported: [Will it work in my car?](../REA
    That app is your browser or your Files app.
 5. Tap **Install**.
 
-Do you have an earlier test build of Hopscreen on the phone?
+Did you build Hopscreen yourself, as a debug build?
 Uninstall it first.
-Android refuses to install a release over a test build, because the two have different signing keys.
+Android refuses to install a release over a debug build, because the two have different signing keys.
+Releases and previews have the same key, so a newer one installs over an older one.
 
 Each release also has the file `SHA256SUMS.txt`.
 Use it to check the file that you downloaded.
