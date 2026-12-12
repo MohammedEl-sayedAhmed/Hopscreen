@@ -4,6 +4,8 @@ name: Pages
 # request that changes site/ or this workflow builds and tests only. A push to main that changes them, a run by
 # hand and a published release also deploy, from main only. Pages must be turned on in the repository's settings
 # with GitHub Actions as its source (Settings, Pages).
+# The tests also read the README, the user guide, docs/building.md and the workflows (for the Gradle tasks that
+# docs/building.md names), so a change to one of them runs the tests too.
 #
 # A release reaches the site like this: the release event runs on the release's tag, but the github-pages
 # environment deploys from main only, so the on-main job asks for a run on main (workflow_dispatch). The build then
@@ -22,6 +24,8 @@ on:
       - "docs/guide.md"
       - "docs/guide.ar.md"
       - "docs/assets/**"
+      - "docs/building.md"
+      - ".github/workflows/*.yml"
   pull_request:
     paths:
       - "site/**"
@@ -31,6 +35,8 @@ on:
       - "docs/guide.md"
       - "docs/guide.ar.md"
       - "docs/assets/**"
+      - "docs/building.md"
+      - ".github/workflows/*.yml"
   release:
     types: [published]
   workflow_dispatch:
