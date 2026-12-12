@@ -244,8 +244,8 @@ The settings in **Advanced**:
 | | **Car profiles** | Saves these settings and loads them again, for each car. |
 | **Sound and mic** | **Mic and speaker** | **Phone's own Bluetooth** is the setting at first. **Bluetooth if connected** uses a connected Bluetooth device. **Phone speaker and mic** always uses the phone. |
 | **Updates** | **Check automatically** | Checks once a day and when the app opens. Downloads on Wi-Fi. Tells you only when a newer version is ready. |
-| | **Check now** | Looks for a newer version now. |
 | | **Update channel** | **Stable** offers tested releases only. **Preview** also offers the newest preview, which can have bugs. |
+| | **Check now** | Looks for a newer version now. |
 
 When you change a picture setting during a drive, Android Auto connects again with the new setting.
 
@@ -287,6 +287,17 @@ Tap **Open Android Auto** on the car screen.
 1. Check the USB cable. It must be a data cable.
 2. Open Android Auto on the phone.
 3. Tap **⋮**, then **Start head unit server**.
+
+### You plugged in while the phone was locked
+
+Android can stop Hopscreen from starting while the phone is locked.
+Hopscreen keeps the start.
+
+1. Unlock the phone.
+2. If Hopscreen is not on the screen, open it.
+
+Hopscreen then starts the connection by itself.
+If the car screen stays blank, pull the cable and plug it in again.
 
 ### Home says "Phone linked", and the car shows its own page
 
@@ -342,7 +353,7 @@ To pick a different car, tap **Choose another car**.
 3. Open an [issue](https://github.com/MohammedEl-sayedAhmed/Hopscreen/issues) and say what you see.
 
 An issue is public.
-The logs hold your phone's model and your car's name, so look before you attach them.
+The logs hold your phone's model, your car's name and the name of your music app, so look before you attach them.
 
 ## Privacy
 
