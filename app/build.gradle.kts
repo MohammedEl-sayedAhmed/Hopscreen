@@ -63,7 +63,7 @@ fun buildLabelLiteral(): String {
 }
 
 /** The release version. Change only this line: versionCode follows from it (docs/agdr/AgDR-0006-version-scheme.md). */
-val appVersionName = "1.0.1"
+val appVersionName = "1.0.2"
 
 /**
  * The version of this build. It is [appVersionName], except for a preview build: the preview workflow
