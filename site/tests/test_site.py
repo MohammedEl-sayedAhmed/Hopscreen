@@ -1391,12 +1391,12 @@ class SiteTest(unittest.TestCase):
             self.assertNotRegex(row.text(), r"EC-KY|لاسلكي|wireless", "a claim the logs do not support")
 
     def test_the_readme_shows_the_logos_of_the_site_in_light_and_dark(self):
-        """The logo row above the car table shows each make that has a file: the dark file on the light theme and
-        the white file on the dark theme."""
+        """The logo row above the car table shows each reported make that has a file, and no make that is only likely
+        to work: the dark file on the light theme and the white file on the dark theme."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         found = re.findall(r'<picture><source media="\(prefers-color-scheme: dark\)" srcset="site/logos/([a-z-]+)-white\.svg">'
                            r'<img src="site/logos/([a-z-]+)-dark\.svg" alt="([^"]+)" width="\d+" height="\d+" /></picture>', readme)
-        self.assertEqual([slot for slot, _, _ in found], ["geely", "chery", "jetour", "baic", "changan", "jac", "gac", "proton"])
+        self.assertEqual([slot for slot, _, _ in found], ["geely", "chery", "baic", "changan"])
         for white, dark, alt in found:
             with self.subTest(white):
                 self.assertEqual(white, dark)
@@ -1405,7 +1405,7 @@ class SiteTest(unittest.TestCase):
                 self.assertTrue((ROOT / "site" / "logos" / f"{white}-dark.svg").is_file())
         self.assertEqual(readme.count("site/logos/"), 2 * len(found))
         self.assertLess(readme.index("## Will it work in my car?"), readme.index("site/logos/geely"))
-        self.assertLess(readme.index("site/logos/proton"), readme.index("| Car |"))
+        self.assertLess(readme.index("site/logos/changan"), readme.index("| Car |"))
 
     def test_readme_links_the_site_near_the_top(self):
         top = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[:25]
