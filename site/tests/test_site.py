@@ -1252,8 +1252,11 @@ class SiteTest(unittest.TestCase):
                 with self.subTest(event=event, source=source):
                     self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
             self.assertTrue(any(fnmatch.fnmatch(".github/workflows/pages.yml", p) for p in patterns))
-            # the tests read these from outside site/: the README, the logo, and the user guide with its pictures
-            for source in ("README.md", "docs/logo.svg", "docs/guide.md", "docs/guide.ar.md", "docs/assets/hero-en.png"):
+            # the tests read these from outside site/: the README, the logo, the user guide with its pictures, the
+            # build page, and the workflows whose Gradle tasks the build page names
+            for source in ("README.md", "docs/logo.svg", "docs/guide.md", "docs/guide.ar.md", "docs/assets/hero-en.png",
+                           "docs/building.md", ".github/workflows/android-ci.yml", ".github/workflows/codeql.yml",
+                           ".github/workflows/build-apk.yml"):
                 with self.subTest(event=event, source=source):
                     self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
         self.assertIn("\n  workflow_dispatch:\n", workflow)
@@ -1327,8 +1330,8 @@ class SiteTest(unittest.TestCase):
         self.assertIn("--release", workflow)
 
     def test_the_install_steps_are_on_the_page_in_both_languages_and_in_the_readme(self):
-        """Install first (Install unknown apps, then Install), then the one uninstall the first release needs, before the
-        app's own steps; the README says the same two things."""
+        """Install first (Install unknown apps, then Install), then the note on signing keys (a debug build must go
+        first), before the app's own steps; the README says the same two things."""
         for lang in LANGS:
             text = squash(visible_text(self.home[lang]))
             for key in ("setup.s0", "setup.s0_text", "setup.s0_old"):
@@ -1338,49 +1341,71 @@ class SiteTest(unittest.TestCase):
         self.assertIn("Install unknown apps", self.copy["en"]["setup.s0_text"])
         self.assertIn("Install unknown apps", self.copy["ar"]["setup.s0_text"])
         self.assertIn("browser or Files app", self.copy["en"]["setup.s0_text"])
-        self.assertIn("signed with a different key", self.copy["en"]["setup.s0_old"])
+        self.assertIn("A debug build has a different key", self.copy["en"]["setup.s0_old"])
+        self.assertIn("debug", self.copy["ar"]["setup.s0_old"])
         readme = squash((ROOT / "README.md").read_text(encoding="utf-8").replace('"', "\u201c", 1))
-        for fact in ("Install unknown apps", "browser or Files app", "tap Install", "Uninstall it first",
-                     "signed with a different key than test builds", "Later updates install normally"):
+        for fact in ("Install unknown apps", "browser or Files app", "tap Install",
+                     "Releases and previews are signed with the same key", "a newer one installs over an older one",
+                     "A debug build has a different key", "uninstall it first"):
             with self.subTest(fact=fact):
                 self.assertIn(fact, readme)
                 self.assertIn(fact, squash(re.sub(r"<[^>]+>", "", " ".join(self.copy["en"][k] for k in ("setup.s0_text", "setup.s0_old")))).replace("\u201c", "").replace("\u201d", ""))
 
+    def readme_cars(self):
+        """The rows of the README's car table, as dictionaries keyed by the header."""
+        lines = [l for l in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ")]
+        cells = [[c.strip() for c in l.strip("|").split("|")] for l in lines]
+        self.assertEqual(cells[0], ["Car", "Link type", "Cable or wireless", "Status"])
+        return [dict(zip(cells[0], row)) for row in cells[1:]]
+
     def test_every_car_the_readme_reports_working_is_on_both_pages(self):
-        """The README's "Reported working" cars are the site's: each one, as the site names it (model, then year), is on the
-        English and the Arabic home page."""
-        line = next(l for l in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if "**Reported working:**" in l)
-        entries, depth, current = [], 0, ""
-        for ch in line.split("**Reported working:**", 1)[1].strip().rstrip("."):
-            depth += (ch == "(") - (ch == ")")
-            if ch == "," and depth == 0:
-                entries.append(current.strip())
-                current = ""
-            else:
-                current += ch
-        entries.append(current.strip())
+        """The README's car table is the site's list: each car, as the site names it (model, then year), is on the
+        English and the Arabic home page, and the site names no car that the table does not have."""
+        rows = self.readme_cars()
         cars = []
-        for entry in entries:
-            if entry.startswith("and one other"):
+        for row in rows:
+            self.assertIn(row["Status"], ("Reported working", "Tested with Hopscreen, December 2026"))
+            if row["Car"].startswith("One other"):
                 continue
-            name = re.sub(r"\s*\(.*\)\s*$", "", entry)
+            name = re.sub(r"\s*\(.*\)\s*$", "", row["Car"])
             year = re.match(r"(\d{4}) (.+)", name)
-            cars.append(f"{year.group(2)} {year.group(1)}" if year else name)
-        self.assertGreaterEqual(len(cars), 7)
-        self.assertEqual(cars[0], "Geely Emgrand 2027")
+            car = f"{year.group(2)} {year.group(1)}" if year else name
+            if car not in cars:
+                cars.append(car)
+        self.assertEqual(cars, ["Geely Emgrand 2027", "Geely Emgrand 2026", "Geely Atlas Pro 2023", "Livan X3 Pro",
+                                "Chery Tiggo 8", "BAIC BJ30", "Changan CS35 Plus"])
         for lang in LANGS:
             text = squash(visible_text(self.home[lang]))
             for car in cars:
                 with self.subTest(lang=lang, car=car):
                     self.assertIn(car, text)
         # the 2027 car: QDLink over cable, tested in December 2026, and nothing more (no head unit, no wireless)
-        self.assertIn("2027 Geely Emgrand (QDLink over cable; tested with Hopscreen, December 2026)", line)
+        self.assertEqual(rows[0], {"Car": "2027 Geely Emgrand", "Link type": "QDLink", "Cable or wireless": "Cable",
+                                   "Status": "Tested with Hopscreen, December 2026"})
+        self.assertEqual(sum("2027" in row["Car"] for row in rows), 1)
         for lang in LANGS:
             row = next(n for n in self.home[lang].find(lambda n: "car-row" in n.classes() and "2027" in n.text()))
             self.assertEqual(len(row.find(lambda n: n.tag == "dt")), 1)
             self.assertIn("QDLink", row.text())
             self.assertNotIn("CarbitLink", row.text())
             self.assertNotRegex(row.text(), r"EC-KY|لاسلكي|wireless", "a claim the logs do not support")
+
+    def test_the_readme_shows_the_logos_of_the_site_in_light_and_dark(self):
+        """The logo row above the car table shows each reported make that has a file, and no make that is only likely
+        to work: the dark file on the light theme and the white file on the dark theme."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        found = re.findall(r'<picture><source media="\(prefers-color-scheme: dark\)" srcset="site/logos/([a-z-]+)-white\.svg">'
+                           r'<img src="site/logos/([a-z-]+)-dark\.svg" alt="([^"]+)" width="\d+" height="\d+" /></picture>', readme)
+        self.assertEqual([slot for slot, _, _ in found], ["geely", "chery", "baic", "changan"])
+        for white, dark, alt in found:
+            with self.subTest(white):
+                self.assertEqual(white, dark)
+                self.assertEqual(alt, build.LOGOS[white])
+                self.assertTrue((ROOT / "site" / "logos" / f"{white}-white.svg").is_file())
+                self.assertTrue((ROOT / "site" / "logos" / f"{white}-dark.svg").is_file())
+        self.assertEqual(readme.count("site/logos/"), 2 * len(found))
+        self.assertLess(readme.index("## Will it work in my car?"), readme.index("site/logos/geely"))
+        self.assertLess(readme.index("site/logos/changan"), readme.index("| Car |"))
 
     def test_readme_links_the_site_near_the_top(self):
         top = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[:25]
