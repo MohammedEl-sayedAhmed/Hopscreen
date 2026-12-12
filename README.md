@@ -77,12 +77,8 @@ If Hopscreen works in your car, star this repo. It helps other owners find it.
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/geely-white.svg"><img src="site/logos/geely-dark.svg" alt="Geely" width="67" height="36" /></picture>&nbsp;&nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/chery-white.svg"><img src="site/logos/chery-dark.svg" alt="Chery" width="79" height="30" /></picture>&nbsp;&nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/jetour-white.svg"><img src="site/logos/jetour-dark.svg" alt="Jetour" width="112" height="21" /></picture>&nbsp;&nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/baic-white.svg"><img src="site/logos/baic-dark.svg" alt="BAIC" width="96" height="25" /></picture>&nbsp;&nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/changan-white.svg"><img src="site/logos/changan-dark.svg" alt="Changan" width="130" height="13" /></picture>&nbsp;&nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/jac-white.svg"><img src="site/logos/jac-dark.svg" alt="JAC" width="45" height="40" /></picture>&nbsp;&nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/gac-white.svg"><img src="site/logos/gac-dark.svg" alt="GAC" width="106" height="23" /></picture>&nbsp;&nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/proton-white.svg"><img src="site/logos/proton-dark.svg" alt="Proton" width="54" height="40" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/logos/changan-white.svg"><img src="site/logos/changan-dark.svg" alt="Changan" width="130" height="13" /></picture>
 </p>
 
 Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have reported its car link working on the other cars in this list:
