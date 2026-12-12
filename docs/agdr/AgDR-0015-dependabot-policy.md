@@ -3,7 +3,7 @@
 **Ticket**: #10
 **Date**: 2026-12-08
 **Status**: accepted (PR for #10). It carries out the Dependabot plan of AgDR-0001.
-**Later change**: #109 raised compileSdk to 37 and ended the compileSdk limit. See "Change from #109".
+**Later change**: #109 raised compileSdk to 37 and ended the compileSdk limit. See "Change from #109". #144 raised compileSdk to API 37.1. See "Change from #144".
 
 ## Context
 
@@ -59,9 +59,19 @@ The app now compiles against API 37 (`compileSdk = 37`), so the compileSdk limit
 - API 37 deprecates `AudioManager.setBluetoothScoOn`. `AaMicCapture` keeps the call and suppresses that one warning. A different call can change which mic the car session gets, and that needs a test in a car.
 - For the next time: when an `androidx` release needs a compileSdk above 37, its Dependabot pull request fails CI. Raise compileSdk first, in its own pull request, as #109 did. Add an ignore rule only when the raise must wait, and name the condition that ends the rule.
 
+## Change from #144 (2026-12-12)
+
+The app now compiles against API 37.1: `compileSdk { version = release(37) { minorApiLevel = 1 } }` in `app/build.gradle.kts`.
+
+- Dependabot pull request #137 (Compose BOM 2026.12.00) caused this change. Six Compose 1.13.1 libraries need compileSdk 37.1 or later, and `checkGithubDebugAarMetadata` failed with 37.0.
+- CI installs `platforms;android-37.1` in place of `platforms;android-37.0`. "Change from #109" names `platforms;android-37.0`. That was correct from #109 until #144.
+- targetSdk stays 36, and minSdk stays 29. AGP, Gradle and Kotlin do not change.
+- This change follows the rule for the next time in "Change from #109": the compileSdk raise comes first, in its own pull request, and #137 rebases on it. No ignore rule is added.
+
 ## Artifacts
 
 - Issue #10 and its pull request
 - Issue #115, done on the #111 branch
 - Issue #109 and its pull request
+- Issue #144 and its pull request (#154)
 - `.github/dependabot.yml`, `.github/actions/setup-android/action.yml`, `app/build.gradle.kts`, `build.gradle.kts`
