@@ -19,12 +19,18 @@ on:
       - ".github/workflows/pages.yml"
       - "README.md"
       - "docs/logo.svg"
+      - "docs/guide.md"
+      - "docs/guide.ar.md"
+      - "docs/assets/**"
   pull_request:
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
       - "README.md"
       - "docs/logo.svg"
+      - "docs/guide.md"
+      - "docs/guide.ar.md"
+      - "docs/assets/**"
   release:
     types: [published]
   workflow_dispatch:

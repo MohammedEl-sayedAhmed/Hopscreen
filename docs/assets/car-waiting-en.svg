@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="Drawing of the car screen with Hopscreen's page: Start Android Auto on your phone. Open Android Auto, then tap the three-dot menu and Start head unit server." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<title>Drawing of the car screen with Hopscreen's page: Start Android Auto on your phone. Open Android Auto, then tap the three-dot menu and Start head unit server.</title>
+<rect x=".5" y=".5" width="959" height="429" rx="20" fill="#111214" stroke="#2a2b30"/>
+<rect x="120" y="32" width="720" height="340" rx="26" fill="#050506" stroke="#45464b" stroke-width="2"/>
+<rect x="136" y="48" width="688" height="308" rx="12" fill="#111214"/>
+<rect x="420" y="372" width="120" height="14" fill="#050506"/>
+<rect x="340" y="386" width="280" height="12" rx="6" fill="#050506" stroke="#45464b"/>
+<!-- Hopscreen's page: a tap sign, the title, the lead and the menu hint -->
+<circle cx="480" cy="100" r="26" fill="#f4f4f5"/>
+<circle cx="480" cy="100" r="6" fill="#111214"/>
+<circle cx="480" cy="100" r="13" fill="none" stroke="#111214" stroke-width="2.5"/>
+<text x="480" y="172" font-size="30" fill="#f4f4f5" text-anchor="middle" font-weight="600">Start Android Auto on your phone</text>
+<text x="480" y="208" font-size="17" fill="#a4a5aa" text-anchor="middle">Open Android Auto, then tap</text>
+<rect x="318" y="232" width="40" height="40" rx="8" fill="#18191c"/>
+<circle cx="338" cy="244" r="2.2" fill="#f4f4f5"/>
+<circle cx="338" cy="252" r="2.2" fill="#f4f4f5"/>
+<circle cx="338" cy="260" r="2.2" fill="#f4f4f5"/>
+<path d="M368 252 L392 252" fill="none" stroke="#86878d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M394 252 L382 257.5 L382 246.5Z" fill="#86878d"/>
+<rect x="402" y="232" width="240" height="40" rx="8" fill="#f4f4f5"/>
+<text x="522" y="258" font-size="17" fill="#111214" text-anchor="middle" font-weight="600">Start head unit server</text>
+<g transform="translate(429 305) scale(0.2292)"><path d="M48 12L58 50L48 44L38 50Z" fill="#86878d"/><path d="M48 44L58 50L48 74L38 50Z" fill="#86878d" opacity=".45"/><path d="M16 82h64" stroke="#86878d" stroke-width="6" stroke-linecap="round"/></g>
+<text x="456" y="322" font-size="15" fill="#86878d">Hopscreen</text>
+</svg>

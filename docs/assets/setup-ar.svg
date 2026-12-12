@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" width="960" height="690" role="img" aria-label="مخطط خطوات الإعداد الأربعة: اسمح بالإشعارات والموقع والميكروفون. فعّل وضع المطوّر في Android Auto. شغّل خادم Android Auto. اتصل بسيارتك. وبعدين الشاشة الرئيسية بتفتح." font-family="'Segoe UI','Noto Sans Arabic','Geeza Pro','Noto Naskh Arabic',Tahoma,Arial,sans-serif">
+<title>مخطط خطوات الإعداد الأربعة: اسمح بالإشعارات والموقع والميكروفون. فعّل وضع المطوّر في Android Auto. شغّل خادم Android Auto. اتصل بسيارتك. وبعدين الشاشة الرئيسية بتفتح.</title>
+<rect x=".5" y=".5" width="959" height="689" rx="20" fill="#111214" stroke="#2a2b30"/>
+<text x="920" y="58" font-size="24" fill="#f4f4f5" font-weight="600" direction="rtl">خطوات الإعداد الأربعة</text>
+<text x="674" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">التطبيق بيعرض</text>
+<text x="240" y="108" font-size="15" fill="#a4a5aa" text-anchor="middle" direction="rtl">إنت بتعمل</text>
+<!-- step 1 -->
+<circle cx="896" cy="162" r="16" fill="#f4f4f5"/>
+<text x="896" y="167.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">1</text>
+<rect x="488" y="124" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="674" y="155.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">اسمح بالإشعارات</text>
+<text x="674" y="179.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">والموقع والميكروفون</text>
+<path d="M484 162 L444 162" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M442 162 L454 156.5 L454 167.5Z" fill="#a4a5aa"/>
+<rect x="40" y="124" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="240" y="156" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">اضغط «السماح»</text>
+<text x="240" y="178.5" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">ووافق على كل إذن</text>
+<path d="M674 204 L674 224" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674 226 L668.5 214 L679.5 214Z" fill="#a4a5aa"/>
+<!-- step 2 -->
+<circle cx="896" cy="266" r="16" fill="#f4f4f5"/>
+<text x="896" y="271.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">2</text>
+<rect x="488" y="228" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="674" y="259.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">فعّل وضع المطوّر</text>
+<text x="674" y="283.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">في Android Auto</text>
+<path d="M484 266 L444 266" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M442 266 L454 260.5 L454 271.5Z" fill="#a4a5aa"/>
+<rect x="40" y="228" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="240" y="260" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">اضغط «افتح Android Auto» واضغط على</text>
+<text x="240" y="282.5" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">Version عشر مرات، وارجع اضغط «تم»</text>
+<path d="M674 308 L674 328" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674 330 L668.5 318 L679.5 318Z" fill="#a4a5aa"/>
+<!-- step 3 -->
+<circle cx="896" cy="370" r="16" fill="#f4f4f5"/>
+<text x="896" y="375.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">3</text>
+<rect x="488" y="332" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="674" y="375.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">شغّل خادم Android Auto</text>
+<path d="M484 370 L444 370" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M442 370 L454 364.5 L454 375.5Z" fill="#a4a5aa"/>
+<rect x="40" y="332" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="240" y="364" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">اضغط «افتح Android Auto» وافتح قايمة</text>
+<text x="240" y="386.5" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">التلات نقط واضغط Start head unit server</text>
+<path d="M674 412 L674 432" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674 434 L668.5 422 L679.5 422Z" fill="#a4a5aa"/>
+<!-- step 4 -->
+<circle cx="896" cy="474" r="16" fill="#f4f4f5"/>
+<text x="896" y="479.5" font-size="16" fill="#111214" text-anchor="middle" font-weight="700">4</text>
+<rect x="488" y="436" width="372" height="76" rx="14" fill="#18191c" stroke="#2a2b30"/>
+<text x="674" y="479.6" font-size="16" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">اتصل بسيارتك</text>
+<path d="M484 474 L444 474" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M442 474 L454 468.5 L454 479.5Z" fill="#a4a5aa"/>
+<rect x="40" y="436" width="400" height="76" rx="14" fill="#111214" stroke="#2a2b30"/>
+<text x="240" y="468" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">وصّل الكابل واختار Hopscreen و«دائمًا»</text>
+<text x="240" y="490.5" font-size="15" fill="#f4f4f5" text-anchor="middle" direction="rtl">أو اتصل من غير كابل</text>
+<!-- the end -->
+<path d="M674 516 L674 536" fill="none" stroke="#a4a5aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674 538 L668.5 526 L679.5 526Z" fill="#a4a5aa"/>
+<rect x="488" y="540" width="372" height="64" rx="14" fill="#f4f4f5" stroke="#f4f4f5"/>
+<text x="674" y="577.6" font-size="16" fill="#111214" text-anchor="middle" font-weight="600" direction="rtl">الإعداد خلص. الشاشة الرئيسية بتفتح.</text>
+<text x="920" y="650" font-size="14" fill="#a4a5aa" direction="rtl">التطبيق بينقل للخطوة اللي بعدها لوحده لما الخطوة تخلص.</text>
+</svg>

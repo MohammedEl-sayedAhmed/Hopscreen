@@ -112,7 +112,7 @@ need3 = "A USB data cable, or Wi-Fi turned on for wireless"
 
 [setup]
 title = "Install and set up"
-intro = "Install the APK first. The app then walks you through the rest the first time."
+intro = "Install the APK first. The app then walks you through the rest the first time. The <a href=\"{{guide_url}}\">user guide</a> shows every step with pictures."
 s0 = "Install the app"
 s0_text = "Open the downloaded APK. If Android asks, allow “Install unknown apps” for the app you opened it from (your browser or Files app), then tap Install."
 s0_old = "Have an earlier test build of Hopscreen on your phone? Uninstall it first. The first release is signed with a different key than test builds, so Android refuses to install it over them. Later updates install normally."

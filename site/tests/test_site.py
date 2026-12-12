@@ -1252,7 +1252,8 @@ class SiteTest(unittest.TestCase):
                 with self.subTest(event=event, source=source):
                     self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
             self.assertTrue(any(fnmatch.fnmatch(".github/workflows/pages.yml", p) for p in patterns))
-            for source in ("README.md", "docs/logo.svg"):  # the tests read these two from outside site/
+            # the tests read these from outside site/: the README, the logo, and the user guide with its pictures
+            for source in ("README.md", "docs/logo.svg", "docs/guide.md", "docs/guide.ar.md", "docs/assets/hero-en.png"):
                 with self.subTest(event=event, source=source):
                     self.assertTrue(any(fnmatch.fnmatch(source, p) for p in patterns))
         self.assertIn("\n  workflow_dispatch:\n", workflow)

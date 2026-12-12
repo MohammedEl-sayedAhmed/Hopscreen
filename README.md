@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="#download"><img src="docs/social-preview.png" alt="Hopscreen: your phone, on the big screen. Android Auto on CarbitLink and QDLink car screens." width="100%" /></a>
+  <a href="#download"><img src="docs/assets/hero-en.png" alt="Hopscreen: your phone, on the big screen. Android Auto on CarbitLink and QDLink car screens. A phone shows the app, and a car screen shows Starting Android Auto." width="100%" /></a>
 </p>
 
 <p align="center">
@@ -12,6 +12,17 @@ Website, in English and Arabic: <https://mohammedel-sayedahmed.github.io/Hopscre
 Hopscreen brings Android Auto to cars whose screen only supports CarbitLink (also called EasyConnection) or QDLink phone mirroring.
 
 The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly over Wi-Fi Direct. Touches on the car screen go back to Android Auto.
+
+## How to use
+
+1. [Download](#download) the app and install it.
+2. Do the four setup steps that the app shows.
+3. Plug the phone into the car, or tap Connect without a cable.
+
+The user guide shows every step with pictures:
+
+- [User guide in English](docs/guide.md)
+- [دليل الاستخدام بالعربي](docs/guide.ar.md)
 
 ## Screenshots
 
