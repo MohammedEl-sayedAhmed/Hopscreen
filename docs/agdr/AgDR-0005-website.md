@@ -2,7 +2,7 @@
 
 **Ticket**: #37
 **Date**: 2026-12-05
-**Status**: accepted (PR for #37)
+**Status**: accepted (PR for #37). Updated by [AgDR-0019](AgDR-0019-usage-counts-aptabase.md) (#162): the site sends page views and download clicks to Aptabase in the EU, and its CSP allows that one host.
 
 ## Context
 
@@ -57,6 +57,7 @@ How to show a third-party logo:
 - The owner must set Pages to use GitHub Actions (Settings, Pages) before the first deploy. Until then the workflow's deploy job fails and the build and test job still passes.
 - A release that a workflow publishes with the workflow's own token starts no workflow. A release workflow added later must also start the Pages workflow.
 - The site has no analytics, no cookies and no third-party requests. The privacy page is a stub; the privacy criterion of #37 is not met until the notice is written.
+  Updated by AgDR-0019: the site sends page views and download clicks to `https://eu.aptabase.com`, with `connect-src` for that host in the CSP. It still sets no cookie and stores nothing. A build without the key `SITE_COUNTS_KEY` leaves the script out.
 - Adding or renaming a build input needs a matching path in the workflow. A test checks that every file under `site/` is covered.
 
 ## Artifacts
