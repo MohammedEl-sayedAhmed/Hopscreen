@@ -149,8 +149,9 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 
 ### Download counts
 
-- `.github/scripts/repo_stats.py`, run once a day by `stats.yml`, reads the releases list through the REST API. It saves each `.apk` asset's `download_count` to `downloads.csv` on a `stats` branch.
+- `.github/scripts/repo_stats.py`, run once a day by `stats.yml`, reads the releases list through the REST API. It saves each asset's `download_count` to `downloads.csv` on a `stats` branch. The totals count the `.apk` files only, not `SHA256SUMS.txt`.
 - A download is not an install. The in-app updater downloads each new APK from the same address (AgDR-0012). The `install` event counts new installs.
+- Updated by #174: the same run also keeps clones, page views, referrers, stars and forks, as the Sedjem script does. GitHub keeps clones and views for 14 days only. To read them, the run needs a fine-grained token for this repository only, with "Administration: Read-only" access, in the `STATS_TOKEN` secret. The token can read the repository settings but cannot change anything. A run that cannot read the traffic saves the rest and then fails, so a lost day shows. Without the token, the downloads, stars and forks are still kept.
 
 ### Totals and the tested-cars list
 
@@ -177,7 +178,8 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 ## Artifacts
 
 - Ticket #162, and the v1.1.0 build tickets that follow it
-- Repository variables `USAGE_KEY_GITHUB` and `SITE_COUNTS_KEY`
+- Repository variables `USAGE_KEY_GITHUB` and `SITE_COUNTS_KEY`, and the repository secret `STATS_TOKEN`
+- `.github/scripts/repo_stats.py` and `.github/workflows/stats.yml` (#174)
 - Aptabase server source (`EventsController.cs`, `EventBody.cs`, `ResolveAppKeyAttribute.cs`): <https://github.com/aptabase/aptabase>
 - Aptabase privacy policy and DPA: <https://aptabase.com/legal/privacy>, <https://aptabase.com/legal/dpa>
-- To come: `docs/usage-counts.md`, the privacy page, `site/counts.js`, `.github/scripts/repo_stats.py`, `.github/workflows/stats.yml`, `tools/usage_totals.py`, `tools/car_names.toml`
+- To come: `docs/usage-counts.md`, the privacy page, `site/counts.js`, `tools/usage_totals.py`, `tools/car_names.toml`
