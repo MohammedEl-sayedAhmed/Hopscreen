@@ -76,9 +76,14 @@ class UsageCheckTest {
      * name of letters and digits, and only the crash handler fills it, from a class name of Hopscreen.
      */
     private val rawNeverSent = listOf(
-        "8f14e45fceea167a5a36dedd4bea2543", // HUID-like hex id
-        "550e8400-e29b-41d4-a716-446655440000", // CarUUID
-        "20231108153012", // ProjectID, a long number
+        "HU-7F3A9C21D4E5", // the HUID of a CarbitLink car
+        "8f14e45fceea167a5a36dedd4bea2543", // a QDLink ProjectID: 32 hex digits
+        "000000X00000001", // a QDLink CarUUID
+        "550e8400-e29b-41d4-a716-446655440000", // a UUID
+        "a1b2c3d4e5f6", // CarCodes.idHash: 12 hex digits of a SHA-256
+        "003/2CC/107#a1b2c3d4e5f6", // CarCodes.key
+        "SN0099887766", // a serial number
+        "0100 123 4567", // a phone number
         "LSVAU2180N2012345", // a VIN
         "Ahmed's Emgrand", // a car name that the driver typed
         "جيلي امجراند", // a name in another script
@@ -125,11 +130,18 @@ class UsageCheckTest {
 
     /** For each pattern of the tables, values that look close but break it. */
     private val badForPattern: Map<String, List<String>> = mapOf(
-        UsagePatterns.TEXT.pattern to listOf("LSV12345", "geely", "A".repeat(25), "+GEELY", " GEELY", "GEELY/EC7"),
-        UsagePatterns.CODE.pattern to listOf("abc", "123456789", "00-3", " 003"),
-        UsagePatterns.PROJECT.pattern to listOf("SS11-A1", "1234567890123", "ss11"),
-        UsagePatterns.VERSION.pattern to listOf("v2.0", "A".repeat(17), ".2", "2.0 ", "20231108153012"),
-        UsagePatterns.FRAME.pattern to listOf("Class.method(File.kt:1)", "x".repeat(121), "a b"),
+        UsagePatterns.TEXT.pattern to listOf(
+            "LSV12345", "geely", "A".repeat(25), "+GEELY", " GEELY", "GEELY/EC7", "0100 123 4567", "HU-7F3A9C21D4E5",
+            "A1B2C3D4E5F6", "HU7F3A9C21D4E5", "X7F3A9C21D4E5Z",
+        ),
+        UsagePatterns.CODE.pattern to listOf("abc", "123456789", "00-3", " 003", "7F3A9C21", "SN099887"),
+        UsagePatterns.PROJECT.pattern to listOf(
+            "SS11-A1", "1234567890123", "ss11", "A1B2C3D4E5F6", "SN0099887766", "HU7F3A9C21",
+        ),
+        UsagePatterns.VERSION.pattern to listOf("v2.0", "A".repeat(17), ".2", "2.0 ", "20231108153012", "HU-7F3A9C21D4E5"),
+        UsagePatterns.FRAME.pattern to listOf(
+            "Class.method(File.kt:1)", "x".repeat(121), "a b", "<init>", "Foo.<linit>", "Foo.<init>x",
+        ),
         UsagePatterns.MONTH.pattern to listOf("2026-13", "2026-00", "2026-1", "26-12", "2026-12-01"),
         UsagePatterns.WEEK.pattern to listOf("2026-W54", "2026-W00", "2026-W5", "2026W50", "2026-w50"),
         UsagePatterns.OS_VERSION.pattern to listOf("A14", "14.0.0.0.0.0", ".14"),

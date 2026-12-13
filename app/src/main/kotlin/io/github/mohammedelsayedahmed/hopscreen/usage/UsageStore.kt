@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -32,8 +33,9 @@ internal data class UsageState(
 )
 
 /**
- * `filesDir/usage.json`. A write goes to a temp file first and then replaces the file with a rename, so a crash in
- * the middle leaves the old file whole. A read takes each part with care: a part that is missing or broken, or an
+ * `filesDir/usage.json`. A write goes to a temp file first, forces it to the disk, and then replaces the file with a
+ * rename. So a crash or a power loss in the middle leaves the old file whole, and never an empty file that would
+ * count a second install. A read takes each part with care: a part that is missing or broken, or an
  * event that [checked] drops (one from an older version, say), is left out.
  */
 internal class UsageStore(private val file: File) {
@@ -79,7 +81,10 @@ internal class UsageStore(private val file: File) {
         })
         file.parentFile?.mkdirs()
         val temp = File(file.parentFile, file.name + ".tmp")
-        temp.writeText(json.toString())
+        FileOutputStream(temp).use { out ->
+            out.write(json.toString().toByteArray(Charsets.UTF_8))
+            out.fd.sync()
+        }
         Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 

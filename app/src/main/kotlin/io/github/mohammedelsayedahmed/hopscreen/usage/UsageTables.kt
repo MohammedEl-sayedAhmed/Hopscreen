@@ -22,13 +22,16 @@ internal sealed class Rule {
     }
 
     /**
-     * A text that matches [pattern] in full, or one of [words] (such as `none` and `other`). With [noLongNumber],
-     * the value must also hold no run of 5 or more digits, as [UsagePatterns.text] and [UsagePatterns.version] make it.
+     * A text that passes [check], or one of [words] (such as `none` and `other`). [check] is the test of the function
+     * in [UsagePatterns] that makes the value; [pattern] is its main pattern. By default [check] matches [pattern].
      */
-    class Shape(val pattern: Regex, vararg words: String, val noLongNumber: Boolean = false) : Rule() {
+    class Shape(
+        val pattern: Regex,
+        vararg words: String,
+        private val check: (String) -> Boolean = { pattern.matches(it) },
+    ) : Rule() {
         val words: List<String> = words.toList()
-        override fun accepts(value: Any?) = value is String && (value in words ||
-            (pattern.matches(value) && !(noLongNumber && UsagePatterns.LONG_NUMBER.containsMatchIn(value))))
+        override fun accepts(value: Any?) = value is String && (value in words || check(value))
     }
 }
 
@@ -82,8 +85,9 @@ internal object UsageTables {
     const val CAR_MONTH = "car_month"
 
     private val FLAG = Rule.Number(0, 1)
-    private val TEXT = Rule.Shape(UsagePatterns.TEXT, UsagePatterns.NONE, UsagePatterns.OTHER, noLongNumber = true)
-    private val CODE = Rule.Shape(UsagePatterns.CODE, UsagePatterns.NONE)
+    private val TEXT =
+        Rule.Shape(UsagePatterns.TEXT, UsagePatterns.NONE, UsagePatterns.OTHER, check = UsagePatterns::isText)
+    private val CODE = Rule.Shape(UsagePatterns.CODE, UsagePatterns.NONE, check = UsagePatterns::isCode)
     private val MONTH = Rule.Shape(UsagePatterns.MONTH)
 
     /** Calendar months since the install, as a range. */
@@ -157,11 +161,12 @@ internal object UsageTables {
         "maker_code" to CODE,
         "type_code" to CODE,
         "hu_code" to CODE,
-        "project" to Rule.Shape(UsagePatterns.PROJECT, UsagePatterns.NONE),
+        "project" to Rule.Shape(UsagePatterns.PROJECT, UsagePatterns.NONE, check = UsagePatterns::isProject),
         "brand_text" to TEXT,
         "model_text" to TEXT,
         "hu_name" to TEXT,
-        "car_sw" to Rule.Shape(UsagePatterns.VERSION, UsagePatterns.NONE, UsagePatterns.OTHER, noLongNumber = true),
+        "car_sw" to
+            Rule.Shape(UsagePatterns.VERSION, UsagePatterns.NONE, UsagePatterns.OTHER, check = UsagePatterns::isVersion),
         "cable" to FLAG,
         "wireless" to FLAG,
         "sessions" to Rule.OneOf("1", "2-5", "6-20", "21+"),

@@ -29,7 +29,32 @@ class UsagePatternsTest {
         assertEquals(other, UsagePatterns.text("12345"))
         assertEquals(other, UsagePatterns.text("LSV12345AB"))
         assertEquals(other, UsagePatterns.text("SN 0123456789"))
-        assertEquals("AB1234 5678", UsagePatterns.text("ab1234 5678"))
+        assertEquals("AB1234 56", UsagePatterns.text("ab1234 56"))
+    }
+
+    @Test
+    fun `a phone number with separators becomes other`() {
+        assertEquals(other, UsagePatterns.text("0100 123 4567"))
+        assertEquals(other, UsagePatterns.text("010-0123-4567"))
+        assertEquals(other, UsagePatterns.text("100.123.45"))
+        assertEquals(other, UsagePatterns.text("2 0 1 0 0 1 2"))
+        assertEquals("1.5T 2024", UsagePatterns.text("1.5t 2024"))
+        assertEquals("GS8 2.0T", UsagePatterns.text("GS8 2.0T"))
+        assertEquals("123 456", UsagePatterns.text("123 456"))
+    }
+
+    @Test
+    fun `a word of hex digits with digits and letters becomes other`() {
+        assertEquals(other, UsagePatterns.text("HU-7F3A9C21D4E5"))
+        assertEquals(other, UsagePatterns.text("a1b2c3d4e5f6"))
+        assertEquals(other, UsagePatterns.text("CAR 7F3A9C21"))
+        assertEquals(other, UsagePatterns.text("HU7F3A9C21D4E5"))
+        assertEquals(other, UsagePatterns.text("X7F3A9C21D4E5Z"))
+        assertEquals(other, UsagePatterns.text("CAR7F3A9C21"))
+        assertEquals("M2102J20SG", UsagePatterns.text("M2102J20SG"))
+        assertEquals("CS75PLUS", UsagePatterns.text("cs75plus"))
+        assertEquals("TIGGO 7 PRO", UsagePatterns.text("Tiggo 7 Pro"))
+        assertEquals("7F3A9C2", UsagePatterns.text("7f3a9c2"))
     }
 
     @Test
@@ -59,15 +84,22 @@ class UsagePatternsTest {
     @Test
     fun `codes pass their patterns or become none`() {
         assertEquals("003", UsagePatterns.code(" 003 "))
-        assertEquals("ABCD1234", UsagePatterns.code("ABCD1234"))
+        assertEquals("ABCG1234", UsagePatterns.code("ABCG1234"))
+        assertEquals(none, UsagePatterns.code("ABCD1234"))
+        assertEquals(none, UsagePatterns.code("7F3A9C21"))
+        assertEquals(none, UsagePatterns.code("SN099887"))
+        assertEquals("2CC", UsagePatterns.code("2CC"))
         assertEquals(none, UsagePatterns.code("ABCD12345"))
         assertEquals(none, UsagePatterns.code("abc"))
         assertEquals(none, UsagePatterns.code("00-3"))
         assertEquals(none, UsagePatterns.code(""))
         assertEquals(none, UsagePatterns.code(null))
         assertEquals("SS11", UsagePatterns.project("SS11"))
-        assertEquals("ABCDEF123456", UsagePatterns.project("ABCDEF123456"))
-        assertEquals(none, UsagePatterns.project("ABCDEF1234567"))
+        assertEquals("ABCDEFGH1234", UsagePatterns.project("ABCDEFGH1234"))
+        assertEquals(none, UsagePatterns.project("ABCDEFGH12345"))
+        assertEquals(none, UsagePatterns.project("A1B2C3D4E5F6"))
+        assertEquals(none, UsagePatterns.project("HU7F3A9C21"))
+        assertEquals(none, UsagePatterns.project("SN0099887766"))
         assertEquals(none, UsagePatterns.project("SS11-A1"))
         assertEquals(none, UsagePatterns.project(null))
     }
@@ -85,6 +117,22 @@ class UsagePatternsTest {
         assertEquals(other, UsagePatterns.version("2.0 BETA"))
         assertEquals(other, UsagePatterns.version("20231108153012"))
         assertEquals("2023.11.08", UsagePatterns.version("2023.11.08"))
+        assertEquals(other, UsagePatterns.version("HU-7F3A9C21D4E5"))
+        assertEquals(other, UsagePatterns.version("V2.0-7F3A9C21"))
+        assertEquals(other, UsagePatterns.version("V2.0G7F3A9C21Z"))
+        assertEquals("V2.0-7F3A9C2", UsagePatterns.version("V2.0-7F3A9C2"))
+    }
+
+    @Test
+    fun `a frame takes a method, a constructor and a static initializer`() {
+        for (good in listOf("link.CarSession.start", "link.CarSession.<init>", "usage.Usage.<clinit>", "Foo\$bar\$1.invoke")) {
+            assertEquals(good, true, UsagePatterns.FRAME.matches(good))
+        }
+        for (bad in listOf("<init>", "Foo.<linit>", "Foo.<init>x", "Foo.<init>.bar", "x".repeat(121), "Foo.bar(Foo.kt:1)")) {
+            assertEquals(bad, false, UsagePatterns.FRAME.matches(bad))
+        }
+        assertEquals(true, UsagePatterns.FRAME.matches("x".repeat(113) + ".<init>"))
+        assertEquals(false, UsagePatterns.FRAME.matches("x".repeat(114) + ".<init>"))
     }
 
     @Test

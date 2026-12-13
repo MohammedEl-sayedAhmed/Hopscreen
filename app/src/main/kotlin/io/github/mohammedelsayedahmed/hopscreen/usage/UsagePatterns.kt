@@ -4,8 +4,8 @@ import java.util.Locale
 
 /**
  * The patterns of docs/agdr/AgDR-0019-usage-counts-aptabase.md. A text from the car or the phone leaves only after
- * one of these functions: a value that does not fit becomes `none` or `other`, so a serial number, a long number or
- * a name in another script never leaves the phone.
+ * one of these functions: a value that does not fit becomes `none` or `other`, so a serial number, a phone number, a
+ * hex ID or a name in another script never leaves the phone.
  */
 internal object UsagePatterns {
 
@@ -18,8 +18,21 @@ internal object UsagePatterns {
     /** A text after [text]: upper case Latin letters, digits, space, plus, dot and hyphen, at most 24 characters. */
     val TEXT = Regex("[A-Z0-9][A-Z0-9 +.-]{0,23}")
 
-    /** A run of 5 or more digits, such as a serial number or a phone number. [TEXT] and [VERSION] must not hold one. */
+    /** A run of 5 or more digits, such as a serial number. No value of these patterns may hold one, except [FRAME]. */
     val LONG_NUMBER = Regex("[0-9]{5}")
+
+    /**
+     * 7 or more digits that only spaces, dots, hyphens or plus signs split, such as the phone number `0100 123 4567`.
+     * [TEXT] must not hold one.
+     */
+    val PHONE_NUMBER = Regex("[0-9](?:[ +.-]*[0-9]){6,}")
+
+    /**
+     * 8 or more hex digits in a row with at least one digit and one letter A-F, such as the `HUID` `7F3A9C21D4E5` or a
+     * hash. It is found anywhere, also with letters before or after it (`HU7F3A9C21D4E5`). No value of these patterns
+     * may hold one, except [FRAME].
+     */
+    val HEX_ID = Regex("(?=[0-9A-F]*[0-9])(?=[0-9A-F]*[A-F])[0-9A-F]{8,}")
 
     /** A QDLink code: `CarFactory`, `CarType` or `HUFactory`. */
     val CODE = Regex("[0-9A-Z]{1,8}")
@@ -30,8 +43,11 @@ internal object UsagePatterns {
     /** The car software version from QDLink `CAR_INFO`. */
     val VERSION = Regex("[0-9A-Z][0-9A-Z.-]{0,15}")
 
-    /** The top frame of a crash in Hopscreen's own code, as `Class.method`, without the package prefix. */
-    val FRAME = Regex("[A-Za-z0-9_.$]{1,120}")
+    /**
+     * The top frame of a crash in Hopscreen's own code, as `Class.method`, without the package prefix. A constructor
+     * ends in `.<init>`, and a static initializer in `.<clinit>`.
+     */
+    val FRAME = Regex("(?=.{1,120}$)[A-Za-z0-9_.$]+(\\.<(cl)?init>)?")
 
     /** A calendar month, such as `2026-12`. */
     val MONTH = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
@@ -62,7 +78,8 @@ internal object UsagePatterns {
     /**
      * A free text from the car or the phone, such as the CarbitLink `carBrand`, made safe to send. The text is
      * trimmed, made upper case and its runs of spaces become one space. Then it must match [TEXT] and hold no
-     * [LONG_NUMBER]. An empty text becomes [NONE]; any other text that fails becomes [OTHER].
+     * [LONG_NUMBER], no [PHONE_NUMBER] and no [HEX_ID]. An empty text becomes [NONE]; any other text that fails
+     * becomes [OTHER].
      */
     fun text(raw: String?): String {
         val text = raw.orEmpty().trim().uppercase(Locale.ROOT).replace(SPACES, " ")
@@ -74,24 +91,40 @@ internal object UsagePatterns {
     }
 
     /** True when [value] is a text that [text] lets through as it is. */
-    fun isText(value: String): Boolean = TEXT.matches(value) && !LONG_NUMBER.containsMatchIn(value)
+    fun isText(value: String): Boolean = TEXT.matches(value) && !LONG_NUMBER.containsMatchIn(value) &&
+        !PHONE_NUMBER.containsMatchIn(value) && !HEX_ID.containsMatchIn(value)
 
-    /** A QDLink code, trimmed, or [NONE] when it fails [CODE]. The case does not change. */
-    fun code(raw: String?): String = raw?.trim()?.takeIf { CODE.matches(it) } ?: NONE
+    /** True when [value] is a code that [code] lets through. */
+    fun isCode(value: String): Boolean =
+        CODE.matches(value) && !LONG_NUMBER.containsMatchIn(value) && !HEX_ID.containsMatchIn(value)
 
-    /** A project base, trimmed, or [NONE] when it fails [PROJECT]. */
-    fun project(raw: String?): String = raw?.trim()?.takeIf { PROJECT.matches(it) } ?: NONE
+    /** True when [value] is a project base that [project] lets through. */
+    fun isProject(value: String): Boolean =
+        PROJECT.matches(value) && !LONG_NUMBER.containsMatchIn(value) && !HEX_ID.containsMatchIn(value)
+
+    /** True when [value] is a car software version that [version] lets through. */
+    fun isVersion(value: String): Boolean =
+        VERSION.matches(value) && !LONG_NUMBER.containsMatchIn(value) && !HEX_ID.containsMatchIn(value)
+
+    /**
+     * A QDLink code, trimmed, or [NONE] when it fails [CODE] or holds a [LONG_NUMBER] or a [HEX_ID]. The case does
+     * not change.
+     */
+    fun code(raw: String?): String = raw?.trim()?.takeIf(::isCode) ?: NONE
+
+    /** A project base, trimmed, or [NONE] when it fails [PROJECT] or holds a [LONG_NUMBER] or a [HEX_ID]. */
+    fun project(raw: String?): String = raw?.trim()?.takeIf(::isProject) ?: NONE
 
     /**
      * A car software version, trimmed. An empty one becomes [NONE]. One that fails [VERSION], or holds a
-     * [LONG_NUMBER], becomes [OTHER]: AgDR-0019 turns a long number from the car into `other`, and [VERSION] alone
-     * would let an ID of 16 digits through.
+     * [LONG_NUMBER] or a [HEX_ID], becomes [OTHER]: AgDR-0019 turns a long number from the car into `other`, and
+     * [VERSION] alone would let an ID of 16 digits through.
      */
     fun version(raw: String?): String {
         val text = raw.orEmpty().trim()
         return when {
             text.isEmpty() -> NONE
-            VERSION.matches(text) && !LONG_NUMBER.containsMatchIn(text) -> text
+            isVersion(text) -> text
             else -> OTHER
         }
     }
