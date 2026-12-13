@@ -51,6 +51,16 @@ class UsageFlushTest {
     }
 
     @Test
+    fun `the switch turned off during a send stops the next batch and deletes the queue`() {
+        val e = engine(60)
+        var requests = 0
+        assertFalse(e.flush { requests++; allowed = false; Outcome.SENT })
+        assertEquals(1, requests)
+        assertTrue(e.state.queue.isEmpty())
+        assertTrue(UsageStore(file).read().queue.isEmpty())
+    }
+
+    @Test
     fun `a session that starts between two requests stops the rest`() {
         val e = engine(30)
         var requests = 0

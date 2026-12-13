@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing of the app leaves the phone: no cloud backup and no transfer to a new phone (#114, AgDR-0017).
+<!-- No file of the app leaves the phone by backup: no cloud backup and no transfer to a new phone (#114, AgDR-0017).
      allowBackup="false" stops the cloud backup but not the phone-to-phone transfer on Android 12 and later,
      so every domain is excluded here. DataExtractionRulesTest checks this file. -->
 <data-extraction-rules>

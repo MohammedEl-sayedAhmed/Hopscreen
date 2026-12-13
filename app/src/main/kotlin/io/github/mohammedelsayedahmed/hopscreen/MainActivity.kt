@@ -33,6 +33,7 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.HomeScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.NearbyCarsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SettingsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SetupScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.UsageNotice
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
@@ -102,6 +103,8 @@ class MainActivity : ComponentActivity() {
                     Screen.ABOUT -> AboutScreen(onBack = back)
                     Screen.NEARBY -> NearbyCarsScreen(onBack = back, onConnecting = { screen = Screen.HOME })
                 }
+                // The first-start notice of the usage counts, over any screen, never during a car session (#166).
+                UsageNotice()
             }
         }
     }

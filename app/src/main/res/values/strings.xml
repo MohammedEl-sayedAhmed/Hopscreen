@@ -225,4 +225,14 @@
         <item quantity="one">%1$d more tap to open Developer tools</item>
         <item quantity="other">%1$d more taps to open Developer tools</item>
     </plurals>
+    <!-- The usage counts (AgDR-0019, #166): the first-start notice and the Settings switch. -->
+    <string name="usage_notice_title">Help improve Hopscreen</string>
+    <string name="usage_notice_text">Hopscreen sends a few anonymous counts a month, such as your phone and car models. No location and no ID. You can turn this off at any time in Settings, Privacy.</string>
+    <string name="usage_notice_details_show">Details</string>
+    <string name="usage_notice_details_hide">Less</string>
+    <string name="usage_notice_details">Your phone: the maker, the model and the chip maker, the Android, Android&#160;Auto and Hopscreen versions, and the language. Your car: the make and model, the screen-unit name and codes, the car software version, the screen size, and the links that worked. Your settings: picture, frame rate, sound and updates, whether the car may get your location, and how many car profiles you have. Each week: days and minutes of use, the sessions that worked or failed, the time to the first picture, reconnects, crashes, log shares and update installs. After a crash: the kind of error, the place in Hopscreen\'s code, and whether a car session was on. Where: Aptabase, in the EU, for up to 5 years. The privacy notice lists each value.</string>
+    <string name="usage_notice_privacy">Privacy notice</string>
+    <string name="usage_notice_ok">OK</string>
+    <string name="settings_usage_counts">Send anonymous usage counts</string>
+    <string name="settings_usage_counts_body">A few anonymous counts a month, such as your phone and car models. No location and no ID.</string>
 </resources>

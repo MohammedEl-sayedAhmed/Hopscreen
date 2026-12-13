@@ -135,9 +135,11 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 ### Notice and switch
 
 - One dialog at app start, shown once, to new installs and to installs that update to v1.1.0. It does not open during a car session.
-- The dialog holds the switch "Send anonymous usage counts", on, and a "Details" part. It closes only with "OK". Counting starts after "OK".
-- "Details" names each kind of value that leaves, including the phone model, the car's make and model, the screen-unit name and the car software version.
-- The switch also sits in Settings, group "Privacy". Off deletes the queue and the week counts, and cancels the job. It keeps the install day, so a later switch-on counts no second install.
+- The dialog holds a short text, a "Details" part, a link to the privacy page and one button, "OK". The short text says that the counts are on and that the user can turn them off in Settings, Privacy. The dialog closes only with "OK". Counting starts after "OK".
+- "Details" names the groups of values that leave, including the phone model, the car's make and model, the screen-unit name and the car software version. It ends with "The privacy notice lists each value." The privacy page lists each value before the release that shows the notice (#173).
+- Change on 2026-12-13 (#166): this record first said that "Details" names each kind of value. The review found that the approved text left out about 15 values, such as app starts, "not responding" pages and the link type. The owner compared a full list in "Details" with groups plus a list on the privacy page, and picked the groups.
+- The switch "Send anonymous usage counts" sits in Settings, group "Privacy". Off deletes the queue and the week counts, and cancels the job. It keeps the install day, so a later switch-on counts no second install.
+- Change on 2026-12-13 (#166): the first design put the switch on the dialog too. The owner compared three forms on the emulator mock-ups: the switch on the dialog, "Allow" and "Don't allow" buttons, and "OK" only. The owner picked "OK" only. The counts stay on by default after the notice, as this record decides. The design had listed "the switch sits on the notice itself" as one thing that lowers the ePrivacy risk; the text on the notice that names the Settings switch takes its place, and the risk is somewhat higher.
 - The Arabic texts follow AgDR-0016 (bidi isolates).
 
 ### Website
@@ -182,6 +184,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - `.github/scripts/repo_stats.py` and `.github/workflows/stats.yml` (#174)
 - The `usage` package in `src/main`: the event tables, `checked()`, `usage.json` and the month and week logic (#164)
 - The sender, job 3602, the build keys (`usageKeyGithub`, `usageKeyPlay`, `usageTestKey`) and the key check in `build-apk.yml` (#165)
+- The first-start notice (`ui/UsageNotice.kt`) and the switch in Settings, Privacy (#166)
 - Aptabase server source (`EventsController.cs`, `EventBody.cs`, `ResolveAppKeyAttribute.cs`): <https://github.com/aptabase/aptabase>
 - Aptabase privacy policy and DPA: <https://aptabase.com/legal/privacy>, <https://aptabase.com/legal/dpa>
 - To come: `docs/usage-counts.md`, the privacy page, `site/counts.js`, `tools/usage_totals.py`, `tools/car_names.toml`

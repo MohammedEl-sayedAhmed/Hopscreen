@@ -97,12 +97,13 @@ fun rememberServerRunning(): Boolean {
 }
 
 @Composable
-private fun rememberConnection(): ConnectionSnapshot {
+internal fun rememberConnection(): ConnectionSnapshot {
     var snapshot by remember { mutableStateOf(ConnectionStateHolder.snapshot) }
     DisposableEffect(Unit) {
         val main = Handler(Looper.getMainLooper())
         val listener: (ConnectionSnapshot) -> Unit = { s -> main.post { snapshot = s } }
         ConnectionStateHolder.addListener(listener)
+        snapshot = ConnectionStateHolder.snapshot // a change before the listener started
         onDispose { ConnectionStateHolder.removeListener(listener) }
     }
     return snapshot
