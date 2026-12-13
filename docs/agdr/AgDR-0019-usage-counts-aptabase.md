@@ -25,7 +25,7 @@
 
 | Option | For | Against |
 |--------|-----|---------|
-| Aptabase Kotlin SDK (`com.github.aptabase:aptabase-kotlin:0.1.0`, MIT) | About 10 lines to call. | No queue and no retry: a failed post is lost. It stamps each event when the app calls it, so the server refuses a late weekly event. It gives no place for an allow-list check. One session id for the whole process links the events of one run. It is on JitPack only, and it puts `androidx.test:monitor` in the release classpath. |
+| Aptabase Kotlin SDK (`com.github.aptabase:aptabase-kotlin:0.1.0`, MIT) | About 10 lines to call. | No queue and no retry: a failed post is lost. It stamps each event when the app calls it, so the server refuses a late weekly event. It gives no place for an allow-list check. One session id, kept until 1 hour without an event, links the events of one run. It is on JitPack only, and it puts `androidx.test:monitor` in the release classpath. |
 | **Our own sender in `src/main`** | A queue on the phone, and a retry. A timestamp at send time. One check, `checked()`, is the only path to the network. No new dependency. | About 400 lines of Kotlin with tests (estimate). It must follow Aptabase's `v0` API. |
 
 The design also said "the SDK always sends the phone model". The owner now wants the phone model (see "Values that the owner added"), so that point no longer counts. The other points still decide.
@@ -58,7 +58,7 @@ The design also said "the SDK always sends the phone model". The owner now wants
 |--------|-----|---------|
 | A. A fixed list of models in the app | The lowest risk. | It names only cars that the app already knows: one car today. |
 | B. The QDLink codes and the project base | Low risk. Every car of one model sends the same codes. | A CarbitLink car gives only its make. |
-| **C. B, plus the CarbitLink brand and model text after a strict pattern** (the owner's pick) | It names QDLink and CarbitLink cars. Most cars that owners reported are CarbitLink cars. | The car wrote the text, so the risk is higher than B. |
+| **C. B, plus the CarbitLink `carBrand` and `carModel` texts after a strict pattern** (the owner's pick) | It names QDLink and CarbitLink cars. Most cars that owners reported are CarbitLink cars. | The car wrote the text, so the risk is higher than B. |
 
 ### The public list of tested cars (pick N2)
 
@@ -83,7 +83,7 @@ The app sends five events. Each value is a whole number, a value from a fixed li
 | `active_month` | The first run in a calendar month (UTC) | Months since install, flavor, release or preview, update settings, phone maker and model, chip maker, Android Auto version, audio route, picture settings with the custom size, Android Auto picture size, frame-rate setting, encoder maker class, the location setting, and the number of car profiles |
 | `week_summary` | The first run after an ISO week (UTC) that had counts | Days used, starts, sessions by link and by protocol, sessions with a picture, minutes, sessions with a low frame rate, time to the first picture in ranges, link failures, reconnects, "not found" searches, "not responding" pages, crashes, ANRs, log shares and uploads, update installs |
 | `crash` | The next start after a crash, at most 3 a week | Exception type from a fixed list, the top frame in Hopscreen's own code, its line, the thread kind, and whether a car session was active |
-| `car_month` | The first run after a month ended, one event for each car, at most 5 | Protocol, make from a fixed list, the QDLink codes and project base, the CarbitLink brand and model text, the screen-unit name, the car software version, links that worked, a range of sessions, the best result, and the screen size |
+| `car_month` | The first run after a month ended, one event for each car, at most 5 | Protocol, make from a fixed list, the QDLink codes and project base, the CarbitLink `carBrand` and `carModel` texts, the screen-unit name, the car software version, links that worked, a range of sessions, the best result, and the screen size |
 
 Fields of every event: `osName` `Android`, `osVersion`, `locale`, `appVersion`, `engineName` `android-sdk`, `engineVersion` (the SDK level), `sdkVersion` `hopscreen-usage@1`, and `isDebug`. The app sends no `appBuildNumber`.
 
@@ -107,9 +107,10 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 `checked()` has no field for these values, so they never leave the phone:
 
 - The car's IDs: `HUID`, `CarUUID`, `ProjectID`, and the hash in `CarCodes.key`. The car's own name field (`CarName`). USB accessory strings.
+- `CarCodes.ownName`. In the code it holds the CarbitLink `carBrand` and `carModel` and also the QDLink `CarName`. The sender reads `carBrand` and `carModel` from the CarbitLink client info, each through the text pattern.
 - Location, speed, heading, altitude and time zone.
 - App names, media titles, navigation targets, contacts, call data, or anything that Android Auto shows.
-- Exception messages, stack traces and log lines.
+- Exception messages, full stack traces and log lines. The `crash` event holds only the top frame in Hopscreen's own code and its line.
 - The time or length of one session. Only week totals leave the phone.
 
 ### Sending
@@ -119,7 +120,8 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - Job id 3602 is one-shot, not persisted, and needs a network that is not roaming. Its backoff is 1 hour, exponential.
 - The job sends nothing while `isCarSessionActive` is true. That rule moves from `src/github` to `src/main`, so both flavors use it.
 - One request holds at most 25 events. Timeout 10 seconds. The sender follows no redirect.
-- Each event gets its `timestamp` and a new numeric `sessionId` at send time.
+- Each event gets its `timestamp` and a new numeric `sessionId` at send time. Aptabase reads a numeric id as the seconds since 1970 times 100,000,000, plus a random part below 100,000,000. It refuses an id that starts more than 7 days ago or more than 10 minutes ahead (`EventBody.ValidateNumericSessionId`).
+- In a batch, the server answers 200 with `{}` and no `error` for an event that it refuses (`EventsController.cs`). The sender cannot see that refusal, so a unit test pins the form of each event field.
 - HTTP 200 without `error`: sent. HTTP 200 with `error`, or another 4xx: dropped, because a resend changes nothing. No answer, 408, 429 or 5xx: kept for the retry.
 - The queue holds at most 100 events. The oldest event goes first. The queue and the counts are in `filesDir/usage.json`, written through a temp file and a rename. Backup already excludes every file.
 
@@ -143,6 +145,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - `site/counts.js` is a port of Sedjem's script. It sends `page_view` and `download` events with fixed values. It sets no cookie and stores nothing. It sends nothing with Do Not Track or Global Privacy Control, in an automated browser, or on another host.
 - `pages.yml` passes `vars.SITE_COUNTS_KEY` to `build.py --counts-key`. Without a key, `build.py` leaves the script out, so a pull-request build sends nothing.
 - The CSP of `base.html` and `404.html` adds `connect-src https://eu.aptabase.com`.
+- `site/tests/test_site.py` refuses `fetch(`, `sendBeacon` and any `https://` address in a script, and any `http` in the CSP. The website build ticket changes those tests to allow `https://eu.aptabase.com` only, and nothing else.
 
 ### Download counts
 
@@ -163,13 +166,13 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - **Article 5(3) risk.** Notice and opt-out fit the GDPR basis of legitimate interest (Article 6(1)(f)). They do not meet a strict reading of ePrivacy Article 5(3) in a state without an audience-measurement exemption. The owner decided "on by default" and carries this risk. A change to opt-in is one default value.
 - **The added values make an install easier to single out.** The phone model, the screen-unit name, the car software version and the custom size can each be rare. Aptabase adds the country from the IP address. So while Hopscreen has few installs, one row of the owner's export can be one install. No row holds a name or an ID. The exports stay off the repository and off public pages. The privacy page and `docs/usage-counts.md` list each of these values.
 - **Free text from the car.** No log sample shows yet what CarbitLink cars send as `HUName`, or whether a driver can change it. Our test car (QDLink) sends `Version` "2.0" and an empty `PlatformVersion`. The patterns turn a long number or a name in another script into `other`. Look at the real values in the first monthly export.
-- **False events.** Anyone can send events with the public key. The totals skip events that the app could not send, and the owner names each public car by hand. The owner can lock the Aptabase app and use a new key in the next release.
-- **Allowance.** An install with one car sends about 8 events a month. The 20,000 events of the free plan, shared with Sedjem and the website, cover about 2,000 such installs. Above the limit, Aptabase stops recording.
+- **False events.** Anyone can send events with the public key. The totals skip events that the app could not send, and the owner names each public car by hand. The owner can delete the Aptabase app and use a new app and key in the next release. For an unknown key, the server answers 200 with `error` and drops the events (`ResolveAppKeyAttribute.cs`).
+- **Allowance.** An install with one car sends about 8 events a month. The 20,000 events of the free plan, shared with Sedjem and the website, cover about 2,000 such installs (estimate). The limit is for the whole account, so an overrun also affects Sedjem. In the server source, the first month over the limit hides the dashboard and keeps the events. The server drops events at 120% of the limit, or in a second month in a row over it (`OveruseRules`, `AccountLock.cs`). This is not verified for the hosted service.
 - **Retention.** Aptabase keeps events for up to 5 years. The privacy page says so.
 - No new library and no new permission. The `play` build sends nothing in v1.1.0.
-- Code comments that become false change in the same pull requests: `CrashMarker.kt`, `HopscreenApplication.kt`, `DeveloperToolsScreen.kt` and `NoPublicCopyTest.kt`.
+- Code comments that become false change in the same pull requests: `CrashMarker.kt`, `HopscreenApplication.kt`, and the first comment of `data_extraction_rules.xml` ("Nothing of the app leaves the phone").
 - A test compares `docs/usage-counts.md` with the tables in the code, in both directions.
-- **Rollback.** Build a release without `usageKeyGithub`: it sends nothing and shows no switch. The owner can lock the Aptabase app, so installed versions drop their events. Remove `SITE_COUNTS_KEY` to stop the website counts.
+- **Rollback.** Build a release without `usageKeyGithub`: it sends nothing and shows no switch. To stop installed versions, the owner deletes the Aptabase app. The server then answers 200 with `error`, and the sender drops each batch. Remove `SITE_COUNTS_KEY` to stop the website counts.
 
 ## Artifacts
 

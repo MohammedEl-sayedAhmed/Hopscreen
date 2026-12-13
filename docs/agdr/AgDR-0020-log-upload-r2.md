@@ -16,7 +16,8 @@
   - N4: "Always send" turns the switch on at once, with no dialog.
   - N5: automatic uploads may use any network.
   - N6: the app shows the upload code after a send. This changes the round-1 pick, which showed "Sent" only.
-- `LogMasker` hides IDs, names and addresses. The masked zip is still personal data: it keeps the phone model, the car make and model, the time zone, the time of each session, and the app's own logcat lines.
+- `LogMasker` hides the VIN, `CarUUID`, `PhoneUUID`, serial numbers, MAC addresses, the phone's own name, phone numbers, e-mail addresses, and Wi-Fi names and passwords.
+- The masked zip is still personal data. It keeps the car's `ProjectID` (which can identify one car, `docs/protocol.md`), the car's `CarName`, the IP addresses on the car link, the phone maker and model, the car make and model, the time zone, the time of each session, and the app's own logcat lines.
 - The log folder holds at most 64 MiB, in files of 4 MiB.
 
 ## Options Considered
@@ -69,6 +70,7 @@ Rules:
 ### What goes, and how
 
 - The masked copies of the log files that changed since the last upload, and `metadata.json`. At most 25 MiB. Above that, the newest files go first.
+- Before the first upload, `LogMasker` also hides `ProjectID`. Then the upload holds no value that AgDR-0019 calls a car ID. `CarName` and the car-link IP addresses stay, and the privacy page says so.
 - Job id 3603 is one-shot, not persisted, with a 1-hour backoff. It needs a network of any type, for "Send" and for automatic uploads.
 - The job waits while a car session is active. A waiting upload ends after 3 days.
 
@@ -94,9 +96,10 @@ Rules:
 - **Where the data passes.** The Worker runs in the Cloudflare location nearest the user, which can be outside the EU. Only the stored object has the EU guarantee. EU-only processing needs Cloudflare's Regional Services, a paid add-on (not verified).
 - **Setup facts to check (not verified).** R2 may ask for a payment method before the free tier works. The lifecycle rule docs do not mention jurisdiction buckets. The Free plan gives 10 ms of CPU time for one request. The build ticket for the server tests each of these. A bucket's jurisdiction cannot change after the bucket exists.
 - **A lifecycle rule acts within about 24 hours** of expiry, so an upload can live 31 days.
-- **Abuse.** The rate limit binding counts for each Cloudflare location, and its count is approximate. The daily cap is the hard limit. With 300 MiB a day for 30 days, the bucket stays below 9 GiB, inside the free 10 GB-month. Above the cap, the app offers the share sheet.
+- **Abuse.** The rate limit binding counts for each Cloudflare location, and its count is approximate. The daily cap is the hard limit. With 300 MiB a day for 31 days, the bucket holds about 9 GiB, inside the free 10 GB-month. Above the cap, the app offers the share sheet.
 - **The masker can miss something.** Then personal data reaches the owner. The user allowed the upload, the upload has no name, and the server deletes it after 30 days. The owner works on a local copy and deletes it when the issue closes.
 - **One more service.** The owner makes the Cloudflare account, turns on R2, makes the EU bucket and its lifecycle rule, and deploys the Worker. The owner also makes the project mail address that the privacy page names.
+- Code comments that become false change in the same pull requests: `DeveloperToolsScreen.kt`, `NoPublicCopyTest.kt` ("Send logs is the one way out"), and the first comment of `data_extraction_rules.xml`.
 - **Google Play (#21).** The Data safety form must declare crash logs and diagnostics as collected and optional. Deletion: by the upload code, and after 30 days in any case.
 - **Rollback.** Build without the address, or delete the Worker route. The app then offers the share sheet only.
 
@@ -106,4 +109,7 @@ Rules:
 - Cloudflare R2 data location (jurisdictions): <https://developers.cloudflare.com/r2/reference/data-location/>
 - Cloudflare R2 object lifecycles: <https://developers.cloudflare.com/r2/buckets/object-lifecycles/>
 - Cloudflare Workers limits: <https://developers.cloudflare.com/workers/platform/limits/>
+- Cloudflare R2 pricing (free tier): <https://developers.cloudflare.com/r2/pricing/>
+- Cloudflare Workers rate limit binding: <https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/>
+- Sentry pricing and attachments: <https://sentry.io/pricing/>, <https://docs.sentry.io/platforms/android/enriching-events/attachments/>
 - To come: `server/log-drop/` (the Worker, its config, its tests and its README), the log upload code in the app, and the privacy page
