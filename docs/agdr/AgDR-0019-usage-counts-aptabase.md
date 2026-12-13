@@ -100,7 +100,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 | Custom picture size | `active_month.custom_width`, `custom_height` | Whole numbers from 0 to 4,096. Both are 0 when the size is automatic. |
 | Seconds until the first picture | `week_summary.to_stream_0_9`, `to_stream_10_29`, `to_stream_30_59`, `to_stream_60_plus` | Counts of sessions, by the seconds from the link start to the streaming phase. The app takes the time from `ConnectionStateHolder` changes, not on the link thread. |
 | Screen-unit name (`HUName`) | `car_month.hu_name` | The text pattern, or `other`. `none` for a QDLink car, because only CarbitLink cars send `HUName`. |
-| Car software version | `car_month.car_sw` | From QDLink `CAR_INFO`: `PlatformVersion`, or `Version` when `PlatformVersion` is empty. It must match `[0-9A-Z][0-9A-Z.-]{0,15}`, or it becomes `other`. `none` for a CarbitLink car. |
+| Car software version | `car_month.car_sw` | From QDLink `CAR_INFO`: `PlatformVersion`, or `Version` when `PlatformVersion` is empty. It must match `[0-9A-Z][0-9A-Z.-]{0,15}` and hold no run of 5 or more digits, or it becomes `other` (the digit rule is from #164: see "Free text from the car"). `none` for a CarbitLink car. |
 
 ### Never sent
 
@@ -180,6 +180,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - Ticket #162, and the v1.1.0 build tickets that follow it
 - Repository variables `USAGE_KEY_GITHUB` and `SITE_COUNTS_KEY`, and the repository secret `STATS_TOKEN`
 - `.github/scripts/repo_stats.py` and `.github/workflows/stats.yml` (#174)
+- The `usage` package in `src/main`: the event tables, `checked()`, `usage.json` and the month and week logic (#164)
 - Aptabase server source (`EventsController.cs`, `EventBody.cs`, `ResolveAppKeyAttribute.cs`): <https://github.com/aptabase/aptabase>
 - Aptabase privacy policy and DPA: <https://aptabase.com/legal/privacy>, <https://aptabase.com/legal/dpa>
 - To come: `docs/usage-counts.md`, the privacy page, `site/counts.js`, `tools/usage_totals.py`, `tools/car_names.toml`

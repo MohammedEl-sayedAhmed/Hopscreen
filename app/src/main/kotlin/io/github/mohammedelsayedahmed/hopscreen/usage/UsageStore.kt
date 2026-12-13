@@ -1,0 +1,120 @@
+package io.github.mohammedelsayedahmed.hopscreen.usage
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+/** The counts of one ISO week: the days of use as bits (Monday is bit 0), and each [WeekCount] by its prop. */
+internal data class WeekCounts(val days: Int = 0, val counts: Map<String, Int> = emptyMap()) {
+
+    /** True when the week counted anything. A week with no count sends no `week_summary`. */
+    fun hasCounts(): Boolean = counts.values.any { it > 0 }
+}
+
+/**
+ * What the phone keeps for the usage counts.
+ *
+ * @property install the day (UTC) the `install` event was queued. It stays when the user turns the counts off, so a
+ *   later switch-on counts no second install.
+ * @property month the last month that queued `active_month`. It also stays.
+ * @property weeks the counts of each ISO week that is not sent yet.
+ * @property queue the events that wait for the sender, oldest first, at most [UsageTables.MAX_QUEUE].
+ */
+internal data class UsageState(
+    val install: String? = null,
+    val month: String? = null,
+    val weeks: Map<String, WeekCounts> = emptyMap(),
+    val queue: List<UsageEvent> = emptyList(),
+)
+
+/**
+ * `filesDir/usage.json`. A write goes to a temp file first and then replaces the file with a rename, so a crash in
+ * the middle leaves the old file whole. A read takes each part with care: a part that is missing or broken, or an
+ * event that [checked] drops (one from an older version, say), is left out.
+ */
+internal class UsageStore(private val file: File) {
+
+    fun read(): UsageState {
+        val json = try {
+            if (!file.isFile) return UsageState()
+            JSONObject(file.readText())
+        } catch (e: IOException) {
+            return UsageState()
+        } catch (e: JSONException) {
+            return UsageState()
+        }
+        return UsageState(
+            install = json.optString("install").takeIf { UsagePatterns.DAY.matches(it) },
+            month = json.optString("month").takeIf { UsagePatterns.MONTH.matches(it) },
+            weeks = readWeeks(json.optJSONObject("weeks")),
+            queue = readQueue(json.optJSONArray("queue")),
+        )
+    }
+
+    /** Writes [state]. Throws [IOException] when the file cannot be written; the old file then stays. */
+    fun write(state: UsageState) {
+        val json = JSONObject()
+        state.install?.let { json.put("install", it) }
+        state.month?.let { json.put("month", it) }
+        json.put("weeks", JSONObject().apply {
+            state.weeks.forEach { (week, w) ->
+                put(week, JSONObject().apply {
+                    put("days", w.days)
+                    w.counts.forEach { (k, v) -> put(k, v) }
+                })
+            }
+        })
+        json.put("queue", JSONArray().apply {
+            state.queue.forEach { e ->
+                put(JSONObject().apply {
+                    put("eventName", e.name)
+                    put("props", JSONObject(e.props))
+                    put("systemProps", JSONObject(e.system))
+                })
+            }
+        })
+        file.parentFile?.mkdirs()
+        val temp = File(file.parentFile, file.name + ".tmp")
+        temp.writeText(json.toString())
+        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun readWeeks(json: JSONObject?): Map<String, WeekCounts> {
+        json ?: return emptyMap()
+        val known = WeekCount.entries.associateBy { it.prop }
+        val weeks = sortedMapOf<String, WeekCounts>()
+        for (week in json.keys()) {
+            val o = json.optJSONObject(week) ?: continue
+            if (!UsagePatterns.WEEK.matches(week)) continue
+            val days = (o.opt("days") as? Int)?.and(0x7F) ?: 0
+            val counts = linkedMapOf<String, Int>()
+            for (key in o.keys()) {
+                val count = known[key] ?: continue
+                val value = o.opt(key) as? Int ?: continue
+                if (value > 0) counts[key] = value.coerceAtMost(count.max)
+            }
+            weeks[week] = WeekCounts(days, counts)
+        }
+        return weeks
+    }
+
+    private fun readQueue(json: JSONArray?): List<UsageEvent> {
+        json ?: return emptyList()
+        val queue = ArrayList<UsageEvent>()
+        for (i in 0 until json.length()) {
+            val o = json.optJSONObject(i) ?: continue
+            val name = o.opt("eventName") as? String ?: continue
+            val props = o.optJSONObject("props")?.let(::values) ?: continue
+            val system = o.optJSONObject("systemProps")?.let(::values) ?: continue
+            checked(UsageEvent(name, props, system))?.let(queue::add)
+        }
+        return queue.takeLast(UsageTables.MAX_QUEUE)
+    }
+
+    private fun values(json: JSONObject): Map<String, Any> =
+        json.keys().asSequence().associateWith { json.get(it) }
+}
