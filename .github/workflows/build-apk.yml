@@ -132,8 +132,11 @@ jobs:
           if [ "$PREVIEW" = true ]; then
             args+=("-PpreviewVersion=$VERSION")
           fi
-          if [ -n "$USAGE_KEY" ]; then
-            args+=("-PusageKeyGithub=$USAGE_KEY")
+          # Without the spaces around it, as Gradle reads it (usageKeyLiteral trims the value).
+          key="${USAGE_KEY#"${USAGE_KEY%%[![:space:]]*}"}"
+          key="${key%"${key##*[![:space:]]}"}"
+          if [ -n "$key" ]; then
+            args+=("-PusageKeyGithub=$key")
           fi
           ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon
 
@@ -142,13 +145,18 @@ jobs:
         run: |
           set -- app/build/outputs/apk/github/release/*.apk
           [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/github/release, found $#."; exit 1; }
-          if [ -z "$USAGE_KEY" ]; then
+          key="${USAGE_KEY#"${USAGE_KEY%%[![:space:]]*}"}"
+          key="${key%"${key##*[![:space:]]}"}"
+          if [ -z "$key" ]; then
             echo "::warning::No usage key (repository variable USAGE_KEY_GITHUB): this APK sends no usage counts."
+          elif ! [[ "$key" =~ ^A-EU-[A-Za-z0-9]{1,64}$ ]]; then
+            echo "::error::USAGE_KEY_GITHUB is not an EU key of Aptabase (A-EU- and up to 64 letters or digits). The APK would send no usage counts."
+            exit 1
           # grep -c reads all of unzip's output: with -q, grep would stop early and pipefail would see unzip's SIGPIPE.
-          elif unzip -p "$1" 'classes*.dex' | grep -a -c -F -e "$USAGE_KEY" > /dev/null; then
+          elif unzip -p "$1" 'classes*.dex' | grep -a -c -F -e "$key" > /dev/null; then
             echo "The APK holds the usage key." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "::error::The APK does not hold the usage key. Is USAGE_KEY_GITHUB an EU key (A-EU-...)?"
+            echo "::error::The APK does not hold the usage key."
             exit 1
           fi
 

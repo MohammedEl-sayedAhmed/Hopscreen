@@ -50,12 +50,23 @@ internal class UsageJobs(context: Context) : UsageJobControl {
 /** Runs job 3602. The work runs on the `usage` thread, so the job never touches the screen or a link thread. */
 class UsageJobService : JobService() {
 
+    /** Set when the system stops the job. The `usage` thread reads it before each request. */
+    @Volatile
+    private var stopped = false
+
     override fun onStartJob(params: JobParameters): Boolean {
+        stopped = false
         Usage.init(applicationContext)
-        Usage.runJob { again -> jobFinished(params, again) }
+        Usage.runJob(stopped = { stopped }) { again -> jobFinished(params, again) }
         return true
     }
 
-    /** The system stopped the job, for example because the network went. A request in flight still ends; then the retry sends the rest. */
-    override fun onStopJob(params: JobParameters): Boolean = true
+    /**
+     * The system stopped the job, for example because the phone is now roaming or the network went. A request in
+     * flight still ends; no further request starts, and the retry sends the rest.
+     */
+    override fun onStopJob(params: JobParameters): Boolean {
+        stopped = true
+        return true
+    }
 }

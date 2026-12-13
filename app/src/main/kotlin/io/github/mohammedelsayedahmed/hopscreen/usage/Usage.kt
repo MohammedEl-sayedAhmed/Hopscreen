@@ -108,9 +108,10 @@ object Usage {
 
     /**
      * The work of job 3602: sends the queue on the `usage` thread. [done] gets true when the job must run again later:
-     * a car session runs, or a request got no answer, 408, 429 or 5xx.
+     * a car session runs, the system stopped the job ([stopped]), or a request got no answer, 408, 429 or 5xx. A
+     * request in flight when the job stops still ends, and no further request starts.
      */
-    internal fun runJob(done: (Boolean) -> Unit) {
+    internal fun runJob(stopped: () -> Boolean = { false }, done: (Boolean) -> Unit) {
         val e = engine
         val s = sender
         if (e == null || s == null) {
@@ -118,7 +119,8 @@ object Usage {
             return
         }
         executor.execute {
-            val again = runCatching { e.flush(sessionActive) { batch -> s.send(batch, Instant.now()) } }.getOrDefault(true)
+            val paused = { stopped() || sessionActive() }
+            val again = runCatching { e.flush(paused) { batch -> s.send(batch, Instant.now()) } }.getOrDefault(true)
             done(again)
         }
     }

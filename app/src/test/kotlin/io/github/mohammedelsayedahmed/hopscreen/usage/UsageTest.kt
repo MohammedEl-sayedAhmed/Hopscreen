@@ -78,9 +78,10 @@ class UsageTest {
     }
 
     @Test
-    fun `a debug build without a test key stays off`() {
-        // A developer may run the tests with -PusageTestKey; then this build may send, and the test has nothing to check.
-        assumeTrue(BuildConfig.USAGE_TEST_KEY.isEmpty())
+    fun `a build without a key that it may send with stays off`() {
+        // A test run with -PusageTestKey (debug) or -PusageKeyGithub (release) builds a test APK that may send. Then
+        // this test has nothing to check. A plain run, as in CI, has no key.
+        assumeTrue(UsageKey.sendKey(BuildConfig.DEBUG, BuildConfig.USAGE_KEY, BuildConfig.USAGE_TEST_KEY) == null)
         Usage.use(null)
         val context = mock(Context::class.java)
         `when`(context.applicationContext).thenReturn(context)
@@ -114,9 +115,9 @@ class UsageTest {
     private fun sender(t: Transport) = UsageSender(UsageSamples.APP_KEY, t)
 
     /** Runs the job and waits for its answer. */
-    private fun runJob(): Boolean {
+    private fun runJob(stopped: () -> Boolean = { false }): Boolean {
         val result = ArrayBlockingQueue<Boolean>(1)
-        Usage.runJob { result.put(it) }
+        Usage.runJob(stopped) { result.put(it) }
         return result.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("the job never finished")
     }
 
@@ -172,6 +173,29 @@ class UsageTest {
         assertTrue(runJob())
         assertTrue(t.sizes.isEmpty())
         assertEquals(1, e.state.queue.size)
+    }
+
+    @Test
+    fun `a job that the system stopped starts no request`() {
+        val e = engine()
+        e.add(UsageSamples.crash(1))
+        val t = Recorder()
+        Usage.use(e, sender = sender(t))
+        assertTrue(runJob(stopped = { true }))
+        assertTrue(t.sizes.isEmpty())
+        assertEquals(1, e.state.queue.size)
+    }
+
+    @Test
+    fun `after a stop no further request starts, and the rest waits for the retry`() {
+        val e = engine()
+        repeat(60) { e.add(UsageSamples.crash(it)) }
+        val t = Recorder()
+        Usage.use(e, sender = sender(t))
+        // The system stops the job while the first request is in flight.
+        assertTrue(runJob(stopped = { t.sizes.isNotEmpty() }))
+        assertEquals(listOf(25), t.sizes)
+        assertEquals(35, e.state.queue.size)
     }
 
     @Test
