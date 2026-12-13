@@ -98,6 +98,27 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
     }
 
     /**
+     * Sends the queue with [send], [UsageWire.BATCH] events to a request, the oldest first. A sent or dropped batch
+     * leaves the queue. Returns true when the events left must wait for a later run: a request was [Outcome.KEPT], or
+     * [paused] was true before a request (a car session runs). When the counts are not allowed, it forgets the queue
+     * and sends nothing.
+     */
+    fun flush(paused: () -> Boolean = { false }, send: (List<UsageEvent>) -> Outcome): Boolean {
+        if (!allowed()) {
+            forget()
+            return false
+        }
+        while (true) {
+            val batch = state.queue.take(UsageWire.BATCH)
+            if (batch.isEmpty()) return false
+            if (paused() || send(batch) == Outcome.KEPT) return true
+            // Nothing else runs on this thread meanwhile, so the batch is still the head of the queue.
+            val s = state
+            save(s.copy(queue = s.queue.drop(batch.size)))
+        }
+    }
+
+    /**
      * Deletes the queue and the week counts. The install day and the month stay, so a later switch-on counts no
      * second install and no second `active_month` in the same month.
      */

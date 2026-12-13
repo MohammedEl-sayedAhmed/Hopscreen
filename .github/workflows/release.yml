@@ -96,6 +96,7 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       sign: ${{ github.event_name == 'push' }}  # a real run is a tag push; anything else is the dry run
       release-notes: true
+      usage-key: ${{ vars.USAGE_KEY_GITHUB }}
     secrets:
       HOPSCREEN_KEYSTORE_BASE64: ${{ secrets.HOPSCREEN_KEYSTORE_BASE64 }}
       HOPSCREEN_KEYSTORE_PASSWORD: ${{ secrets.HOPSCREEN_KEYSTORE_PASSWORD }}

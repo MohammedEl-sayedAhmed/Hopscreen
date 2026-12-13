@@ -181,6 +181,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 - Repository variables `USAGE_KEY_GITHUB` and `SITE_COUNTS_KEY`, and the repository secret `STATS_TOKEN`
 - `.github/scripts/repo_stats.py` and `.github/workflows/stats.yml` (#174)
 - The `usage` package in `src/main`: the event tables, `checked()`, `usage.json` and the month and week logic (#164)
+- The sender, job 3602, the build keys (`usageKeyGithub`, `usageKeyPlay`, `usageTestKey`) and the key check in `build-apk.yml` (#165)
 - Aptabase server source (`EventsController.cs`, `EventBody.cs`, `ResolveAppKeyAttribute.cs`): <https://github.com/aptabase/aptabase>
 - Aptabase privacy policy and DPA: <https://aptabase.com/legal/privacy>, <https://aptabase.com/legal/dpa>
 - To come: `docs/usage-counts.md`, the privacy page, `site/counts.js`, `tools/usage_totals.py`, `tools/car_names.toml`

@@ -20,12 +20,15 @@ JOB_OPEN = f'<service android:name="{PKG}.update.UpdateJobService" android:expor
 INSTALL_SDK23 = '<uses-permission-sdk-23 android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 INSTALL_SDK_M = '<uses-permission-sdk-m android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 MAIN = f'<activity android:name="{PKG}.MainActivity" android:exported="true" />'
+USAGE_JOB = f'<service android:name="{PKG}.usage.UsageJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />'
+USAGE_JOB_OPEN = f'<service android:name="{PKG}.usage.UsageJobService" android:exported="false" />'
 
 
-def manifest(*parts, comment=""):
+def manifest(*parts, comment="", usage=USAGE_JOB):
+    """A merged manifest with [parts] and, unless [usage] is empty, the usage counts job that both flavors have."""
     return ('<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"'
             f' package="{PKG}">\n<uses-permission android:name="android.permission.INTERNET" />\n{comment}\n'
-            f'<application>\n{"".join(parts)}\n</application>\n</manifest>\n')
+            f'<application>\n{"".join(parts)}{usage}\n</application>\n</manifest>\n')
 
 
 def project(github, play, variant="debug"):
@@ -169,6 +172,35 @@ class GithubManifestFails(unittest.TestCase):
     def test_fails_when_the_update_pieces_are_only_in_a_comment(self):
         comment = "<!-- REQUEST_INSTALL_PACKAGES RECEIVE_BOOT_COMPLETED InstallUpdateActivity UpdateInstallReceiver UpdateJobService -->"
         self.assertEqual(len(self.failing(manifest(MAIN, PROVIDER, comment=comment))), 5)
+
+
+class UsageJobInBothFlavors(unittest.TestCase):
+    def test_fails_when_the_github_manifest_has_no_usage_job(self):
+        found = check_manifests.check(project(manifest(INSTALL, BOOT, MAIN, ACTIVITY, RECEIVER, JOB, PROVIDER, usage=""), PLAY))
+        self.assertEqual(len(found), 1)
+        self.assertIn("github", found[0])
+        self.assertIn("UsageJobService", found[0])
+
+    def test_fails_when_the_play_manifest_has_no_usage_job(self):
+        found = check_manifests.check(project(GITHUB, manifest(MAIN, PROVIDER, usage="")))
+        self.assertEqual(len(found), 1)
+        self.assertIn("play", found[0])
+        self.assertIn("UsageJobService", found[0])
+
+    def test_fails_when_the_usage_job_has_no_bind_permission(self):
+        found = check_manifests.check(project(GITHUB, manifest(MAIN, PROVIDER, usage=USAGE_JOB_OPEN)))
+        self.assertEqual(len(found), 1)
+        self.assertIn("BIND_JOB_SERVICE", found[0])
+
+    def test_the_usage_job_needs_no_boot_permission_in_play(self):
+        self.assertEqual(check_manifests.check(project(GITHUB, PLAY)), [])
+        found = check_manifests.check(project(GITHUB, manifest(BOOT, MAIN, PROVIDER)))
+        self.assertEqual(len(found), 1)
+        self.assertIn("RECEIVE_BOOT_COMPLETED", found[0])
+
+    def test_a_comment_that_names_the_usage_job_does_not_count(self):
+        found = check_manifests.check(project(GITHUB, manifest(MAIN, PROVIDER, usage="", comment="<!-- UsageJobService -->")))
+        self.assertEqual(len(found), 1)
 
 
 class CommandLine(unittest.TestCase):

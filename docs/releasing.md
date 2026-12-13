@@ -24,7 +24,9 @@ The release key never enters the repository. Make it on your own machine and kee
    | `HOPSCREEN_KEY_ALIAS` | The key alias, `hopscreen` | `gh secret set HOPSCREEN_KEY_ALIAS` |
    | `HOPSCREEN_KEY_PASSWORD` | The key password. For PKCS12 it is the same as the keystore password. | `gh secret set HOPSCREEN_KEY_PASSWORD` |
 
-3. Keep the keystore file and both passwords in your backup. Without the key, no later release can update the installed app. Never commit the file. `.gitignore` blocks `*.p12`, `*.pfx`, `*.jks`, `*.keystore` and `keystore.properties`. The Release checks workflow fails a pull request that tracks one.
+3. Set the repository variable `USAGE_KEY_GITHUB` (Settings, Secrets and variables, Actions, Variables) to the key of the Aptabase app "Hopscreen" ([AgDR-0019](agdr/AgDR-0019-usage-counts-aptabase.md)). It is a variable and not a secret, because the key is in every APK. Without it, releases and previews still build, with a warning, and send no usage counts.
+
+4. Keep the keystore file and both passwords in your backup. Without the key, no later release can update the installed app. Never commit the file. `.gitignore` blocks `*.p12`, `*.pfx`, `*.jks`, `*.keystore` and `keystore.properties`. The Release checks workflow fails a pull request that tracks one.
 
 The release stops in seconds, with the missing names in the message, when a secret is not set. It also stops when the key does not open with the password and alias, and when the APK is not signed with that key.
 
@@ -57,7 +59,7 @@ gh workflow run release.yml --ref <branch>
 | Job | What it does | Secrets | Token |
 |---|---|---|---|
 | `check` | Checks the tag, the version, the notes and the tracked files. Tests the release script. | none | read |
-| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK of the `github` flavor, checks the signature and the version in the APK, checks that the APK was built from a clean checkout (`BuildConfig.GIT_DIRTY` is false, so a dirty APK stops the release), writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
+| `build` | Calls [`build-apk.yml`](../.github/workflows/build-apk.yml), the build that `preview.yml` also calls. Its one job writes the keystore and `keystore.properties` on the runner, runs the unit tests, builds and signs the APK of the `github` flavor, checks the signature and the version in the APK, checks that the APK holds the usage key from `USAGE_KEY_GITHUB` (a warning when the variable is not set), checks that the APK was built from a clean checkout (`BuildConfig.GIT_DIRTY` is false, so a dirty APK stops the release), writes `SHA256SUMS.txt` and the notes, and deletes both signing files. It does not write the Gradle cache. | all four | read |
 | `publish` | Creates a draft release, checks that it has exactly one `.apk` and `SHA256SUMS.txt`, then publishes it. | none | write contents |
 | `site` | Starts the Pages workflow on `main`. A release published with the workflow's own token starts no other workflow, so the `release` trigger of `pages.yml` does not fire. A started workflow is the one trigger that the token may use. | none | write actions |
 

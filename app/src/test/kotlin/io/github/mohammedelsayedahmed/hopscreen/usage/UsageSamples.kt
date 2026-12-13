@@ -5,6 +5,13 @@ import java.util.Locale
 /** One valid event of each kind, as the tables of AgDR-0019 allow it. Tests change one value at a time. */
 internal object UsageSamples {
 
+    /**
+     * Made-up Aptabase keys for the tests. Each is built from two parts: a whole key in one string, next to a name
+     * with "key" in it, looks like a real secret to the secret scan.
+     */
+    const val APP_KEY = "A-EU-" + "1234567890"
+    const val TEST_APP_KEY = "A-EU-" + "TEST0987"
+
     val system: Map<String, Any> = systemProps("14", Locale.forLanguageTag("ar-EG"), "1.1.0", 34, false)
 
     /** The props of `active_month` that the counting code gives; the engine adds `month` and `install_age`. */

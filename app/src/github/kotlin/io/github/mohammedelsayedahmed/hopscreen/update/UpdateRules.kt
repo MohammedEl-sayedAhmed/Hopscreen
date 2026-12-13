@@ -1,9 +1,5 @@
 package io.github.mohammedelsayedahmed.hopscreen.update
 
-import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
-import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
-import io.github.mohammedelsayedahmed.hopscreen.ui.isCarConnected
-
 // The decisions of the update flow, as plain functions with no Android calls, so each has a unit test.
 
 /** Which network a download may use. */
@@ -11,14 +7,6 @@ internal enum class DownloadNetwork { UNMETERED, ANY }
 
 /** The background download waits for an unmetered network (Wi-Fi). A download the user asked for may use any network. */
 internal fun downloadNetwork(manual: Boolean): DownloadNetwork = if (manual) DownloadNetwork.ANY else DownloadNetwork.UNMETERED
-
-/**
- * True while a car session runs, on a cable or wireless. The link is set when a cable session
- * starts or a wireless search starts, and reset when the service ends. A connected phase covers
- * the rest. Both are read from [ConnectionSnapshot], the same state that Home shows.
- */
-internal fun isCarSessionActive(snapshot: ConnectionSnapshot): Boolean =
-    snapshot.link != CarLink.NONE || snapshot.phase.isCarConnected()
 
 /** What to do with a verified APK. */
 internal enum class OfferAction {
