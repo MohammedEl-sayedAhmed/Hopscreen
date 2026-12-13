@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.diagnostics
 
 import android.content.Context
+import io.github.mohammedelsayedahmed.hopscreen.aa.AndroidAutoServer
 import io.github.mohammedelsayedahmed.hopscreen.car.CarFacts
 import io.github.mohammedelsayedahmed.hopscreen.car.CarNameStore
 import java.io.File
@@ -17,8 +18,6 @@ internal data class DeviceFacts(
     val car: CarFacts?,
 ) {
     companion object {
-        const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
-
         fun read(context: Context) = DeviceFacts(
             phoneMaker = android.os.Build.MANUFACTURER,
             phoneModel = android.os.Build.MODEL,
@@ -29,7 +28,7 @@ internal data class DeviceFacts(
         )
 
         fun androidAuto(context: Context): String = runCatching {
-            context.packageManager.getPackageInfo(ANDROID_AUTO_PACKAGE, 0).let { "${it.versionName} (${it.longVersionCode})" }
+            context.packageManager.getPackageInfo(AndroidAutoServer.ANDROID_AUTO_PACKAGE, 0).let { "${it.versionName} (${it.longVersionCode})" }
         }.getOrDefault("not installed")
     }
 }

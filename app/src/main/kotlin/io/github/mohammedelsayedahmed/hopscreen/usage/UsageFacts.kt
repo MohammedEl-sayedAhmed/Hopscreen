@@ -8,7 +8,7 @@ import android.media.MediaFormat
 import android.os.Build
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery
-import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DeviceFacts
+import io.github.mohammedelsayedahmed.hopscreen.aa.AndroidAutoServer
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.settings.CarProfiles
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
@@ -227,7 +227,7 @@ internal object UsageFacts {
     }
 
     private fun androidAutoVersion(context: Context): String? = runCatching {
-        context.packageManager.getPackageInfo(DeviceFacts.ANDROID_AUTO_PACKAGE, 0).versionName
+        context.packageManager.getPackageInfo(AndroidAutoServer.ANDROID_AUTO_PACKAGE, 0).versionName
     }.getOrNull()
 
     /** The first H.264 encoder of the phone's list, the one that `MediaCodec.createEncoderByType` picks. */

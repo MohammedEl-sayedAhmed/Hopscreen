@@ -92,12 +92,13 @@ How the app counts (#167), where the table above leaves the meaning open:
 - A session runs from the link start (a cable session or a wireless search starts) to the link end. A replug, or a reconnect that the service makes in the meantime, is part of the same session.
 - `sessions` and the counts by link and by protocol: the first streaming phase of a session. `to_stream_*`: the seconds from the link start to that phase.
 - `reconnects`: each later streaming phase in the same session.
-- `link_failures`: a session with no streaming phase, but not a wireless search that found no car or found Wi-Fi off. `wireless_not_found` counts the search that found no car.
+- `link_failures`: a session with no streaming phase, but not a wireless search that found no car or found Wi-Fi off. A search or a cable session that the user stops before the streaming phase is not a link failure either. `wireless_not_found` counts the search that found no car.
+- `aa_not_responding`: at most once in each session, when the car shows the "Android Auto isn't responding" page. The retry cycles of the same stall add no count.
 - `starts`: once for each app process that shows a screen. A process that only runs a job or a receiver counts no start.
-- `crashes`, `anrs` and `native_crashes`: from Android's records of the app's exits (Android 11 and newer) that are newer than the last look. The first look counts nothing. Android 10 counts none.
-- `update_installs`: at the next update check after the downloaded update is installed. With the automatic check off, the count can come late or not at all.
+- `crashes`, `anrs` and `native_crashes`: from Android's records of the app's exits (Android 11 and newer) that are newer than the last look. The app looks when it shows a screen or a car link starts, and when the user turns the counts on. A look while the counts are not allowed does not count as done. The first allowed look (at "OK" on the first-start notice, or the switch on in Settings) counts nothing and keeps the time of the newest exit. So a crash after "OK" is counted at the next start. Android 10 counts none.
+- `update_installs`: at the next update check after the downloaded update is installed. With the automatic check off, the count can come late or not at all. This count does not mark a day of use, because the daily job can make it with no use of the app.
 - `log_uploads`: 0 until the log upload exists (#171).
-- `aa_resolution`: the picture size of the last Android Auto session.
+- `aa_resolution`: the picture size of the last Android Auto session. Before the first Android Auto session, the app sends the size that the settings ask for.
 
 Fields of every event: `osName` `Android`, `osVersion`, `locale`, `appVersion`, `engineName` `android-sdk`, `engineVersion` (the SDK level), `sdkVersion` `hopscreen-usage@1`, and `isDebug`. The app sends no `appBuildNumber`.
 

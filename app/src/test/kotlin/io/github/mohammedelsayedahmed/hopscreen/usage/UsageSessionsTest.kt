@@ -159,6 +159,49 @@ class UsageSessionsTest {
     }
 
     @Test
+    fun `a cable session that the user stops before streaming is not a link failure`() {
+        cableQdStart(0)
+        sessions.userStopped()
+        error(20_000)
+        end(20_000)
+        assertTrue(counted.isEmpty())
+    }
+
+    @Test
+    fun `a wireless search that the user stops is not a link failure`() {
+        change(0) { it.copy(link = CarLink.WIRELESS, wireless = WirelessPhase.SEARCHING) }
+        sessions.userStopped()
+        end(5_000)
+        assertTrue(counted.isEmpty())
+    }
+
+    @Test
+    fun `a stop counts only for its own session`() {
+        sessions.userStopped() // no session yet: does nothing
+        cableQdStart(0)
+        end(10_000)
+        cableQdStart(20_000)
+        sessions.userStopped()
+        end(30_000)
+        cableQdStart(40_000)
+        end(50_000)
+        assertEquals(mapOf(WeekCount.LINK_FAILURES to 2), counted)
+    }
+
+    @Test
+    fun `the not responding page counts once in each session`() {
+        cableQdStart(0)
+        assertTrue(sessions.aaNotResponding())
+        assertFalse("a later retry cycle of the same stall", sessions.aaNotResponding())
+        stream(60_000)
+        assertFalse(sessions.aaNotResponding())
+        end(120_000)
+        assertFalse(sessions.aaNotResponding())
+        cableQdStart(200_000)
+        assertTrue("a new session counts again", sessions.aaNotResponding())
+    }
+
+    @Test
     fun `changes without a link count nothing`() {
         change(0) { it.copy(phase = ConnectionPhase.STREAMING) }
         change(1_000) { it.copy(carShowsPicture = true, bytesRead = 5) }

@@ -67,6 +67,10 @@ object Usage {
     @Volatile
     private var clock: () -> Long = { SystemClock.elapsedRealtime() }
 
+    /** The mapper of `aa_resolution`. Run on the `usage` thread. */
+    @Volatile
+    private var aaResolution: (Int, Int) -> String = UsageFacts::aaResolution
+
     // Used only on the `usage` thread.
     private var sessions = UsageSessions()
     private var carActive = false
@@ -125,16 +129,40 @@ object Usage {
     /** "Send logs" opened the share sheet. */
     fun logsShared() = count(WeekCount.LOG_SHARES)
 
-    /** The car shows the "Android Auto isn't responding" page. */
-    fun aaNotResponding() = count(WeekCount.AA_NOT_RESPONDING)
+    /**
+     * The car shows the "Android Auto isn't responding" page. The `usage` thread counts it at most once in each car
+     * session, however many retry cycles the stall has.
+     */
+    fun aaNotResponding() {
+        val now = Instant.now()
+        post { if (sessions.aaNotResponding()) it.count(now, WeekCount.AA_NOT_RESPONDING) }
+    }
 
-    /** The update that the app downloaded is now installed (github flavor). */
-    fun updateInstalled() = count(WeekCount.UPDATE_INSTALLS)
+    /**
+     * The user stopped the link (the stop action of the service), so the session is not a link failure. Call it
+     * before the change that ends the link: the `usage` thread runs the work in the order it gets it.
+     */
+    fun linkStopped() = post { sessions.userStopped() }
+
+    /**
+     * The update that the app downloaded is now installed (github flavor). The daily job can find it, so it does not
+     * mark a day of use.
+     */
+    fun updateInstalled() {
+        val now = Instant.now()
+        post { it.count(now, WeekCount.UPDATE_INSTALLS, dayOfUse = false) }
+    }
 
     /** An Android Auto session asks for a picture of [width] x [height]; `active_month` sends it as `aa_resolution`. */
-    fun aaPicture(width: Int, height: Int) {
-        val value = UsageFacts.aaResolution(width, height)
-        post { it.noteAaResolution(value) }
+    fun aaPicture(width: Int, height: Int) = post { it.noteAaResolution(aaResolution(width, height)) }
+
+    /**
+     * The user turned the counts on: "OK" on the first-start notice, or the switch in Settings. Looks at the exits
+     * (the first allowed look counts nothing and keeps the time of the newest exit), then queues what is due.
+     */
+    fun countsOn() = post {
+        checkExits(it, Instant.now())
+        tickNow()
     }
 
     /** Queues [event] when [checked] lets it through. */
@@ -161,11 +189,13 @@ object Usage {
         if (e.state.queue.isEmpty()) jobs?.cancel() else jobs?.schedule()
     }
 
-    /** Counts the exits of the earlier runs, once in each process. */
+    /**
+     * Counts the exits of the earlier runs, once in each process. A look while the counts are not allowed does not
+     * count as done, so the look runs again when the counts are turned on ([countsOn]).
+     */
     private fun checkExits(e: UsageEngine, now: Instant) {
         if (exitsChecked) return
-        exitsChecked = true
-        e.countExits(now, exits())
+        exitsChecked = e.countExits(now, exits())
     }
 
     /**
@@ -236,6 +266,7 @@ object Usage {
         monthFacts: (UsageState) -> Map<String, Any>? = { null },
         exits: () -> List<AppExit> = { emptyList() },
         clock: () -> Long = { 0L },
+        aaResolution: (Int, Int) -> String = UsageFacts::aaResolution,
     ) {
         awaitIdle()
         this.engine = engine
@@ -246,6 +277,7 @@ object Usage {
         this.monthFacts = monthFacts
         this.exits = exits
         this.clock = clock
+        this.aaResolution = aaResolution
         executor.submit {
             sessions = UsageSessions()
             carActive = false

@@ -75,6 +75,21 @@ class UsageExitsTest {
     }
 
     @Test
+    fun `a look while the counts are not allowed is not done, and the first allowed look keeps the time`() {
+        switch = null
+        val e = engine()
+        assertFalse(e.countExits(now, listOf(AppExit(1_000, crash))))
+        // "OK" on the notice: the look runs again, counts nothing and keeps the newest exit.
+        switch = true
+        assertTrue(e.countExits(now, listOf(AppExit(1_000, crash))))
+        assertEquals(1_000L, e.state.exitsSeen)
+        assertTrue(e.state.weeks.isEmpty())
+        // A crash after "OK" is counted at the next start.
+        assertTrue(e.countExits(now, listOf(AppExit(1_000, crash), AppExit(3_000, crash))))
+        assertEquals(mapOf("crashes" to 1), counts(e))
+    }
+
+    @Test
     fun `with the switch off the time moves on, so a later switch-on counts no old crash`() {
         val e = engine()
         e.countExits(now, listOf(AppExit(1_000, crash)))

@@ -149,8 +149,9 @@ private fun PrivacyGroup() {
                 counts, "settings.usage_counts",
             ) {
                 AppSettings.setUsageCounts(context, it)
-                // Off deletes the queue and the week counts and cancels job 3602; on queues what is due.
-                if (it) Usage.tick() else Usage.forget()
+                // Off deletes the queue and the week counts and cancels job 3602; on looks at the exits and queues
+                // what is due.
+                if (it) Usage.countsOn() else Usage.forget()
             }
         }
     }

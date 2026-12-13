@@ -28,14 +28,18 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
         }
     }
 
-    /** Adds [n] to [count] in the week of [now], and marks the day of [now] as a day of use. */
-    fun count(now: Instant, count: WeekCount, n: Int = 1) {
+    /**
+     * Adds [n] to [count] in the week of [now]. It also marks the day of [now] as a day of use, unless [dayOfUse] is
+     * false (a count that a background job can make, with no use of the app).
+     */
+    fun count(now: Instant, count: WeekCount, n: Int = 1, dayOfUse: Boolean = true) {
         if (n <= 0 || !allowed()) return
         val s = state
         val key = UsageCalendar.week(now)
         val week = s.weeks[key] ?: WeekCounts()
         val sum = ((week.counts[count.prop] ?: 0).toLong() + n).coerceAtMost(count.max.toLong()).toInt()
-        val next = WeekCounts(week.days or UsageCalendar.dayBit(now), week.counts + (count.prop to sum))
+        val days = if (dayOfUse) week.days or UsageCalendar.dayBit(now) else week.days
+        val next = WeekCounts(days, week.counts + (count.prop to sum))
         save(s.copy(weeks = s.weeks + (key to next)))
     }
 
@@ -105,17 +109,20 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
 
     /**
      * Counts the crashes, ANRs and native crashes in [exits] that are newer than the last look, in the week of [now],
-     * and keeps the time of the newest one. The first look only keeps that time: an exit from before the counts were
-     * on is not counted. While the counts are not allowed, nothing is counted, and the time moves on only when it was
-     * kept before (so `usage.json` is not written before the notice).
+     * and keeps the time of the newest one. Returns true when the counts were allowed, so the look is done.
+     *
+     * The first allowed look only keeps that time. [Usage] makes it when the counts are turned on, so the exits from
+     * before that moment are not counted, and an exit after it is counted at the next look. While the counts are not
+     * allowed, nothing is counted, and the time moves on only when it was kept before (so `usage.json` is not written
+     * before the notice).
      */
-    fun countExits(now: Instant, exits: List<AppExit>) {
+    fun countExits(now: Instant, exits: List<AppExit>): Boolean {
         val s = state
         val seen = s.exitsSeen
         if (!allowed()) {
-            val newest = exits.maxOfOrNull { it.time } ?: return
+            val newest = exits.maxOfOrNull { it.time } ?: return false
             if (seen != null && newest > seen) save(s.copy(exitsSeen = newest))
-            return
+            return false
         }
         val newest = maxOf(exits.maxOfOrNull { it.time } ?: 0L, seen ?: 0L)
         if (seen != null) {
@@ -125,6 +132,7 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
         }
         val after = state
         if (after.exitsSeen != newest) save(after.copy(exitsSeen = newest))
+        return true
     }
 
     /** Keeps [value] as the `aa_resolution` of the last Android Auto session, when it is a value of the table. */

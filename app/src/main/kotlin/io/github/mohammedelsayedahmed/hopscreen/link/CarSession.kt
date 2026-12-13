@@ -231,8 +231,8 @@ class CarSession(
     private fun onAaNotResponding() {
         if (!mayAutoOpenAa(released, display.screen)) return
         logger.log("Android Auto handshake retries used up -- server not responding")
-        // One count each time the page comes up; the retries behind the same page count no more.
-        if (display.screen != CarScreen.NOT_RESPONDING) io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaNotResponding()
+        // The usage thread counts this at most once in each car session, however many retry cycles the stall has.
+        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaNotResponding()
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
         startServerPoll(NOT_RESPONDING_RETRY_MS)

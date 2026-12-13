@@ -108,7 +108,7 @@ fun UsageNotice() {
             TextButton(onClick = tracked("usage_notice.ok") {
                 ActivityLog.dialog("usage_notice", "ok")
                 AppSettings.setUsageCounts(context, true)
-                Usage.tick() // the install count is due now, not at the next app start
+                Usage.countsOn() // the install count is due now, and the first look at the exits
             }) { Text(stringResource(R.string.usage_notice_ok), color = Dash.Text, fontWeight = FontWeight.Medium) }
         },
     )

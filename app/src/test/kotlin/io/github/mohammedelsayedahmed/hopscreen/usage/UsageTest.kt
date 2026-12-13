@@ -107,12 +107,75 @@ class UsageTest {
         Usage.use(e)
         Usage.logsShared()
         Usage.aaNotResponding()
-        Usage.aaNotResponding()
         Usage.updateInstalled()
         Usage.aaPicture(1920, 1080)
         Usage.awaitIdle()
-        assertEquals(mapOf("log_shares" to 1, "aa_not_responding" to 2, "update_installs" to 1), counts(e))
+        assertEquals(mapOf("log_shares" to 1, "aa_not_responding" to 1, "update_installs" to 1), counts(e))
         assertEquals("1080p", e.state.aaResolution)
+    }
+
+    @Test
+    fun `a stall counts not responding once in a car session, however many retry cycles it has`() {
+        val e = engine()
+        Usage.use(e)
+        val linked = ConnectionSnapshot(link = CarLink.CABLE, phase = ConnectionPhase.ATTACHED)
+        Usage.onConnection(linked)
+        repeat(3) { Usage.aaNotResponding() }
+        Usage.onConnection(ConnectionSnapshot())
+        Usage.onConnection(linked)
+        Usage.aaNotResponding()
+        Usage.awaitIdle()
+        assertEquals(2, counts(e)["aa_not_responding"])
+    }
+
+    @Test
+    fun `a stop by the user before streaming is not a link failure`() {
+        val e = engine()
+        Usage.use(e)
+        val linked = ConnectionSnapshot(link = CarLink.CABLE, phase = ConnectionPhase.ATTACHED)
+        Usage.onConnection(linked)
+        Usage.linkStopped()
+        Usage.onConnection(ConnectionSnapshot())
+        Usage.onConnection(linked)
+        Usage.onConnection(ConnectionSnapshot())
+        Usage.awaitIdle()
+        assertEquals(mapOf("link_failures" to 1), counts(e))
+    }
+
+    @Test
+    fun `an update install does not mark a day of use`() {
+        val e = engine()
+        Usage.use(e)
+        Usage.updateInstalled()
+        Usage.awaitIdle()
+        assertEquals(0, e.state.weeks.values.single().days)
+    }
+
+    @Test
+    fun `the counts turned on look at the exits, and a crash after that counts at the next start`() {
+        var allowed = false
+        val e = UsageEngine(UsageStore(File(folder.root, "usage.json"))) { allowed }
+        var list = listOf(AppExit(1_000, 4))
+        var looks = 0
+        Usage.use(e, jobs = Jobs(), system = { UsageSamples.system }, exits = { looks++; list })
+        // The first start shows the notice: the look runs, but is not done.
+        Usage.screenShown()
+        Usage.awaitIdle()
+        assertEquals(null, e.state.exitsSeen)
+        // "OK": the look runs again, counts nothing, keeps the newest exit, and the tick queues the install.
+        allowed = true
+        Usage.countsOn()
+        Usage.awaitIdle()
+        assertEquals(2, looks)
+        assertEquals(1_000L, e.state.exitsSeen)
+        assertTrue(counts(e).isEmpty())
+        assertEquals(listOf(UsageTables.INSTALL), e.state.queue.map { it.name })
+        // A crash after "OK", then the next start of the app.
+        list = list + AppExit(2_000, 4)
+        Usage.use(e, jobs = Jobs(), system = { UsageSamples.system }, exits = { list })
+        Usage.screenShown()
+        Usage.awaitIdle()
+        assertEquals(1, counts(e)["crashes"])
     }
 
     @Test
@@ -207,6 +270,7 @@ class UsageTest {
             monthFacts = { threads += Thread.currentThread().name; UsageSamples.monthFacts },
             exits = { threads += Thread.currentThread().name; emptyList() },
             clock = { 0L },
+            aaResolution = { w, h -> threads += Thread.currentThread().name; UsageFacts.aaResolution(w, h) },
         )
         val callers = listOf(
             "QDLink-reader", "QDLink-writer", "SocketTransport-read-5288", "AaSessionProbe", "AaSessionProbe-media",
@@ -218,8 +282,10 @@ class UsageTest {
                 Usage.count(WeekCount.RECONNECTS)
                 Usage.logsShared()
                 Usage.aaNotResponding()
+                Usage.linkStopped()
                 Usage.updateInstalled()
                 Usage.aaPicture(1280, 720)
+                Usage.countsOn()
                 Usage.onConnection(ConnectionSnapshot(link = CarLink.WIRELESS, phase = ConnectionPhase.STREAMING))
                 Usage.onConnection(ConnectionSnapshot())
             }, name)
@@ -229,6 +295,7 @@ class UsageTest {
         Usage.awaitIdle()
         assertEquals(setOf(Usage.THREAD), threads.toSet())
         assertEquals(callers.size, counts(e)["sessions"])
+        assertEquals("720p", e.state.aaResolution)
         assertTrue(jobs.calls.isNotEmpty())
     }
 

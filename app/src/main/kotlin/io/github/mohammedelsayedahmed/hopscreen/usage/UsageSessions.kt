@@ -24,7 +24,9 @@ internal data class SessionStep(val counts: List<Pair<WeekCount, Int>>, val link
  * - the first proof that the car shows the picture counts `sessions_picture`;
  * - the minutes in the streaming phase count `minutes`;
  * - a session that ends with no streaming phase counts `link_failures`, except a wireless search that found no car
- *   or found Wi-Fi off. A search that found no car counts `wireless_not_found`.
+ *   or found Wi-Fi off, and a session that the user stopped ([userStopped]). A search that found no car counts
+ *   `wireless_not_found`;
+ * - the first "Android Auto isn't responding" page counts `aa_not_responding` ([aaNotResponding]).
  */
 internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
 
@@ -35,6 +37,8 @@ internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
     private var streamSinceMs: Long? = null
     private var streamMs = 0L
     private var minutesCounted = 0
+    private var stopped = false
+    private var aaStallCounted = false
 
     /** The counts of the change from the last snapshot to [now], at [atMs] (a clock that does not jump). */
     fun update(now: ConnectionSnapshot, atMs: Long): SessionStep {
@@ -49,6 +53,8 @@ internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
             streamSinceMs = null
             streamMs = 0L
             minutesCounted = 0
+            stopped = false
+            aaStallCounted = false
         }
         if (now.wireless == WirelessPhase.NOT_FOUND && before.wireless != WirelessPhase.NOT_FOUND) {
             counts += WeekCount.WIRELESS_NOT_FOUND to 1
@@ -67,18 +73,36 @@ internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
         if (!streaming && streamSinceMs != null) {
             streamMs += atMs - streamSinceMs!!
             streamSinceMs = null
-            counts += minutes(roundUp = false)
+            counts += minutes(toNearest = false)
         }
         if (inSession && now.carShowsPicture && !picture) {
             picture = true
             counts += WeekCount.SESSIONS_PICTURE to 1
         }
         if (before.link != CarLink.NONE && !inSession) {
-            counts += minutes(roundUp = true)
+            counts += minutes(toNearest = true)
             val noCar = now.wireless == WirelessPhase.NOT_FOUND || now.wireless == WirelessPhase.WIFI_OFF
-            if (!streamed && !noCar) counts += WeekCount.LINK_FAILURES to 1
+            if (!streamed && !noCar && !stopped) counts += WeekCount.LINK_FAILURES to 1
         }
         return SessionStep(counts.filter { it.second > 0 }, started)
+    }
+
+    /**
+     * The user stopped the link (the stop action of the service). Then the session counts no `link_failures`. The
+     * stop must come before the change that ends the link. A stop with no session does nothing.
+     */
+    fun userStopped() {
+        if (last.link != CarLink.NONE) stopped = true
+    }
+
+    /**
+     * The car shows the "Android Auto isn't responding" page. True only the first time in a session, so a stall
+     * counts once, however many retry cycles it has. Outside a session, true once until the next link start.
+     */
+    fun aaNotResponding(): Boolean {
+        if (aaStallCounted) return false
+        aaStallCounted = true
+        return true
     }
 
     /** The counts of the first streaming phase of a session, [elapsedMs] after the link start. */
@@ -90,11 +114,11 @@ internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
     )
 
     /**
-     * The whole minutes of streaming in this session that are not counted yet. A streaming phase that ends counts the
-     * whole minutes so far; the session end rounds the rest to the nearest minute.
+     * The minutes of streaming in this session that are not counted yet. A streaming phase that ends counts the whole
+     * minutes so far ([toNearest] false); the session end rounds the total to the nearest minute ([toNearest] true).
      */
-    private fun minutes(roundUp: Boolean): Pair<WeekCount, Int> {
-        val total = ((streamMs + if (roundUp) MINUTE_MS / 2 else 0L) / MINUTE_MS).toInt()
+    private fun minutes(toNearest: Boolean): Pair<WeekCount, Int> {
+        val total = ((streamMs + if (toNearest) MINUTE_MS / 2 else 0L) / MINUTE_MS).toInt()
         val n = total - minutesCounted
         minutesCounted = total
         return WeekCount.MINUTES to n
