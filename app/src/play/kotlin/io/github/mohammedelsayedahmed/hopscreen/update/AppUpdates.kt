@@ -13,6 +13,9 @@ object AppUpdates {
 
     fun checkIfDue(@Suppress("UNUSED_PARAMETER") context: Context) = Unit
 
+    /** `update_check` and `update_channel` of the usage counts: a Play build has no update check. */
+    fun usageValues(@Suppress("UNUSED_PARAMETER") context: Context): Pair<String, String> = "none" to "none"
+
     @Composable
     fun SettingsRow() = Unit
 

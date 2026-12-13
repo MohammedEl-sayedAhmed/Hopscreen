@@ -2,7 +2,9 @@ package io.github.mohammedelsayedahmed.hopscreen.usage
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
+import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.connection.isCarSessionActive
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
@@ -14,13 +16,15 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The anonymous usage counts of docs/agdr/AgDR-0019-usage-counts-aptabase.md, on the phone.
  *
  * Callers only hand work to the one `usage` thread. So no usage code runs on a link, video or audio thread, and a
- * failure in the counts never reaches the caller. Nothing is counted or queued until the user has closed the
- * first-start notice with the counts on (the setting `usage_counts`).
+ * failure in the counts never reaches the caller. The counting points of the app call the functions below; the
+ * session counts come from the changes of [ConnectionStateHolder] ([UsageSessions]). Nothing is counted or queued
+ * until the user has closed the first-start notice with the counts on (the setting `usage_counts`).
  *
  * A tick runs 20 seconds after the app starts and when a car session ends. It queues what is due and schedules job
  * 3602, which sends the queue ([UsageJobs]).
@@ -51,6 +55,25 @@ object Usage {
     @Volatile
     private var sessionActive: () -> Boolean = { isCarSessionActive(ConnectionStateHolder.snapshot) }
 
+    /** The props of `active_month` without `month` and `install_age`. Read on the `usage` thread, only when due. */
+    @Volatile
+    private var monthFacts: (UsageState) -> Map<String, Any>? = { null }
+
+    /** The app's earlier exits, for the crash and ANR counts. Read on the `usage` thread. */
+    @Volatile
+    private var exits: () -> List<AppExit> = { emptyList() }
+
+    /** A clock that does not jump, for the time to the first picture and the minutes. */
+    @Volatile
+    private var clock: () -> Long = { SystemClock.elapsedRealtime() }
+
+    // Used only on the `usage` thread.
+    private var sessions = UsageSessions()
+    private var carActive = false
+    private var exitsChecked = false
+
+    private val screenCounted = AtomicBoolean(false)
+
     /**
      * True when this build has a key that it may send with ([UsageKey.sendKey]). Without one, the app counts nothing
      * and shows no notice and no switch.
@@ -73,6 +96,8 @@ object Usage {
         }
         sender = UsageSender(key, HttpTransport(URL(UsageWire.URL)), log = log::log)
         jobs = UsageJobs(app)
+        monthFacts = { state -> UsageFacts.monthFacts(UsageFacts.read(app, state.aaResolution)) }
+        exits = { UsageFacts.readExits(app) }
         engine = UsageEngine(UsageStore(File(app.filesDir, FILE))) { AppSettings.usageCounts(app) == true }
         watchSessions()
         executor.schedule({ runCatching { tickNow() } }, START_DELAY_S, TimeUnit.SECONDS)
@@ -82,6 +107,34 @@ object Usage {
     fun count(count: WeekCount, n: Int = 1) {
         val now = Instant.now()
         post { it.count(now, count, n) }
+    }
+
+    /**
+     * An app screen opened for the first time in this process: counts `starts` once, and looks at the exits of the
+     * earlier runs (crashes, ANRs). A process that only runs a job or a receiver counts no start.
+     */
+    fun screenShown() {
+        if (!screenCounted.compareAndSet(false, true)) return
+        val now = Instant.now()
+        post {
+            it.count(now, WeekCount.STARTS)
+            checkExits(it, now)
+        }
+    }
+
+    /** "Send logs" opened the share sheet. */
+    fun logsShared() = count(WeekCount.LOG_SHARES)
+
+    /** The car shows the "Android Auto isn't responding" page. */
+    fun aaNotResponding() = count(WeekCount.AA_NOT_RESPONDING)
+
+    /** The update that the app downloaded is now installed (github flavor). */
+    fun updateInstalled() = count(WeekCount.UPDATE_INSTALLS)
+
+    /** An Android Auto session asks for a picture of [width] x [height]; `active_month` sends it as `aa_resolution`. */
+    fun aaPicture(width: Int, height: Int) {
+        val value = UsageFacts.aaResolution(width, height)
+        post { it.noteAaResolution(value) }
     }
 
     /** Queues [event] when [checked] lets it through. */
@@ -101,9 +154,18 @@ object Usage {
 
     private fun tickNow() {
         val e = engine ?: return
-        // The active_month props come with #167. Until then the tick queues no active_month.
-        e.tick(Instant.now(), system(), monthProps = null)
+        val now = Instant.now()
+        // The month facts read the settings, Android Auto and the codec list, so only when active_month is due.
+        val month = if (e.monthDue(now)) runCatching { monthFacts(e.state) }.getOrNull() else null
+        e.tick(now, system(), month)
         if (e.state.queue.isEmpty()) jobs?.cancel() else jobs?.schedule()
+    }
+
+    /** Counts the exits of the earlier runs, once in each process. */
+    private fun checkExits(e: UsageEngine, now: Instant) {
+        if (exitsChecked) return
+        exitsChecked = true
+        e.countExits(now, exits())
     }
 
     /**
@@ -125,14 +187,38 @@ object Usage {
         }
     }
 
-    /** A tick when a car session ends, so the counts of the drive are queued and sent after it. */
+    /**
+     * Watches the link state. [ConnectionStateHolder] calls its listeners on the thread that changed the state, often
+     * a link thread, so the listener only takes the time and hands the change to the `usage` thread.
+     */
     private fun watchSessions() {
-        var active = sessionActive()
-        ConnectionStateHolder.addListener { snapshot ->
-            val now = isCarSessionActive(snapshot)
-            if (active && !now) tick()
-            active = now
+        val start = ConnectionStateHolder.snapshot
+        executor.execute {
+            sessions = UsageSessions(start)
+            carActive = isCarSessionActive(start)
         }
+        ConnectionStateHolder.addListener(::onConnection)
+    }
+
+    /** One change of the link state, as [ConnectionStateHolder] gives it. It only hands the work over. */
+    internal fun onConnection(snapshot: ConnectionSnapshot) {
+        val e = engine ?: return
+        val atMs = clock()
+        val now = Instant.now()
+        executor.execute { runCatching { connectionChanged(e, snapshot, atMs, now) } }
+    }
+
+    /**
+     * Counts the change on the `usage` thread. A car link that starts also looks at the exits of the earlier runs,
+     * and a tick runs when a car session ends, so the counts of the drive are queued and sent after it.
+     */
+    private fun connectionChanged(e: UsageEngine, snapshot: ConnectionSnapshot, atMs: Long, now: Instant) {
+        val step = sessions.update(snapshot, atMs)
+        if (step.linkStarted) checkExits(e, now)
+        step.counts.forEach { (count, n) -> e.count(now, count, n) }
+        val active = isCarSessionActive(snapshot)
+        if (carActive && !active) tickNow()
+        carActive = active
     }
 
     private fun post(work: (UsageEngine) -> Unit) {
@@ -147,12 +233,25 @@ object Usage {
         jobs: UsageJobControl? = null,
         system: () -> Map<String, Any> = { emptyMap() },
         sessionActive: () -> Boolean = { false },
+        monthFacts: (UsageState) -> Map<String, Any>? = { null },
+        exits: () -> List<AppExit> = { emptyList() },
+        clock: () -> Long = { 0L },
     ) {
+        awaitIdle()
         this.engine = engine
         this.sender = sender
         this.jobs = jobs
         this.system = system
         this.sessionActive = sessionActive
+        this.monthFacts = monthFacts
+        this.exits = exits
+        this.clock = clock
+        executor.submit {
+            sessions = UsageSessions()
+            carActive = false
+            exitsChecked = false
+        }.get(5, TimeUnit.SECONDS)
+        screenCounted.set(false)
     }
 
     /** Waits until the `usage` thread has done the work handed to it so far. Only for unit tests. */

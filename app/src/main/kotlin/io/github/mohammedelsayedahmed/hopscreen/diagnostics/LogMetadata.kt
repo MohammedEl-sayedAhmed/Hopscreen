@@ -17,7 +17,7 @@ internal data class DeviceFacts(
     val car: CarFacts?,
 ) {
     companion object {
-        private const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
+        const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
 
         fun read(context: Context) = DeviceFacts(
             phoneMaker = android.os.Build.MANUFACTURER,

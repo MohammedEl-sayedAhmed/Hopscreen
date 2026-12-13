@@ -97,6 +97,8 @@ class HopscreenApplication : Application() {
                 if (started++ == 0) {
                     inForeground = true
                     ActivityLog.appVisible(true)
+                    // Counts one start for each process that showed a screen; the work runs on the usage thread.
+                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {

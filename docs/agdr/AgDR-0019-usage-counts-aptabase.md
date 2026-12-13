@@ -81,9 +81,23 @@ The app sends five events. Each value is a whole number, a value from a fixed li
 |-------|------|---------------|
 | `install` | Once, the first time the counts are allowed | Nothing |
 | `active_month` | The first run in a calendar month (UTC) | Months since install, flavor, release or preview, update settings, phone maker and model, chip maker, Android Auto version, audio route, picture settings with the custom size, Android Auto picture size, frame-rate setting, encoder maker class, the location setting, and the number of car profiles |
-| `week_summary` | The first run after an ISO week (UTC) that had counts | Days used, starts, sessions by link and by protocol, sessions with a picture, minutes, sessions with a low frame rate, time to the first picture in ranges, link failures, reconnects, "not found" searches, "not responding" pages, crashes, ANRs, log shares and uploads, update installs |
+| `week_summary` | The first run after an ISO week (UTC) that had counts | Days used, starts, sessions by link and by protocol, sessions with a picture, minutes, time to the first picture in ranges, link failures, reconnects, "not found" searches, "not responding" pages, crashes, ANRs, log shares and uploads, update installs |
 | `crash` | The next start after a crash, at most 3 a week | Exception type from a fixed list, the top frame in Hopscreen's own code, its line, the thread kind, and whether a car session was active |
 | `car_month` | The first run after a month ended, one event for each car, at most 5 | Protocol, make from a fixed list, the QDLink codes and project base, the CarbitLink `carBrand` and `carModel` texts, the screen-unit name, the car software version, links that worked, a range of sessions, the best result, and the screen size |
+
+Change on 2026-12-13 (#167): `week_summary` first held the sessions with a low frame rate. The frame counter (`FrameRateCounter`) gives only the rate of the last second and a total since the app start, not an average for one session. So that count left the table.
+
+How the app counts (#167), where the table above leaves the meaning open:
+
+- A session runs from the link start (a cable session or a wireless search starts) to the link end. A replug, or a reconnect that the service makes in the meantime, is part of the same session.
+- `sessions` and the counts by link and by protocol: the first streaming phase of a session. `to_stream_*`: the seconds from the link start to that phase.
+- `reconnects`: each later streaming phase in the same session.
+- `link_failures`: a session with no streaming phase, but not a wireless search that found no car or found Wi-Fi off. `wireless_not_found` counts the search that found no car.
+- `starts`: once for each app process that shows a screen. A process that only runs a job or a receiver counts no start.
+- `crashes`, `anrs` and `native_crashes`: from Android's records of the app's exits (Android 11 and newer) that are newer than the last look. The first look counts nothing. Android 10 counts none.
+- `update_installs`: at the next update check after the downloaded update is installed. With the automatic check off, the count can come late or not at all.
+- `log_uploads`: 0 until the log upload exists (#171).
+- `aa_resolution`: the picture size of the last Android Auto session.
 
 Fields of every event: `osName` `Android`, `osVersion`, `locale`, `appVersion`, `engineName` `android-sdk`, `engineVersion` (the SDK level), `sdkVersion` `hopscreen-usage@1`, and `isDebug`. The app sends no `appBuildNumber`.
 

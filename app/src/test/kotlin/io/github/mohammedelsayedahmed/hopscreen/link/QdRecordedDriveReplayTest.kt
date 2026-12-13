@@ -4,7 +4,14 @@ import android.content.res.Resources
 import android.os.Build
 import android.util.DisplayMetrics
 import io.github.mohammedelsayedahmed.hopscreen.car.CarCodes
+import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
+import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
+import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
+import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.usage.Usage
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageEngine
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageStore
 import io.github.mohammedelsayedahmed.hopscreen.usb.UsbAccessoryConnection
 import java.io.File
 import java.io.FileOutputStream
@@ -274,6 +281,63 @@ class QdRecordedDriveReplayTest {
         assertEquals((32 until 64).toList(), (32 until 64).map { b.get(it).toInt() })
         assertEquals(listOf(0, 1, 1, 37, 2), (64 until 84 step 4).map { b.getInt(it) })
         assertTrue((84 until 512).all { b.get(it).toInt() == 0 })
+    }
+
+    // --- what the recorded session counts for the usage week (AgDR-0019) ---
+
+    @Test
+    fun `the recorded session raises the session counts of the usage week`() {
+        val engine = UsageEngine(UsageStore(File(tmp.root, "usage.json"))) { true }
+        var ms = 0L
+        Usage.use(engine, clock = { ms })
+        // The same listener as Usage.init adds.
+        val listener: (ConnectionSnapshot) -> Unit = { Usage.onConnection(it) }
+        ConnectionStateHolder.addListener(listener)
+        try {
+            // Like CarSession: the open data stream is the streaming phase, and a key frame request proves the picture.
+            val signal = CarPictureSignal()
+            val session = object : MirrorHost by host {
+                override fun onDataStreamOpen(stream: MirrorStream) {
+                    host.onDataStreamOpen(stream)
+                    ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.STREAMING) }
+                }
+
+                override fun onCarShowsPicture() {
+                    host.onCarShowsPicture()
+                    signal.onShown()
+                }
+            }
+            qd = QdTransport(conn, logger, session) {}
+            // The service starts a cable session, and the session opens the QDLink accessory.
+            ConnectionStateHolder.update { it.copy(link = CarLink.CABLE) }
+            signal.clear()
+            ConnectionStateHolder.update {
+                it.copy(phase = ConnectionPhase.ATTACHED, accessoryManufacturer = QdTransport.MANUFACTURER, accessoryModel = "QDriveLink")
+            }
+            ms = 14_000
+            // The car's commands arrive on the reader thread, as on the phone.
+            val reader = Thread({ replay(recordedSession) }, "QDLink-reader")
+            reader.start()
+            reader.join(TimeUnit.SECONDS.toMillis(5))
+            ms = 14_000 + 20 * 60_000L
+            // The car closes the link: the session ends, then the service.
+            signal.clear()
+            ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = "read failed: EIO") }
+            ConnectionStateHolder.update { it.copy(link = CarLink.NONE) }
+            Usage.awaitIdle()
+
+            assertEquals(
+                mapOf(
+                    "sessions" to 1, "sessions_cable" to 1, "sessions_qdlink" to 1, "to_stream_10_29" to 1,
+                    "sessions_picture" to 1, "minutes" to 20,
+                ),
+                engine.state.weeks.values.single().counts,
+            )
+        } finally {
+            ConnectionStateHolder.removeListener(listener)
+            ConnectionStateHolder.update { ConnectionSnapshot() }
+            Usage.use(null)
+        }
     }
 
     private fun JSONObject.toMap(): Map<String, Any> = keys().asSequence().associateWith { get(it) }

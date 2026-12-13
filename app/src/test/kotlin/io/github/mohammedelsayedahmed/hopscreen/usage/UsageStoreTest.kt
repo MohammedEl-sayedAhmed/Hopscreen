@@ -34,9 +34,21 @@ class UsageStoreTest {
             month = "2026-12",
             weeks = mapOf("2026-W50" to WeekCounts(0b1000001, mapOf("starts" to 2, "minutes" to 30))),
             queue = UsageTables.EVENTS.keys.map(UsageSamples::event),
+            exitsSeen = 1_765_000_000_000L,
+            aaResolution = "1080p",
         )
         store.write(state)
         assertEquals(state, store.read())
+    }
+
+    @Test
+    fun `an exit time or a picture size that is not valid reads as unknown`() {
+        file.writeText("""{"install":"2026-12-13","exitsSeen":-5,"aaResolution":"4K"}""")
+        assertNull(store.read().exitsSeen)
+        assertNull(store.read().aaResolution)
+        file.writeText("""{"install":"2026-12-13","exitsSeen":"soon","aaResolution":7}""")
+        assertNull(store.read().exitsSeen)
+        assertNull(store.read().aaResolution)
     }
 
     @Test

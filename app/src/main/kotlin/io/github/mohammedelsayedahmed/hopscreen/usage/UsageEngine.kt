@@ -87,7 +87,7 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
         val queued = made.mapNotNull(::checked)
         if (s.install == install && s.month == monthCounted && ended.isEmpty()) return 0
         save(
-            UsageState(
+            s.copy(
                 install = install,
                 month = monthCounted,
                 weeks = s.weeks - ended.toSet(),
@@ -95,6 +95,43 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
             ),
         )
         return queued.size
+    }
+
+    /**
+     * True when `active_month` is due at [now]: the counts are allowed, and no `active_month` was queued in this
+     * calendar month.
+     */
+    fun monthDue(now: Instant): Boolean = allowed() && state.month != UsageCalendar.month(now)
+
+    /**
+     * Counts the crashes, ANRs and native crashes in [exits] that are newer than the last look, in the week of [now],
+     * and keeps the time of the newest one. The first look only keeps that time: an exit from before the counts were
+     * on is not counted. While the counts are not allowed, nothing is counted, and the time moves on only when it was
+     * kept before (so `usage.json` is not written before the notice).
+     */
+    fun countExits(now: Instant, exits: List<AppExit>) {
+        val s = state
+        val seen = s.exitsSeen
+        if (!allowed()) {
+            val newest = exits.maxOfOrNull { it.time } ?: return
+            if (seen != null && newest > seen) save(s.copy(exitsSeen = newest))
+            return
+        }
+        val newest = maxOf(exits.maxOfOrNull { it.time } ?: 0L, seen ?: 0L)
+        if (seen != null) {
+            exits.filter { it.time > seen }.mapNotNull { UsageFacts.exitCount(it.reason) }
+                .groupingBy { it }.eachCount()
+                .forEach { (c, n) -> count(now, c, n) }
+        }
+        val after = state
+        if (after.exitsSeen != newest) save(after.copy(exitsSeen = newest))
+    }
+
+    /** Keeps [value] as the `aa_resolution` of the last Android Auto session, when it is a value of the table. */
+    fun noteAaResolution(value: String) {
+        if (!allowed() || value !in UsageFacts.AA_RESOLUTIONS) return
+        val s = state
+        if (s.aaResolution != value) save(s.copy(aaResolution = value))
     }
 
     /**

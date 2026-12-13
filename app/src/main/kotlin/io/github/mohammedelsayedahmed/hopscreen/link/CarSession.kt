@@ -231,6 +231,8 @@ class CarSession(
     private fun onAaNotResponding() {
         if (!mayAutoOpenAa(released, display.screen)) return
         logger.log("Android Auto handshake retries used up -- server not responding")
+        // One count each time the page comes up; the retries behind the same page count no more.
+        if (display.screen != CarScreen.NOT_RESPONDING) io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaNotResponding()
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
         startServerPoll(NOT_RESPONDING_RETRY_MS)
@@ -373,6 +375,7 @@ class CarSession(
             aaWatchdog.postDelayed({ if (mayAutoOpenAa(released, display.screen)) openAndroidAuto() }, 1500)
         }
         val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context)
+        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaPicture(config.resolution.width, config.resolution.height)
         val fillMode = io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context)
         logger.log(
             "Android Auto config: resolution=${config.resolution.width}x${config.resolution.height} " +
