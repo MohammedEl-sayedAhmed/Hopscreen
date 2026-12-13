@@ -53,6 +53,7 @@ import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
+import io.github.mohammedelsayedahmed.hopscreen.usage.Usage
 
 /** Page with a back arrow and a large title, as in the phone's own settings; Settings, Help, About and Nearby cars share it. */
 @Composable
@@ -123,7 +124,10 @@ private fun WirelessCarGroup() {
     }
 }
 
-/** What leaves the phone: the location the car may ask for. Off until the owner turns it on. */
+/**
+ * What leaves the phone: the location the car may ask for (off until the owner turns it on), and the usage counts
+ * (AgDR-0019). The counts row shows only in a build that may send them.
+ */
 @Composable
 private fun PrivacyGroup() {
     val context = LocalContext.current
@@ -136,6 +140,18 @@ private fun PrivacyGroup() {
         ) {
             AppSettings.setSendLocationToCar(context, it)
             send = it
+        }
+        if (Usage.available) {
+            val counts = rememberUsageCounts() == true
+            RowDivider(start = 20.dp) // the rows have no icon
+            SwitchRow(
+                stringResource(R.string.settings_usage_counts), stringResource(R.string.settings_usage_counts_body),
+                counts, "settings.usage_counts",
+            ) {
+                AppSettings.setUsageCounts(context, it)
+                // Off deletes the queue and the week counts and cancels job 3602; on queues what is due.
+                if (it) Usage.tick() else Usage.forget()
+            }
         }
     }
 }

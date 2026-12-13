@@ -29,6 +29,7 @@ object AppSettings {
     private const val DEFAULT_PICTURE_SIZE = "auto"
     private const val DEFAULT_FILL_MODE = "fit"
     private const val DEFAULT_AUDIO_ROUTE = "phone_direct"
+    private const val USAGE_COUNTS = "usage_counts"
 
     /**
      * The value in effect for every key that a car profile keeps, when nothing is stored.
@@ -65,7 +66,24 @@ object AppSettings {
      * first-start notice: then the app counts nothing. After the notice, true for on and false for off.
      */
     fun usageCounts(context: Context): Boolean? =
-        prefs(context).takeIf { it.contains("usage_counts") }?.getBoolean("usage_counts", false)
+        prefs(context).takeIf { it.contains(USAGE_COUNTS) }?.getBoolean(USAGE_COUNTS, false)
+
+    /** "OK" on the first-start notice sets true; the Settings switch sets either value (#166). */
+    fun setUsageCounts(context: Context, on: Boolean) = prefs(context).edit().putBoolean(USAGE_COUNTS, on).apply()
+
+    /**
+     * Calls [onChange] on the main thread after each change of the usage counts switch, so the notice and the
+     * Settings row show the same value. Returns the call that stops the watch.
+     */
+    fun watchUsageCounts(context: Context, onChange: (Boolean?) -> Unit): () -> Unit {
+        val p = prefs(context)
+        // The preferences keep only a weak reference: the returned call holds this one while the watch runs.
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == USAGE_COUNTS) onChange(usageCounts(context))
+        }
+        p.registerOnSharedPreferenceChangeListener(listener)
+        return { p.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     fun wirelessCar(context: Context): RememberedCar? {
         val p = prefs(context)

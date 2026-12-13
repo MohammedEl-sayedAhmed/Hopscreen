@@ -49,7 +49,7 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   service/                 foreground service that holds the link
   settings/  ui/           preferences and Compose screens
   diagnostics/             log file, developer tools
-  usage/                   anonymous usage counts (AgDR-0019): event tables, checked(), usage.json, sender, job 3602
+  usage/                   anonymous usage counts (AgDR-0019): event tables, checked(), usage.json, sender, job 3602 (notice: ui/UsageNotice.kt)
 app/src/main/assets/aa/    Android Auto head-unit certificate and key (see PROVENANCE.md)
 app/src/github/            only the github flavor: self-update from GitHub Releases (update/, the Updates screen, its manifest entries, strings and settings)
 app/src/play/              only the play flavor: AppUpdates, a seam that does nothing

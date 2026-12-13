@@ -5,7 +5,8 @@ import android.util.Log
 
 /**
  * One-shot "did we crash last run" flag, purely local (a SharedPreferences
- * entry, not a network upload -- there's no telemetry backend). The full
+ * entry, not a network upload). The usage counts of AgDR-0019 send no stack
+ * trace: at most the kind of error and its place in the code. The full
  * stack trace already lands in the unified log via
  * [HopscreenApplication]'s crash handler; this just makes the *fact* of a
  * crash visible on the next launch without having to go dig through an

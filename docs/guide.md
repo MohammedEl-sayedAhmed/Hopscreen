@@ -229,6 +229,7 @@ Tap the gear on the Home screen.
 |---------|--------------|
 | **Your car** | Shows the car that Hopscreen remembers for a connection without a cable. Tap **Forget** to remove it. This row shows only when there is such a car. |
 | **Send location to the car** | Off at first. When it is on and the car asks, Hopscreen sends your position, speed, altitude and heading, and the time of the reading. |
+| **Send anonymous usage counts** | On after the first-start notice. Hopscreen sends a few anonymous counts a month, such as your phone and car models. Turn it off to stop them and delete the counts that the phone keeps. Only in the app from GitHub Releases. |
 | **Check for updates** | Looks for a newer version now. |
 | **Help** | Short fixes, and **Run setup again**. |
 | **About** | The version, the licence and the source code. |
@@ -366,6 +367,7 @@ Hopscreen has no account, no ads and no analytics.
 - **Your phone's name.** The car link tells the car the brand and the model of your phone.
 - **Updates.** The app from GitHub Releases asks GitHub for the newest release. It does that once a day and when the app opens. You can turn that off in **Settings**, **Advanced**, **Updates**.
 - **Logs.** The app keeps logs on your phone. They leave the phone only when you tap **Send logs** and choose where to send them.
+- **Usage counts.** The app from GitHub Releases sends a few anonymous counts a month to Aptabase, in the EU, such as your phone and car models. It sends no location and no ID. The first time you open the app, a notice tells you what it sends; tap **Details** for the full list. Turn the counts off in **Settings**, **Send anonymous usage counts**.
 - **Backup.** Hopscreen's data is not in the Android cloud backup. It does not move to a new phone with the Android device transfer. On a new phone, do the setup again.
 
 ## Words in this guide

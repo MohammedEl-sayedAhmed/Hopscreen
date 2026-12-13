@@ -124,7 +124,7 @@ class HopscreenApplication : Application() {
      * one-shot marker so the *next* launch can tell the user it crashed last time (see
      * [io.github.mohammedelsayedahmed.hopscreen.diagnostics.CrashMarker]). The log stays in the
      * app's own storage; "Send logs" is the one way it leaves the phone. Purely local -- no
-     * network upload, there's no backend to send it to.
+     * network upload. The usage counts of AgDR-0019 send no log line or stack trace.
      */
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
