@@ -180,10 +180,12 @@ def summary(tables, repo, today, traffic_read):
               "A unique cloner or visitor is counted once a day, so someone who clones on three days counts three "
               "times in the added-up uniques.",
               "",
-              "Clones include those by build machines: every run of the Android CI workflow clones the repository. "
+              "Clones include those by build machines: every CI run that checks out the code, such as Android CI, CodeQL "
+              "and the release checks, clones the repository. "
               "The stats workflow does not, so it adds nothing to the counts.",
               "",
-              "A release that is deleted leaves GitHub's numbers, as each preview does once a newer one replaces it. "
+              "A release that is deleted leaves GitHub's numbers, as each preview does when preview.yml prunes it, 7 days "
+              "after it is published. "
               "Its files keep the last count recorded here, so the totals and the badge never fall; the table "
               "adds up the deleted releases in one row.",
               "",

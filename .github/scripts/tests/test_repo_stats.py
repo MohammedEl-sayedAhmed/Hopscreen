@@ -39,7 +39,7 @@ def day(d, count, uniques):
     return {"timestamp": f"{d}T00:00:00Z", "count": count, "uniques": uniques}
 
 
-def fetched(clones=(), views=(), downloads=(("v0.1.0", "Hopscreen.apk", 9), ("v0.1.0", "SHA256SUMS.txt", 1)),
+def fetched(clones=(), views=(), downloads=(("v0.1.0", "Hopscreen-0.1.0.apk", 9), ("v0.1.0", "SHA256SUMS.txt", 1)),
             referrers=(("github.com", 6, 3),), traffic=True, published=None, stargazers=None, forks=None):
     """What fetch() returns. published: {tag: day} for the releases' published_at; stargazers and forks:
     the days of each star and fork (None: not read)."""
@@ -67,15 +67,15 @@ class Update(unittest.TestCase):
 
     def test_snapshots_keep_one_set_of_rows_a_day(self):
         a = stats.update({}, fetched(), REPO, "2026-10-01")
-        b = stats.update(a, fetched(downloads=(("v0.1.0", "Hopscreen.apk", 12),)), REPO, "2026-10-01")  # same day again
-        c = stats.update(b, fetched(downloads=(("v0.1.0", "Hopscreen.apk", 15),)), REPO, "2026-10-02")
+        b = stats.update(a, fetched(downloads=(("v0.1.0", "Hopscreen-0.1.0.apk", 12),)), REPO, "2026-10-01")  # same day again
+        c = stats.update(b, fetched(downloads=(("v0.1.0", "Hopscreen-0.1.0.apk", 15),)), REPO, "2026-10-02")
         rows = stats.read_csv(c["downloads.csv"])
         self.assertEqual([(r["date"], r["asset"], r["downloads"]) for r in rows],
-                         [("2026-10-01", "Hopscreen.apk", "12"), ("2026-10-02", "Hopscreen.apk", "15")])
+                         [("2026-10-01", "Hopscreen-0.1.0.apk", "12"), ("2026-10-02", "Hopscreen-0.1.0.apk", "15")])
         self.assertEqual(len(stats.read_csv(c["repo.csv"])), 2)
 
     def test_the_checksum_list_is_not_a_download(self):
-        new = stats.update({}, fetched(downloads=(("v0.1.0", "Hopscreen.apk", 9), ("v0.1.0", "Hopscreen-debug.apk", 2),
+        new = stats.update({}, fetched(downloads=(("v0.1.0", "Hopscreen-0.1.0.apk", 9), ("v0.1.0", "Hopscreen-0.1.0-play.apk", 2),
                                                   ("v0.1.0", "SHA256SUMS.txt", 7))), REPO, "2026-10-01")
         self.assertEqual(json.loads(new["badges/downloads.json"]),
                          {"schemaVersion": 1, "label": "downloads", "message": "11", "color": stats.COLOUR})
@@ -83,13 +83,13 @@ class Update(unittest.TestCase):
         self.assertIn("| v0.1.0 | SHA256SUMS.txt | 7 |", new["README.md"], "still listed, just not counted")
 
     def test_a_deleted_release_keeps_its_last_count(self):
-        # a preview counted on two days, then deleted (as preview.yml does once a newer one comes out): GitHub's
+        # a preview counted on two days, then deleted (as preview.yml does 7 days after it is published): GitHub's
         # numbers lose it, but the badge, the summary and the chart keep its last count, so they never fall
         new = {}
-        for today, downloads in (("2026-11-06", (("v0.1.0", "Hopscreen.apk", 60), ("v0.2.0-preview.1", "Hopscreen-0.2.0-preview.1.apk", 3))),
-                                 ("2026-11-07", (("v0.1.0", "Hopscreen.apk", 61), ("v0.2.0-preview.1", "Hopscreen-0.2.0-preview.1.apk", 4),
+        for today, downloads in (("2026-11-06", (("v0.1.0", "Hopscreen-0.1.0.apk", 60), ("v0.2.0-preview.1", "Hopscreen-0.2.0-preview.1.apk", 3))),
+                                 ("2026-11-07", (("v0.1.0", "Hopscreen-0.1.0.apk", 61), ("v0.2.0-preview.1", "Hopscreen-0.2.0-preview.1.apk", 4),
                                                  ("v0.2.0-preview.1", "SHA256SUMS.txt", 2))),
-                                 ("2026-11-08", (("v0.1.0", "Hopscreen.apk", 62), ("v0.2.0-preview.2", "Hopscreen-0.2.0-preview.2.apk", 0)))):
+                                 ("2026-11-08", (("v0.1.0", "Hopscreen-0.1.0.apk", 62), ("v0.2.0-preview.2", "Hopscreen-0.2.0-preview.2.apk", 0)))):
             new = stats.update(new, fetched(downloads=downloads), REPO, today)
         self.assertEqual(json.loads(new["badges/downloads.json"])["message"], "66", "62 + 0, and the deleted preview's 4")
         self.assertIn("| Downloads of the app, all releases | 66 |", new["README.md"])
@@ -99,8 +99,8 @@ class Update(unittest.TestCase):
         points, _ = Plot(chart(new), "downloads").series("downloads")
         self.assertEqual(points, [("2026-11-06", 63), ("2026-11-07", 65), ("2026-11-08", 66)])
         # more deleted previews still make one row
-        for today, downloads in (("2026-11-09", (("v0.1.0", "Hopscreen.apk", 63), ("v0.2.0-preview.3", "Hopscreen-0.2.0-preview.3.apk", 1))),
-                                 ("2026-11-10", (("v0.1.0", "Hopscreen.apk", 63),))):
+        for today, downloads in (("2026-11-09", (("v0.1.0", "Hopscreen-0.1.0.apk", 63), ("v0.2.0-preview.3", "Hopscreen-0.2.0-preview.3.apk", 1))),
+                                 ("2026-11-10", (("v0.1.0", "Hopscreen-0.1.0.apk", 63),))):
             new = stats.update(new, fetched(downloads=downloads), REPO, today)
         self.assertIn("| 3 deleted releases | the app's files | 5 |", new["README.md"], "4 + 0 + 1, still one row")
         self.assertEqual(json.loads(new["badges/downloads.json"])["message"], "68")
@@ -268,13 +268,13 @@ def vertices(d):
 
 
 class Charts(unittest.TestCase):
-    # Three days of the stats branch: the 0.1.0 APK and debug APK (and the checksum list, which
+    # Three days of the stats branch: two APKs of 0.1.0, counted alike (and the checksum list, which
     # doesn't count), then 0.2.0 on the second day; four stars, one fork; clones and views by day
     def history(self):
         new, published = {}, {"v0.1.0": "2026-09-26", "v0.2.0": "2026-10-19"}
-        days = [("2026-10-18", (("v0.1.0", "Hopscreen.apk", 9), ("v0.1.0", "Hopscreen-debug.apk", 2), ("v0.1.0", "SHA256SUMS.txt", 1))),
-                ("2026-10-19", (("v0.2.0", "Hopscreen.apk", 0), ("v0.1.0", "Hopscreen.apk", 9), ("v0.1.0", "Hopscreen-debug.apk", 3), ("v0.1.0", "SHA256SUMS.txt", 4))),
-                ("2026-10-20", (("v0.2.0", "Hopscreen.apk", 4), ("v0.2.0", "SHA256SUMS.txt", 2), ("v0.1.0", "Hopscreen.apk", 10), ("v0.1.0", "Hopscreen-debug.apk", 3)))]
+        days = [("2026-10-18", (("v0.1.0", "Hopscreen-0.1.0.apk", 9), ("v0.1.0", "Hopscreen-0.1.0-play.apk", 2), ("v0.1.0", "SHA256SUMS.txt", 1))),
+                ("2026-10-19", (("v0.2.0", "Hopscreen-0.2.0.apk", 0), ("v0.1.0", "Hopscreen-0.1.0.apk", 9), ("v0.1.0", "Hopscreen-0.1.0-play.apk", 3), ("v0.1.0", "SHA256SUMS.txt", 4))),
+                ("2026-10-20", (("v0.2.0", "Hopscreen-0.2.0.apk", 4), ("v0.2.0", "SHA256SUMS.txt", 2), ("v0.1.0", "Hopscreen-0.1.0.apk", 10), ("v0.1.0", "Hopscreen-0.1.0-play.apk", 3)))]
         for today, downloads in days:
             new = stats.update(new, fetched(
                 downloads=downloads, published={t: published[t] for t, _, _ in downloads},

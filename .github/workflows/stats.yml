@@ -11,6 +11,9 @@
 # "Administration: Read-only" permission. Without it, or once it has expired, a run records the downloads, stars
 # and forks and then fails, so that GitHub's email for a failed run comes while the last 14 days of clones and
 # views can still be read.
+#
+# GitHub stops scheduled workflows after 60 days with no activity in the repository, and a stopped schedule
+# sends no failure email. Then start one run by hand to wake the schedule.
 name: Repository stats
 
 on:
