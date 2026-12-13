@@ -359,7 +359,7 @@ The logs hold your phone's model, your car's name and the name of your music app
 
 ## Privacy
 
-Hopscreen has no account, no ads and no analytics.
+Hopscreen has no account and no ads. The app from GitHub Releases sends a few anonymous usage counts, which you can turn off (see **Usage counts** below).
 
 - **Location.** Hopscreen uses your location for night mode. That stays on your phone.
 - **Location to the car.** Hopscreen sends no location to the car unless you turn on **Send location to the car**. Then, when the car asks, it sends your position, speed, altitude and heading, and the time of the reading. Hopscreen does not save them.
@@ -367,7 +367,7 @@ Hopscreen has no account, no ads and no analytics.
 - **Your phone's name.** The car link tells the car the brand and the model of your phone.
 - **Updates.** The app from GitHub Releases asks GitHub for the newest release. It does that once a day and when the app opens. You can turn that off in **Settings**, **Advanced**, **Updates**.
 - **Logs.** The app keeps logs on your phone. They leave the phone only when you tap **Send logs** and choose where to send them.
-- **Usage counts.** The app from GitHub Releases sends a few anonymous counts a month to Aptabase, in the EU, such as your phone and car models. It sends no location and no ID. The first time you open the app, a notice tells you what it sends; tap **Details** for the full list. Turn the counts off in **Settings**, **Send anonymous usage counts**.
+- **Usage counts.** The app from GitHub Releases sends a few anonymous counts a month to Aptabase, in the EU, such as your phone and car models. It sends no location and no ID. The first time you open the app, a notice tells you what it sends; tap **Details** for the kinds of values. The privacy page lists each value. Turn the counts off in **Settings**, **Send anonymous usage counts**.
 - **Backup.** Hopscreen's data is not in the Android cloud backup. It does not move to a new phone with the Android device transfer. On a new phone, do the setup again.
 
 ## Words in this guide

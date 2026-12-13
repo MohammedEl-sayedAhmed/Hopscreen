@@ -104,11 +104,13 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
      * and sends nothing.
      */
     fun flush(paused: () -> Boolean = { false }, send: (List<UsageEvent>) -> Outcome): Boolean {
-        if (!allowed()) {
-            forget()
-            return false
-        }
         while (true) {
+            // Checked before each batch: the switch can go off during a send. Then the next batch does not go,
+            // and the queue is deleted.
+            if (!allowed()) {
+                forget()
+                return false
+            }
             val batch = state.queue.take(UsageWire.BATCH)
             if (batch.isEmpty()) return false
             if (paused() || send(batch) == Outcome.KEPT) return true

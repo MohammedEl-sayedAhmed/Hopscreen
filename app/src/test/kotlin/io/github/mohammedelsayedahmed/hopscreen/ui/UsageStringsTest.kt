@@ -10,8 +10,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The texts of the usage counts notice and switch (#166), as the owner approved them on 2026-12-13: the short line
- * that names the phone and car models, one "OK", and a Details paragraph that names each kind of value of
- * AgDR-0019. The test reads the source, so a changed or missing text fails with no emulator.
+ * that names the phone and car models, one "OK", and a Details paragraph that names the groups of values of
+ * AgDR-0019 and sends the reader to the privacy notice for each value. The test reads the source, so a changed or
+ * missing text fails with no emulator.
  */
 class UsageStringsTest {
     private fun strings(folder: String): Map<String, String> {
@@ -47,6 +48,9 @@ class UsageStringsTest {
                 "You can turn this off at any time in Settings, Privacy.",
             en["usage_notice_text"],
         )
+        assertEquals("Details", en["usage_notice_details_show"])
+        assertEquals("Less", en["usage_notice_details_hide"])
+        assertEquals("Privacy notice", en["usage_notice_privacy"])
         assertEquals("OK", en["usage_notice_ok"])
         assertEquals("Send anonymous usage counts", en["settings_usage_counts"])
         assertEquals("A few anonymous counts a month, such as your phone and car models. No location and no ID.", en["settings_usage_counts_body"])
@@ -56,8 +60,12 @@ class UsageStringsTest {
                 "يمكنك إيقاف ذلك في أي وقت من الإعدادات، الخصوصية.",
             plain(ar["usage_notice_text"]!!),
         )
+        assertEquals("التفاصيل", ar["usage_notice_details_show"])
+        assertEquals("أقل", ar["usage_notice_details_hide"])
+        assertEquals("إشعار الخصوصية", ar["usage_notice_privacy"])
         assertEquals("حسنًا", ar["usage_notice_ok"])
         assertEquals("إرسال أعداد استخدام مجهولة الهوية", ar["settings_usage_counts"])
+        assertEquals("بضعة أعداد مجهولة الهوية كل شهر، مثل طراز هاتفك وطراز سيارتك. لا موقع ولا معرّف.", ar["settings_usage_counts_body"])
     }
 
     @Test
@@ -69,27 +77,38 @@ class UsageStringsTest {
     }
 
     @Test
-    fun `Details names each kind of value of AgDR-0019`() {
+    fun `Details names the groups of values in both languages and sends the reader to the privacy notice`() {
+        // One pair a group: the English and the Arabic lists cannot drift apart.
+        val groups = listOf(
+            "the maker, the model and the chip maker" to "الشركة المصنّعة والطراز ومصنّع المعالج",
+            "Android, Android Auto and Hopscreen versions" to "إصدارات Android وAndroid Auto وHopscreen",
+            "the language" to "اللغة",
+            "the make and model" to "الشركة والطراز",
+            "the screen-unit name and codes" to "اسم وحدة الشاشة ورموزها",
+            "the car software version" to "إصدار برنامج السيارة",
+            "the screen size" to "حجم الشاشة",
+            "the links that worked" to "طرق الاتصال التي نجحت",
+            "picture, frame rate, sound and updates" to "الصورة ومعدّل الإطارات والصوت والتحديثات",
+            "whether the car may get your location" to "هل يمكن للسيارة الحصول على موقعك",
+            "how many car profiles" to "عدد ملفات السيارات",
+            "days and minutes of use" to "أيام الاستخدام ودقائقه",
+            "the sessions that worked or failed" to "الجلسات التي نجحت أو فشلت",
+            "the time to the first picture" to "الوقت حتى أول صورة",
+            "reconnects" to "إعادة الاتصال",
+            "crashes" to "التعطّلات",
+            "log shares and update installs" to "مشاركة السجلات، وتثبيت التحديثات",
+            "the kind of error, the place in Hopscreen's code" to "نوع الخطأ ومكانه في كود Hopscreen",
+            "whether a car session was on" to "هل كانت جلسة سيارة قائمة",
+            "Aptabase, in the EU" to "Aptabase، في الاتحاد الأوروبي",
+            "for up to 5 years" to "لمدة تصل إلى 5 سنوات",
+        )
         val details = plain(en["usage_notice_details"]!!)
-        for (kind in listOf(
-            "the maker, the model and the chip maker", "Android, Android Auto and Hopscreen versions", "the language",
-            "the make and model", "the screen-unit name and codes", "the car software version", "the screen size",
-            "the links that worked", "picture, frame rate, sound and updates", "whether the car may get your location",
-            "how many car profiles", "days and minutes of use", "the sessions that worked or failed",
-            "the time to the first picture", "reconnects", "crashes", "log shares and update installs",
-            "the kind of error, the place in Hopscreen's code", "whether a car session was on",
-            "Aptabase, in the EU", "for up to 5 years",
-        )) {
-            assertTrue(kind, kind in details)
-        }
         val detailsAr = plain(ar["usage_notice_details"]!!)
-        for (kind in listOf(
-            "الشركة المصنّعة والطراز ومصنّع المعالج", "إصدارات Android وAndroid Auto وHopscreen", "اللغة",
-            "الشركة والطراز", "اسم وحدة الشاشة ورموزها", "إصدار برنامج السيارة", "حجم الشاشة", "طرق الاتصال التي نجحت",
-            "هل يمكن للسيارة الحصول على موقعك", "عدد ملفات السيارات", "أيام الاستخدام ودقائقه", "الوقت حتى أول صورة",
-            "نوع الخطأ ومكانه في كود Hopscreen", "Aptabase، في الاتحاد الأوروبي", "لمدة تصل إلى 5 سنوات",
-        )) {
-            assertTrue(kind, kind in detailsAr)
+        for ((english, arabic) in groups) {
+            assertTrue(english, english in details)
+            assertTrue(arabic, arabic in detailsAr)
         }
+        assertTrue(details.endsWith(" The privacy notice lists each value."))
+        assertTrue(detailsAr.endsWith(" يذكر إشعار الخصوصية كل قيمة."))
     }
 }
