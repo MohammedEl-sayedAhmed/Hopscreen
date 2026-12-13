@@ -151,6 +151,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 
 - `.github/scripts/repo_stats.py`, run once a day by `stats.yml`, reads the releases list through the REST API. It saves each `.apk` asset's `download_count` to `downloads.csv` on a `stats` branch.
 - A download is not an install. The in-app updater downloads each new APK from the same address (AgDR-0012). The `install` event counts new installs.
+- Updated by #174: the same run also keeps clones, page views, referrers, stars and forks, as the Sedjem script does. GitHub keeps clones and views for 14 days only. To read them, the run needs a fine-grained token for this repository only, with "Administration: Read-only" access, in the `STATS_TOKEN` secret. The token can read the repository settings but cannot change anything. A run that cannot read the traffic saves the rest and then fails, so a lost day shows. Without the token, the downloads, stars and forks are still kept.
 
 ### Totals and the tested-cars list
 
