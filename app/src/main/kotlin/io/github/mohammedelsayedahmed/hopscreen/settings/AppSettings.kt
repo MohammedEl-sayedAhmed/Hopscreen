@@ -60,6 +60,13 @@ object AppSettings {
     fun carConnectedOnce(context: Context): Boolean = prefs(context).getBoolean("car_connected_once", false)
     fun setCarConnectedOnce(context: Context) = prefs(context).edit().putBoolean("car_connected_once", true).apply()
 
+    /**
+     * The usage counts switch (docs/agdr/AgDR-0019-usage-counts-aptabase.md). Null until the user closes the
+     * first-start notice: then the app counts nothing. After the notice, true for on and false for off.
+     */
+    fun usageCounts(context: Context): Boolean? =
+        prefs(context).takeIf { it.contains("usage_counts") }?.getBoolean("usage_counts", false)
+
     fun wirelessCar(context: Context): RememberedCar? {
         val p = prefs(context)
         val address = p.getString("wireless_car_address", null) ?: return null

@@ -1,0 +1,109 @@
+package io.github.mohammedelsayedahmed.hopscreen.usage
+
+import java.io.IOException
+import java.time.Instant
+
+/**
+ * The usage counts on the phone, without Android: counting, the queue, what is due at a tick, and forgetting.
+ * [Usage] runs every call on its one `usage` thread, so this class needs no lock. A unit test calls it directly.
+ *
+ * Nothing is counted or queued while [allowed] is false: before the first-start notice (`usage_counts` unset) and
+ * after the user turned the counts off.
+ */
+internal class UsageEngine(private val store: UsageStore, private val allowed: () -> Boolean) {
+
+    private var loaded: UsageState? = null
+
+    /** What the phone keeps now. The first use reads `usage.json`. */
+    val state: UsageState
+        get() = loaded ?: store.read().also { loaded = it }
+
+    /** Keeps [next]. When the file cannot be written, the state stays in memory until the next change. */
+    private fun save(next: UsageState) {
+        loaded = next
+        try {
+            store.write(next)
+        } catch (e: IOException) {
+            // Written again with the next change.
+        }
+    }
+
+    /** Adds [n] to [count] in the week of [now], and marks the day of [now] as a day of use. */
+    fun count(now: Instant, count: WeekCount, n: Int = 1) {
+        if (n <= 0 || !allowed()) return
+        val s = state
+        val key = UsageCalendar.week(now)
+        val week = s.weeks[key] ?: WeekCounts()
+        val sum = ((week.counts[count.prop] ?: 0).toLong() + n).coerceAtMost(count.max.toLong()).toInt()
+        val next = WeekCounts(week.days or UsageCalendar.dayBit(now), week.counts + (count.prop to sum))
+        save(s.copy(weeks = s.weeks + (key to next)))
+    }
+
+    /** Queues [event] when [checked] lets it through, such as a `crash` event. The oldest event goes first. */
+    fun add(event: UsageEvent) {
+        if (!allowed()) return
+        val ok = checked(event) ?: return
+        val s = state
+        save(s.copy(queue = (s.queue + ok).takeLast(UsageTables.MAX_QUEUE)))
+    }
+
+    /**
+     * Queues what is due at [now], and returns how many events it queued:
+     * - `install`, the first time the counts are allowed on this phone;
+     * - `active_month`, the first time in a calendar month, when [monthProps] gives its props (without `month` and
+     *   `install_age`, which come from here);
+     * - a `week_summary` for each week before this one that has counts. The week's counts go with it.
+     *
+     * Each event gets [system] as its `systemProps`, and goes through [checked]. When the counts are not allowed,
+     * the tick forgets what the phone kept (the user turned them off meanwhile) and queues nothing.
+     */
+    fun tick(now: Instant, system: Map<String, Any>, monthProps: Map<String, Any>?): Int {
+        if (!allowed()) {
+            forget()
+            return 0
+        }
+        val s = state
+        val made = ArrayList<UsageEvent>()
+        val install = s.install ?: UsageCalendar.day(now)
+        if (s.install == null) made += UsageEvent(UsageTables.INSTALL, emptyMap(), system)
+
+        val month = UsageCalendar.month(now)
+        var monthCounted = s.month
+        if (s.month != month && monthProps != null) {
+            val props = monthProps + mapOf("month" to month, "install_age" to UsageCalendar.installAge(install, month))
+            made += UsageEvent(UsageTables.ACTIVE_MONTH, props, system)
+            monthCounted = month
+        }
+
+        val thisWeek = UsageCalendar.week(now)
+        val ended = s.weeks.keys.filter { it < thisWeek }.sorted()
+        for (week in ended) {
+            val w = s.weeks.getValue(week)
+            if (w.hasCounts()) {
+                made += UsageEvent(UsageTables.WEEK_SUMMARY, UsageTables.weekSummary(week, w.days, w.counts), system)
+            }
+        }
+
+        val queued = made.mapNotNull(::checked)
+        if (s.install == install && s.month == monthCounted && ended.isEmpty()) return 0
+        save(
+            UsageState(
+                install = install,
+                month = monthCounted,
+                weeks = s.weeks - ended.toSet(),
+                queue = (s.queue + queued).takeLast(UsageTables.MAX_QUEUE),
+            ),
+        )
+        return queued.size
+    }
+
+    /**
+     * Deletes the queue and the week counts. The install day and the month stay, so a later switch-on counts no
+     * second install and no second `active_month` in the same month.
+     */
+    fun forget() {
+        val s = state
+        if (s.weeks.isEmpty() && s.queue.isEmpty()) return
+        save(s.copy(weeks = emptyMap(), queue = emptyList()))
+    }
+}
