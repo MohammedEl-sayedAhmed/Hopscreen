@@ -40,6 +40,11 @@ on:
         required: false
         default: false
         type: boolean
+      usage-key:
+        description: "The Aptabase key of the github flavor (AgDR-0019), from the repository variable USAGE_KEY_GITHUB. Empty builds an APK without usage counts."
+        required: false
+        default: ""
+        type: string
     secrets:
       HOPSCREEN_KEYSTORE_BASE64:
         required: false
@@ -69,6 +74,7 @@ jobs:
       PUBLISH: ${{ inputs.sign }}
       PREVIEW: ${{ inputs.preview }}
       NOTES: ${{ inputs.release-notes }}
+      USAGE_KEY: ${{ inputs.usage-key }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -119,13 +125,32 @@ jobs:
       # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
       # A preview takes its name, and with it N and the version code, from -PpreviewVersion (AgDR-0009).
       # Releases and previews build the github flavor only (AgDR-0011). The play flavor is built and tested by Android CI.
+      # The usage key is public: Aptabase app keys sit in every APK (AgDR-0019). It is a variable, not a secret.
       - name: Run the unit tests and build the release APK
         run: |
           args=()
           if [ "$PREVIEW" = true ]; then
             args+=("-PpreviewVersion=$VERSION")
           fi
+          if [ -n "$USAGE_KEY" ]; then
+            args+=("-PusageKeyGithub=$USAGE_KEY")
+          fi
           ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon
+
+      # A key that is missing or not an EU key leaves the APK without usage counts (the build turns it into "").
+      - name: Check the usage key in the APK
+        run: |
+          set -- app/build/outputs/apk/github/release/*.apk
+          [ "$#" -eq 1 ] || { echo "::error::Expected one APK in app/build/outputs/apk/github/release, found $#."; exit 1; }
+          if [ -z "$USAGE_KEY" ]; then
+            echo "::warning::No usage key (repository variable USAGE_KEY_GITHUB): this APK sends no usage counts."
+          # grep -c reads all of unzip's output: with -q, grep would stop early and pipefail would see unzip's SIGPIPE.
+          elif unzip -p "$1" 'classes*.dex' | grep -a -c -F -e "$USAGE_KEY" > /dev/null; then
+            echo "The APK holds the usage key." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The APK does not hold the usage key. Is USAGE_KEY_GITHUB an EU key (A-EU-...)?"
+            exit 1
+          fi
 
       - name: Check the version in the APK
         run: python3 .github/scripts/release.py check-built --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"

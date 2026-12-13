@@ -42,6 +42,9 @@ class HopscreenApplication : Application() {
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
         }
+        // The anonymous usage counts (AgDR-0019): off in a build without a key, and until the user has seen the
+        // notice. It reads no file here; its first tick runs 20 seconds later on its own thread.
+        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.init(this)
         // Carry a previous crash's full trace into THIS launch's own log
         // file (a new file per launch -- see DiagnosticLogger.currentFile())
         // rather than leaving it stuck in whatever old file was open when it

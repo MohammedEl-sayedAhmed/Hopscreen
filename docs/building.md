@@ -43,6 +43,16 @@ See [AgDR-0011](agdr/AgDR-0011-github-and-play-flavors.md).
 
 The version is `appVersionName` in `app/build.gradle.kts`. The build computes `versionCode` from it. The scheme is in [AgDR-0006](agdr/AgDR-0006-version-scheme.md), updated by [AgDR-0009](agdr/AgDR-0009-preview-version-codes.md) for previews. A preview build takes its name from `-PpreviewVersion=X.Y.Z-preview.N`.
 
+## Usage counts key
+
+The anonymous usage counts ([AgDR-0019](agdr/AgDR-0019-usage-counts-aptabase.md)) send only from a build that has an Aptabase key of the EU region (`A-EU-` and up to 64 letters or digits):
+
+- A release build of the `github` flavor takes its key from `-PusageKeyGithub`. Releases and previews pass the repository variable `USAGE_KEY_GITHUB`. The `play` flavor would take `-PusageKeyPlay`, and v1.1.0 has no such key.
+- A debug build never sends with that key. To test the counts, build with `-PusageTestKey=<key>`. That build sends `isDebug: true`, and Aptabase keeps those events apart.
+- A build without a key, or with a key of another form, counts nothing, sends nothing, and shows no notice and no switch. A local build has none by default.
+
+The key is public, as every Aptabase app key in an APK is. It is still never written into the repository.
+
 ## Signing
 
 Release builds are signed only when `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) is in the project root. It is gitignored. Without it, a release build comes out unsigned.

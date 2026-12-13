@@ -4,7 +4,7 @@ The GitHub flavor updates itself, so its manifest must declare the update pieces
 APK, the permission that keeps the daily job after a restart, the screenless install activity, the download
 receiver and the daily job service (with the system-only bind permission). The Play flavor has no update code,
 so its manifest must declare none of them, and no component of the update package. Both flavors keep the FileProvider,
-because "Send logs" uses it.
+because "Send logs" uses it, and the usage counts job service (AgDR-0019), with the system-only bind permission.
 
   python3 .github/scripts/check_manifests.py [--root DIR] [--variant debug|release]
 
@@ -35,6 +35,7 @@ BIND_JOB_SERVICE = "android.permission.BIND_JOB_SERVICE"
 UPDATE_CLASSES = ("InstallUpdateActivity", "UpdateInstallReceiver", JOB_SERVICE)  # simple names of the update components
 UPDATE_PACKAGE = ".update."  # every class of the update feature lives in a package that ends with "update"
 FILE_PROVIDER = "androidx.core.content.FileProvider"
+USAGE_JOB_SERVICE = "UsageJobService"  # sends the usage counts; not persisted, so it needs no boot permission
 FLAVORS = ("github", "play")
 
 
@@ -81,6 +82,10 @@ def problems(flavor, permissions, classes, targets=frozenset(), service_permissi
     simple_names = {simple(c) for c in classes}
     if FILE_PROVIDER not in classes:
         found.append(f"The {flavor} manifest has no {FILE_PROVIDER}. \"Send logs\" needs it.")
+    if USAGE_JOB_SERVICE not in simple_names:
+        found.append(f"The {flavor} manifest does not declare {USAGE_JOB_SERVICE}. The usage counts need it.")
+    elif service_permissions is not None and service_permissions.get(USAGE_JOB_SERVICE) != BIND_JOB_SERVICE:
+        found.append(f"The {flavor} manifest declares {USAGE_JOB_SERVICE} without {BIND_JOB_SERVICE}. Only the system may start the job.")
     if flavor == "github":
         found += [f"The github manifest does not declare {p}. The in-app update needs it."
                   for p in UPDATE_PERMISSIONS if p not in permissions]
@@ -125,7 +130,7 @@ def main(argv=None):
     for line in found:
         print(f"::error::{line}")
     if not found:
-        print(f"The {args.variant} manifests are right: github has the update pieces (install, daily job), play has none, both keep the FileProvider.")
+        print(f"The {args.variant} manifests are right: github has the update pieces (install, daily job), play has none, both keep the FileProvider and the usage job.")
     return 1 if found else 0
 
 

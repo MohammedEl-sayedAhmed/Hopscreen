@@ -81,6 +81,13 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone|location" />
 
+        <!-- Sends the anonymous usage counts (AgDR-0019), in both flavors. Only the system starts it, so it needs
+             the bind permission. The job is not persisted, so the app needs no RECEIVE_BOOT_COMPLETED for it. -->
+        <service
+            android:name=".usage.UsageJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

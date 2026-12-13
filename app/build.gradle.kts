@@ -62,6 +62,21 @@ fun buildLabelLiteral(): String {
     return "\"" + oneLine.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+/**
+ * The usage key in the Gradle property [name], as a Java string literal (AgDR-0019). A value that is not an EU key
+ * of Aptabase (`A-EU-` and up to 64 letters or digits) gives "", which turns the counts off. The warning does not
+ * print the value.
+ */
+fun usageKeyLiteral(name: String): String {
+    val raw = providers.gradleProperty(name).orNull.orEmpty().trim()
+    if (raw.isEmpty()) return "\"\""
+    if (!Regex("A-EU-[A-Za-z0-9]{1,64}").matches(raw)) {
+        logger.warn("-P$name is not an EU usage key (A-EU-...). This build has no usage counts.")
+        return "\"\""
+    }
+    return "\"$raw\""
+}
+
 /** The release version. Change only this line: versionCode follows from it (docs/agdr/AgDR-0006-version-scheme.md). */
 val appVersionName = "1.0.2"
 
@@ -109,10 +124,18 @@ android {
     // same version for both. The GitHub flavor updates itself from GitHub Releases: its update code is in
     // src/github. The Play flavor has no update code at all, because Google Play updates the app: src/play only
     // holds a seam that does nothing. Releases and previews build the GitHub flavor.
+    // Each flavor has its own usage key (AgDR-0019). release.yml and preview.yml pass -PusageKeyGithub from the
+    // repository variable USAGE_KEY_GITHUB. v1.1.0 has no play key, so the play flavor has no usage counts.
     flavorDimensions += "distribution"
     productFlavors {
-        create("github") { dimension = "distribution" }
-        create("play") { dimension = "distribution" }
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("String", "USAGE_KEY", usageKeyLiteral("usageKeyGithub"))
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "USAGE_KEY", usageKeyLiteral("usageKeyPlay"))
+        }
     }
 
     sourceSets {
@@ -146,7 +169,12 @@ android {
     }
 
     buildTypes {
+        // A debug build never sends with USAGE_KEY. It sends only with -PusageTestKey, and says isDebug: true.
+        debug {
+            buildConfigField("String", "USAGE_TEST_KEY", usageKeyLiteral("usageTestKey"))
+        }
         release {
+            buildConfigField("String", "USAGE_TEST_KEY", "\"\"")
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
         }
