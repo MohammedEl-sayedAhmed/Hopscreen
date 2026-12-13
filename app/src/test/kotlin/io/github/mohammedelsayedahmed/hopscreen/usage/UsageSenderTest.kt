@@ -21,7 +21,7 @@ class UsageSenderTest {
     @get:org.junit.Rule
     val folder = TemporaryFolder()
 
-    private val key = "A-EU-1234567890"
+    private val key = UsageSamples.APP_KEY
     private val now: Instant = Instant.parse("2026-12-13T17:41:05.250Z")
     private val servers = mutableListOf<LoopbackServer>()
 

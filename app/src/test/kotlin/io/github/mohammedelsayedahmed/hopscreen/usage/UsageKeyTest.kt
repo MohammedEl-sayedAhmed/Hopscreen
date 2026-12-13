@@ -6,8 +6,8 @@ import org.junit.Test
 
 class UsageKeyTest {
 
-    private val key = "A-EU-1234567890"
-    private val testKey = "A-EU-TEST0987"
+    private val key = UsageSamples.APP_KEY
+    private val testKey = UsageSamples.TEST_APP_KEY
 
     @Test
     fun `a release build sends with the key of its flavor`() {

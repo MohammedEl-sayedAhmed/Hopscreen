@@ -111,7 +111,7 @@ class UsageTest {
         }
     }
 
-    private fun sender(t: Transport) = UsageSender("A-EU-1234567890", t)
+    private fun sender(t: Transport) = UsageSender(UsageSamples.APP_KEY, t)
 
     /** Runs the job and waits for its answer. */
     private fun runJob(): Boolean {
