@@ -77,6 +77,9 @@ internal object UsageTables {
     /** The most events that wait on the phone. The oldest event goes first. */
     const val MAX_QUEUE = 100
 
+    /** The most `crash` events that enter the queue in one ISO week (UTC). */
+    const val MAX_CRASHES = 3
+
     const val INSTALL = "install"
     const val ACTIVE_MONTH = "active_month"
     const val WEEK_SUMMARY = "week_summary"

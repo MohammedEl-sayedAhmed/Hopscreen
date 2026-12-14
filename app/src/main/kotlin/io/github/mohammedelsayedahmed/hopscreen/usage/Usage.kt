@@ -28,6 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * A tick runs 20 seconds after the app starts and when a car session ends. It queues what is due and schedules job
  * 3602, which sends the queue ([UsageJobs]).
+ *
+ * A crash leaves the props of its `crash` event in a small file ([crashed]); the next start queues the event.
  */
 object Usage {
 
@@ -35,6 +37,7 @@ object Usage {
     const val THREAD = "usage"
 
     private const val FILE = "usage.json"
+    private const val CRASH_FILE = "usage-crash.json"
     private const val START_DELAY_S = 20L
 
     private val executor: ScheduledExecutorService =
@@ -48,6 +51,9 @@ object Usage {
 
     @Volatile
     private var jobs: UsageJobControl? = null
+
+    @Volatile
+    private var crashFile: CrashFile? = null
 
     @Volatile
     private var system: () -> Map<String, Any> = { emptyMap() }
@@ -86,8 +92,9 @@ object Usage {
         get() = engine != null
 
     /**
-     * Makes the counts ready, and plans the first tick. Before this call every other call does nothing. A build
-     * without a key that it may send with stays off. It reads no file.
+     * Makes the counts ready, queues the `crash` event of the last run on the `usage` thread, and plans the first
+     * tick. Before this call every other call does nothing. A build without a key that it may send with stays off.
+     * It reads no file on the calling thread.
      */
     @Synchronized
     fun init(context: Context) {
@@ -102,8 +109,10 @@ object Usage {
         jobs = UsageJobs(app)
         monthFacts = { state -> UsageFacts.monthFacts(UsageFacts.read(app, state.aaResolution)) }
         exits = { UsageFacts.readExits(app) }
+        crashFile = CrashFile(File(app.filesDir, CRASH_FILE))
         engine = UsageEngine(UsageStore(File(app.filesDir, FILE))) { AppSettings.usageCounts(app) == true }
         watchSessions()
+        queueLastCrash()
         executor.schedule({ runCatching { tickNow() } }, START_DELAY_S, TimeUnit.SECONDS)
     }
 
@@ -163,6 +172,32 @@ object Usage {
     fun countsOn() = post {
         checkExits(it, Instant.now())
         tickNow()
+    }
+
+    /**
+     * The app is about to die of [throwable] on [thread]. The crash handler calls it on the crashing thread. While the
+     * counts are allowed, it writes the five props of the `crash` event to a small file, and the next start queues
+     * the event ([queueLastCrash]). The props hold no exception message and no stack trace. It makes no request,
+     * hands no work to another thread (the process may end first), and never throws.
+     */
+    fun crashed(thread: Thread, throwable: Throwable) {
+        try {
+            val e = engine ?: return
+            val file = crashFile ?: return
+            if (!e.isAllowed) return
+            file.write(UsageCrash.props(throwable, thread.name, sessionActive()))
+        } catch (t: Throwable) {
+            // The process ends anyway, and the crash log keeps the trace.
+        }
+    }
+
+    /**
+     * Queues the `crash` event that the last run left ([crashed]), at most 3 in a week, and deletes its file. The
+     * week's `crashes` count comes from the exit records, so this counts nothing.
+     */
+    internal fun queueLastCrash() = post { e ->
+        val props = crashFile?.take() ?: return@post
+        e.addCrash(Instant.now(), props, system())
     }
 
     /** Queues [event] when [checked] lets it through. */
@@ -267,6 +302,7 @@ object Usage {
         exits: () -> List<AppExit> = { emptyList() },
         clock: () -> Long = { 0L },
         aaResolution: (Int, Int) -> String = UsageFacts::aaResolution,
+        crashFile: CrashFile? = null,
     ) {
         awaitIdle()
         this.engine = engine
@@ -278,6 +314,7 @@ object Usage {
         this.exits = exits
         this.clock = clock
         this.aaResolution = aaResolution
+        this.crashFile = crashFile
         executor.submit {
             sessions = UsageSessions()
             carActive = false

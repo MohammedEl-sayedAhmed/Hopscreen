@@ -27,6 +27,8 @@ internal data class WeekCounts(val days: Int = 0, val counts: Map<String, Int> =
  * @property exitsSeen the time (ms since 1970) of the newest app exit that was looked at, so the next start counts
  *   only newer crashes and ANRs. Null until the first look. It also stays.
  * @property aaResolution the `aa_resolution` of the last Android Auto session, for `active_month`. It also stays.
+ * @property crashWeek the ISO week of the last `crash` event that entered the queue. It also stays.
+ * @property crashEvents how many `crash` events entered the queue in [crashWeek], at most [UsageTables.MAX_CRASHES].
  */
 internal data class UsageState(
     val install: String? = null,
@@ -35,6 +37,8 @@ internal data class UsageState(
     val queue: List<UsageEvent> = emptyList(),
     val exitsSeen: Long? = null,
     val aaResolution: String? = null,
+    val crashWeek: String? = null,
+    val crashEvents: Int = 0,
 )
 
 /**
@@ -54,6 +58,8 @@ internal class UsageStore(private val file: File) {
         } catch (e: JSONException) {
             return UsageState()
         }
+        val crashWeek = json.optString("crashWeek").takeIf { UsagePatterns.WEEK.matches(it) }
+        val crashEvents = (json.opt("crashEvents") as? Int ?: 0).coerceIn(0, UsageTables.MAX_CRASHES)
         return UsageState(
             install = json.optString("install").takeIf { UsagePatterns.DAY.matches(it) },
             month = json.optString("month").takeIf { UsagePatterns.MONTH.matches(it) },
@@ -61,6 +67,8 @@ internal class UsageStore(private val file: File) {
             queue = readQueue(json.optJSONArray("queue")),
             exitsSeen = (json.opt("exitsSeen") as? Number)?.toLong()?.takeIf { it >= 0 },
             aaResolution = json.optString("aaResolution").takeIf { it in UsageFacts.AA_RESOLUTIONS },
+            crashWeek = crashWeek,
+            crashEvents = if (crashWeek == null) 0 else crashEvents,
         )
     }
 
@@ -71,6 +79,10 @@ internal class UsageStore(private val file: File) {
         state.month?.let { json.put("month", it) }
         state.exitsSeen?.let { json.put("exitsSeen", it) }
         state.aaResolution?.let { json.put("aaResolution", it) }
+        state.crashWeek?.let {
+            json.put("crashWeek", it)
+            json.put("crashEvents", state.crashEvents)
+        }
         json.put("weeks", JSONObject().apply {
             state.weeks.forEach { (week, w) ->
                 put(week, JSONObject().apply {

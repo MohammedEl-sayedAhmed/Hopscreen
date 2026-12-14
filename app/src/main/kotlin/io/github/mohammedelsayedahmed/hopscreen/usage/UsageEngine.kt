@@ -51,6 +51,32 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
         save(s.copy(queue = (s.queue + ok).takeLast(UsageTables.MAX_QUEUE)))
     }
 
+    /** True when the counts are allowed now. The crash handler reads it on the crashing thread. */
+    val isAllowed: Boolean
+        get() = allowed()
+
+    /**
+     * Queues the `crash` event of an earlier run with [props] and [system], when [checked] lets it through. At most
+     * [UsageTables.MAX_CRASHES] `crash` events enter the queue in the ISO week of [now]; a later one is dropped.
+     * Returns true when the event was queued.
+     */
+    fun addCrash(now: Instant, props: Map<String, Any>, system: Map<String, Any>): Boolean {
+        if (!allowed()) return false
+        val s = state
+        val week = UsageCalendar.week(now)
+        val queued = if (s.crashWeek == week) s.crashEvents else 0
+        if (queued >= UsageTables.MAX_CRASHES) return false
+        val ok = checked(UsageEvent(UsageTables.CRASH, props, system)) ?: return false
+        save(
+            s.copy(
+                queue = (s.queue + ok).takeLast(UsageTables.MAX_QUEUE),
+                crashWeek = week,
+                crashEvents = queued + 1,
+            ),
+        )
+        return true
+    }
+
     /**
      * Queues what is due at [now], and returns how many events it queued:
      * - `install`, the first time the counts are allowed on this phone;
