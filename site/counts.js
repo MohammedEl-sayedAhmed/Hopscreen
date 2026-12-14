@@ -3,9 +3,10 @@
    site that linked here only its host name, and of a shared link's tag (?source=, ?ref=, ?src= or utm_source=) only
    a name on the list. With them go the browser's language, its system in one word and the version the page offers.
    No cookie and no storage: the session number is drawn when the page is opened and kept nowhere, so the browser
-   links no two visits (Aptabase's own daily code can link one day's visits; the privacy page says so). Nothing is sent when the browser asks for Do Not Track or Global Privacy Control, when automation
-   drives it (navigator.webdriver, as Playwright, Selenium and Puppeteer set it), or anywhere but the published site,
-   so a local preview, a copy elsewhere or a page opened from the disk sends nothing. build.py puts the key, the
+   links no two visits (Aptabase's own daily code can link one day's visits; the privacy page says so). Nothing is
+   sent when the browser asks for Do Not Track or Global Privacy Control, when automation drives it
+   (navigator.webdriver, as Playwright, Selenium and Puppeteer set it), or anywhere but the published site, so a
+   local preview, a copy elsewhere or a page opened from the disk sends nothing. build.py puts the key, the
    address, the site's host, the version, the page and its language on this script's element, and leaves the script
    out without a key. It is deferred, so it never holds the page up; it never throws, waits or tries again, and a
    count that fails is lost. */
