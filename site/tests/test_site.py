@@ -75,6 +75,23 @@ WEBSITE_WORDS = {"en": ["page views and clicks on its download links", "Aptabase
                         "keep nothing in your browser", "Do Not Track", "Global Privacy Control"],
                  "ar": ["Aptabase", "الاتحاد الأوروبي", "مبيحطّش كوكيز", "ومبيحفظش حاجة في متصفحك", "Do Not Track",
                         "Global Privacy Control"]}
+# each prop's own clause and each extra value, in each language, so a clause that leaves the copy fails even when
+# its words appear in another sentence
+WEBSITE_CLAUSES = {
+    "en": ["the page (home, help, privacy or not found)", "its language (en or ar)",
+           "the screen size (phone, tablet or desktop)", "the theme (light, dark or system)",
+           "the name of the site or app that linked here", "the tag of a shared link", "the file (apk)",
+           "the place of the link (header or download section)", "the time", "the browser's language",
+           "the system in one word (such as Android)", "the app version that the page offers", "random number",
+           "the browser does not keep it", "the country and the region from your IP address",
+           "a code from your IP address, the system and the browser's language", "The code changes each day",
+           "on the same day can be linked", "up to five years", "when the browser reports that a program controls it"],
+    "ar": ["الصفحة (الرئيسية أو المساعدة أو الخصوصية أو صفحة مش موجودة)", "ومقاس الشاشة (موبايل أو تابلت أو كمبيوتر)",
+           "والثيم (فاتح أو غامق أو زي النظام)", "واسم الموقع أو التطبيق اللي جابك هنا", "ومكان اللينك (الهيدر أو قسم التحميل)",
+           "الوقت", "ولغة المتصفح", "والنظام في كلمة واحدة (زي أندرويد)", "وإصدار التطبيق اللي الصفحة بتعرضه",
+           "رقم عشوائي", "والمتصفح مبيحفظوش", "بيعرف البلد والمنطقة من عنوان الـ", "بيعمل كود من عنوان الـ",
+           "الكود ده بيتغيّر كل يوم", "في نفس اليوم ممكن تترابط ببعض", "لحد خمس سنين",
+           "المتصفح بيقول إن برنامج هو اللي بيتحكم فيه"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}
@@ -383,6 +400,7 @@ class SiteTest(unittest.TestCase):
         counter = (self.counted / build.COUNTER).read_text(encoding="utf-8")
         self.assertEqual(counter.count("fetch("), 1)
         self.assertNotRegex(counter, r"https?://|XMLHttpRequest|sendBeacon|WebSocket|EventSource|import\(|\.src\b|new Image")
+        self.assertNotRegex(counter, r"[\"'`]//", "an address without its scheme")
         self.assertEqual(urlsplit(ENDPOINT).hostname, "eu.aptabase.com")
         self.assertEqual(build.COUNTS_ENDPOINT, ENDPOINT)
         for name in ("favicon.svg", "site.webmanifest"):
@@ -832,7 +850,7 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(sections, ["location", "website"])
                 (website,) = root.find(lambda n: n.attrs.get("id") == "website")
                 words = squash(visible_text(website))
-                for needle in WEBSITE_WORDS[lang]:
+                for needle in WEBSITE_WORDS[lang] + WEBSITE_CLAUSES[lang]:
                     self.assertIn(needle, words)
                 self.assertEqual(len(website.find(lambda n: n.tag == "h2")), 1)
         # the English names every value that is a word, and the tags of shared links, in either language
@@ -847,9 +865,6 @@ class SiteTest(unittest.TestCase):
                         self.assertRegex(english, rf"\b{value}\b")
         for value in COUNTED["page_view"]["source"][1:] + COUNTED["page_view"]["lang"] + ["apk"]:
             self.assertRegex(arabic, rf"\b{value}\b")
-        for words in ("the time", "the browser's language", "the system in one word", "the app version", "random number",
-                      "country", "five years", "when a program controls the browser"):
-            self.assertIn(words, english)
         # the Arabic: every Latin run in the section's copy sits between FSI and PDI (written \\u2068 and \\u2069 in
         # ar.toml), with no-break spaces inside a run of more than one word
         fsi, pdi = "\N{FIRST STRONG ISOLATE}", "\N{POP DIRECTIONAL ISOLATE}"
@@ -900,14 +915,30 @@ class SiteTest(unittest.TestCase):
         self.assertRegex(before, r'\n  if \(nav\.webdriver === true\) return;')
         self.assertRegex(before, r'\n  if \(!script \|\| !window\.fetch \|\| location\.hostname !== script\.getAttribute\("data-host"\)\) return;')
         self.assertNotRegex(code, r"(?i)localStorage|sessionStorage|indexedDB|cookie|caches|openDatabase")
-        self.assertIn('credentials: "omit"', code)
-        self.assertIn("keepalive: true", code)
+        # the request, exactly: no extra header, no referrer, no cookie, and the body below
+        init = re.search(r"fetch\(endpoint, \{(.*?)\}\)\.catch", code, re.S).group(1)
+        self.assertEqual(" ".join(init.split()),
+                         'method: "POST", keepalive: true, credentials: "omit", cache: "no-store", '
+                         'referrerPolicy: "no-referrer", headers: {"App-Key": key, "Content-Type": "application/json"}, '
+                         'body: JSON.stringify({timestamp: new Date().toISOString(), sessionId: session, eventName: name, '
+                         'systemProps: SYSTEM, props: props})')
+        # the referrer is a host name only: the pattern, and the function that takes the host from the address
+        self.assertIn("\n  var HOST = " + r"/^[a-z0-9._:\[\]-]{1,60}$/;" + "\n", code)
+        referrer = re.search(r"\n  function referrer\(\) \{(.*?)\n  \}\n", code, re.S).group(1)
+        self.assertEqual(" ".join(referrer.split()),
+                         'var host; try { host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\\./, ""); '
+                         '} catch (e) { return "none"; } return !host || host === location.hostname.replace(/^www\\./, "") '
+                         '? "none" : host.slice(0, 60);')
         # the events and their props, and the system props, exactly
         self.assertEqual(json.loads(re.search(r"var EVENTS = (\{.*?\});", code, re.S).group(1)), COUNTED)
         system = re.search(r"var SYSTEM = \{(.*?)\};", code, re.S).group(1)
         self.assertEqual(re.findall(r"(?:^|,)\s*(\w+):", system), SYSTEM_PROPS)
-        self.assertIn('sdkVersion: "hopscreen-site@1"', system)
-        self.assertIn("isDebug: false", system)
+        # and their values: the language and the version cut short, and the system as one word from a fixed list
+        self.assertEqual(" ".join(system.split()),
+                         'locale: (nav.language || "").slice(0, 10), appVersion: (script.getAttribute("data-version") '
+                         '|| "").slice(0, 50), isDebug: false, sdkVersion: "hopscreen-site@1", osName: system()')
+        words = re.search(r"\n  function system\(\) \{.*?\n    return (.*?);\n  \}\n", code, re.S).group(1)
+        self.assertEqual(re.sub(r'"(?:Android|iOS|Windows|macOS|Linux|other)"|/[a-z|]+/i\.test\(said\)|[?:\s]', "", words), "")
         self.assertEqual({name: re.findall(r"(\w+):", props) for name, props in re.findall(r'send\("(\w+)", \{([^}]*)\}\)', code)},
                          {name: list(props) for name, props in COUNTED.items()})
         body = re.search(r"body: JSON\.stringify\(\{(.*?)\}\)", code, re.S).group(1)
