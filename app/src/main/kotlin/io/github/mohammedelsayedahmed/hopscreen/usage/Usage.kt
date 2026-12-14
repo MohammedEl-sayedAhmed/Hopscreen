@@ -24,7 +24,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The anonymous usage counts of docs/agdr/AgDR-0019-usage-counts-aptabase.md, on the phone.
  *
  * Callers only hand work to the one `usage` thread. So no usage code runs on a link, video or audio thread, and a
- * failure in the counts never reaches the caller. The counting points of the app call the functions below; the
+ * failure in the counts never reaches the caller. The one exception is the crash handler: [crashed] runs on the
+ * crashing thread, which can be a link, video or audio thread, because the process may end before another thread
+ * runs. It only writes a small file. The counting points of the app call the functions below; the
  * session counts come from the changes of [ConnectionStateHolder] ([UsageSessions]). Nothing is counted or queued
  * until the user has closed the first-start notice with the counts on (the setting `usage_counts`).
  *

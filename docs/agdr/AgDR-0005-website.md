@@ -58,6 +58,7 @@ How to show a third-party logo:
 - A release that a workflow publishes with the workflow's own token starts no workflow. A release workflow added later must also start the Pages workflow.
 - The site has no analytics, no cookies and no third-party requests. The privacy page is a stub; the privacy criterion of #37 is not met until the notice is written.
   Updated by AgDR-0019: after its website build ticket, the site sends page views and download clicks to `https://eu.aptabase.com`, with `connect-src` for that host in the CSP. The site tests then allow that one host. It still sets no cookie and stores nothing. A build without the key `SITE_COUNTS_KEY` leaves the script out.
+  Updated on 2026-12-14 (#173): the privacy page is no longer a stub. It holds the full notice in both languages: the app's usage counts, this website's counts, location, the phone's logs and the other services.
 - Adding or renaming a build input needs a matching path in the workflow. A test checks that every file under `site/` is covered.
 
 ## Artifacts

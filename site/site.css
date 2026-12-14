@@ -461,9 +461,11 @@ html[dir="rtl"] .symptoms svg { transform: scaleX(-1); }
 .fix h2 { grid-column: 1 / span 5; font-size: var(--fs-statement); line-height: 1.25; letter-spacing: -0.02em; }
 :lang(ar) .fix h2 { line-height: 1.5; letter-spacing: 0; }
 .fix p { grid-column: 6 / span 7; max-width: 38rem; font-size: var(--fs-lede); line-height: 1.5; color: var(--text); }
+/* the privacy page: a list of values in a section */
+.fix ul { grid-column: 6 / span 7; max-width: 38rem; display: grid; gap: 8px; padding-inline-start: 20px; line-height: 1.5; color: var(--text); overflow-wrap: break-word; }
 .page .limits { margin-top: 56px; }
 .page .tried { margin-top: 56px; }
-@media (max-width: 1099px) { .fix h2, .fix p { grid-column: 1 / -1; } .page { padding: 48px 0 72px; } }
+@media (max-width: 1099px) { .fix h2, .fix p, .fix ul { grid-column: 1 / -1; } .page { padding: 48px 0 72px; } }
 
 /* footer */
 .foot { border-top: 1px solid var(--line); padding: 72px 0 48px; }
@@ -489,7 +491,5 @@ html[dir="rtl"] .symptoms svg { transform: scaleX(-1); }
 .lost a { color: var(--text); font-weight: 500; }
 @media (max-width: 899px) { .lost .both { grid-template-columns: minmax(0, 1fr); } }
 
-/* the privacy stub */
-.stub { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--text); max-width: 40rem; color: var(--text); font-size: var(--fs-lede); line-height: 1.5; }
 .return { margin-top: 32px; }
 @media (max-width: 559px) { .pill.get { display: none; } }

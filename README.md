@@ -118,6 +118,14 @@ Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have
 - Android Auto's developer mode is not an official feature, so an Android Auto update can break it.
 - QDLink cars work over cable only.
 
+## Privacy and usage counts
+
+The app from GitHub Releases sends a few anonymous usage counts to Aptabase, in the EU, after a notice at the first start.
+The counts hold no location and no lasting ID. Aptabase keeps them for up to 5 years.
+To stop them, turn off **Send anonymous usage counts** in **Settings**, **Privacy**.
+The [privacy page](https://mohammedel-sayedahmed.github.io/Hopscreen/privacy/) says what the app and the website send, and where it goes.
+[Usage counts](docs/usage-counts.md) lists each event and value, as the code sends them.
+
 ## Building
 
 To build the app or make a release, see [Building Hopscreen](docs/building.md).
