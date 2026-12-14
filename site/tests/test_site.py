@@ -52,7 +52,7 @@ FOOTER_LINE = {"en": "Names and logos belong to their owners. Hopscreen is not a
                "ar": "الأسماء واللوجوهات ملك أصحابها. Hopscreen مش تابع لأي منهم."}
 # the only sites a page may link to (links, never loads)
 LINKED_HOSTS = {"github.com"}
-# the words of copy that the tests name: the privacy stub says the notice is not written yet
+# the words of the old privacy stub, which the notice replaced (#173)
 STUB = {"en": "not written yet", "ar": "لسه ما اتكتبش"}
 # what the privacy page's Location section must say: the setting's name, what is sent, and that it is not saved
 LOCATION_WORDS = {"en": ["Send location to the car", "position, speed, altitude and heading, and the time of the reading", "does not save it"],
@@ -92,6 +92,57 @@ WEBSITE_CLAUSES = {
            "رقم عشوائي", "والمتصفح مبيحفظوش", "بيعرف البلد والمنطقة من عنوان الـ", "بيعمل كود من عنوان الـ",
            "الكود ده بيتغيّر كل يوم", "في نفس اليوم ممكن تترابط ببعض", "لحد خمس سنين",
            "المتصفح بيقول إن برنامج هو اللي بيتحكم فيه"]}
+# The privacy notice (#173): its sections in order, the usage counts of the app first, then this website, the location,
+# what stays on the phone, the other services and how to reach the project
+PRIVACY_SECTIONS = ["usage", "usage-install", "usage-month", "usage-week", "usage-crash", "usage-car", "usage-fields",
+                    "usage-never", "usage-where", "usage-off", "website", "location", "phone", "services", "contact"]
+# the list of every event, field and value of the app's usage counts, which a unit test of the app compares with the code
+USAGE_DOC = (ROOT / "docs" / "usage-counts.md").read_text(encoding="utf-8")
+ISSUES = "https://github.com/MohammedEl-sayedAhmed/Hopscreen/issues"
+# what the notice must say in each language, clause by clause, so a clause that leaves the copy fails
+USAGE_CLAUSES = {
+    "en": ["sends anonymous usage counts to Aptabase, on a server in the EU", "The app sends nothing before you tap OK",
+           "The app from GitHub Releases sends the counts", "A build without the project's key sends nothing",
+           "the build for Google Play", "Event: install", "Event: active_month", "Event: week_summary", "Event: crash",
+           "Event: car_month", "its first run in each calendar month (UTC)", "a week (an ISO week, UTC)",
+           "sends nothing. At the next start, the app queues the event and deletes the file",
+           "come from that next start, not from the run that crashed", "at most 3 crash events a week",
+           "The event never holds the error message", "sessions that ended before Android Auto started to stream the picture",
+           '"Stop" and "Disconnect" before the picture are not failures', "An unplug before the picture is one",
+           "for at most 5 cars", "The IDs of your car never leave the phone", "Your location, speed, heading, altitude or time zone",
+           "Aptabase keeps the counts for up to five years", "the country and the region from the IP address of your phone",
+           "a code from the IP address, the Android version, the app version and the language of the phone, which the app "
+           "sends as its User-Agent", "The code changes each day, so the events of one phone on one day can be linked",
+           "can point to one phone", "The keys for Aptabase are public", "the key of the app is in every APK",
+           "Anyone can send counts with them", 'Open Settings, Privacy, and turn off "Send anonymous usage counts"',
+           "no more than 3 crash events in the week", "Counts that the app already sent stay with Aptabase",
+           "api.github.com", "GitHub Pages", "No other service receives data from the app or this website",
+           "Ask a privacy question or make a request in an issue on GitHub", "do not put personal data in it"],
+    "ar": ["بيبعت أعداد استخدام مجهولة الهوية لـ Aptabase، على سيرفر في الاتحاد الأوروبي",
+           "التطبيق مبيبعتش حاجة قبل ما تضغط «حسنًا»", "النسخة اللي من GitHub Releases هي اللي بتبعت الأعداد",
+           "أي نسخة مفيهاش مفتاح المشروع مبتبعتش حاجة", "النسخة بتاعة Google Play", "الحدث: install",
+           "الحدث: active_month", "الحدث: week_summary", "الحدث: crash", "الحدث: car_month",
+           "أول مرة يشتغل في كل شهر (بتوقيت UTC)", "أسبوع (أسبوع ISO، بتوقيت UTC)",
+           "ومبيبعتش حاجة. في التشغيل اللي بعده، التطبيق بيحط الحدث في الطابور وبيمسح الملف",
+           "بتيجي من التشغيل اللي بعده، مش من التشغيل اللي اتعطّل", "3 أحداث crash بالكتير في الأسبوع",
+           "الحدث عمره ما بيكون فيه رسالة الغلطة", "الجلسات اللي خلصت قبل ما Android Auto يبدأ يبعت الصورة",
+           "«إيقاف» و«قطع الاتصال» قبل الصورة مش فشل", "أما فصل الكابل قبل الصورة فهو فشل", "لحد 5 عربيات",
+           "بتوع عربيتك عمرها ما بتخرج من الموبايل", "موقعك، أو سرعتك، أو اتجاهك، أو ارتفاعك، أو المنطقة الزمنية",
+           "بيحتفظ بالأعداد لحد خمس سنين", "بيعرف البلد والمنطقة من عنوان الـ IP بتاع موبايلك",
+           "بيعمل كود من عنوان الـ IP، وإصدار أندرويد، وإصدار التطبيق، ولغة الموبايل، اللي التطبيق بيبعتهم كـ User-Agent بتاعه",
+           "الكود ده بيتغيّر كل يوم، فأحداث الموبايل الواحد في نفس اليوم ممكن تترابط ببعض", "ممكن تشاور على موبايل واحد",
+           "مفاتيح Aptabase عامة", "مفتاح التطبيق موجود في كل APK", "أي حد يقدر يبعت أعداد بيها",
+           "افتح الإعدادات، الخصوصية، واقفل «إرسال أعداد استخدام مجهولة الهوية»", "ولا أكتر من 3 أحداث crash في الأسبوع",
+           "الأعداد اللي التطبيق بعتها قبل كده بتفضل عند Aptabase", "api.github.com", "GitHub Pages",
+           "مفيش أي خدمة تانية بيوصلها بيانات من التطبيق أو من الموقع الإلكتروني ده",
+           "اسأل أي سؤال عن الخصوصية أو قدّم طلبك في issue على GitHub", "فمتكتبش فيه بيانات شخصية"]}
+# claims the code does not support: the daily code links one day's events, the counts are on by default, there is no
+# mail address, and the log upload is not in this release
+FALSE_CLAIMS = {"en": ["never linked", "cannot be linked", "can't be linked", "can not be linked", "not be linked",
+                       "no one can link", "opt-in", "off by default", "mailto:", "cloudflare", "30 days",
+                       "uploads your logs", "is not stored", "never stored", "not on by default"],
+                "ar": ["مبتترابطش", "مش ممكن تترابط", "مستحيل تترابط", "مقفولة من الأول", "mailto:", "Cloudflare",
+                       "30 يوم"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}
@@ -695,12 +746,15 @@ class SiteTest(unittest.TestCase):
         name), and every maker and model the cars list names is in it."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         numbers = set(re.findall(r"\d+", readme))
+        # the privacy page lists the values of the usage counts, whose facts are docs/usage-counts.md's
+        counted = set(re.findall(r"\d+", USAGE_DOC))
         for key, value in self.copy_text("en").items():
             if key.startswith("page.") and key.endswith("_alt"):
                 continue
             for number in re.findall(r"\d+", re.sub(r"<[^>]+>|\{\{[^}]+\}\}|&\w+;", "", value)):
                 with self.subTest(key=key, number=number):
-                    self.assertTrue(number in numbers or (key == "dl.sha" and number == "256"), number)
+                    self.assertTrue(number in numbers or (key == "dl.sha" and number == "256")
+                                    or (key.startswith("privacy.") and number in counted), number)
         for name in build.LOGOS.values():
             if name != "Android Auto":
                 self.assertIn(name, readme)
@@ -809,7 +863,7 @@ class SiteTest(unittest.TestCase):
                         (get,) = buttons
                         self.assertEqual(get.attrs["href"], f"{fixture.REPO}/releases/download/{fixture.TAG}/{fixture.APK}")
 
-    def test_the_help_page_and_the_privacy_stub(self):
+    def test_the_help_page_and_the_privacy_page(self):
         for lang in LANGS:
             home, help_ = self.home[lang], self.root_of("none", "help", lang)
             with self.subTest(lang):
@@ -822,11 +876,14 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(links, {"fix-1", "fix-2", "fix-3", "fix-4"})
                 self.assertEqual(len(home.find(lambda n: "limits" in n.classes())), 1)
                 self.assertEqual(len(help_.find(lambda n: "limits" in n.classes())), 1)
-                stub = self.root_of("none", "privacy", lang)
-                self.assertIn(STUB[lang], squash(visible_text(stub.find(lambda n: n.tag == "main")[0])))
-                self.assertTrue(stub.find(lambda n: n.tag == "meta" and n.attrs.get("name") == "description"))
+                privacy = self.root_of("none", "privacy", lang)
+                # the notice replaced the stub (#173): no line says it is not written yet, on the page or in its description
+                self.assertNotIn(STUB[lang], squash(visible_text(privacy)))
+                self.assertNotIn(STUB[lang], self.copy_text(lang)["page.privacy_description"])
+                self.assertFalse(privacy.find(lambda n: "stub" in n.classes()))
+                self.assertTrue(privacy.find(lambda n: n.tag == "meta" and n.attrs.get("name") == "description"))
                 # the privacy page says what is sent to the car, and only on the owner's choice
-                (location,) = stub.find(lambda n: n.tag == "section" and n.attrs.get("id") == "location")
+                (location,) = privacy.find(lambda n: n.tag == "section" and n.attrs.get("id") == "location")
                 words = squash(visible_text(location))
                 for needle in LOCATION_WORDS[lang]:
                     self.assertIn(needle, words)
@@ -847,7 +904,7 @@ class SiteTest(unittest.TestCase):
             root = self.root_of("none", "privacy", lang)
             with self.subTest(lang):
                 sections = [n.attrs["id"] for n in root.find(lambda n: n.tag == "section" and "fix" in n.classes())]
-                self.assertEqual(sections, ["location", "website"])
+                self.assertEqual(sections, PRIVACY_SECTIONS)
                 (website,) = root.find(lambda n: n.attrs.get("id") == "website")
                 words = squash(visible_text(website))
                 for needle in WEBSITE_WORDS[lang] + WEBSITE_CLAUSES[lang]:
@@ -878,6 +935,101 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(len(runs), value.count(fsi), "an isolate inside another")
                 for run in runs:
                     self.assertRegex(run, r"\A[A-Za-z]+(?:\N{NO-BREAK SPACE}[A-Za-z]+)*\Z")
+
+    def usage_text(self, lang):
+        """The visible text of the sections on the app's usage counts, without the isolates of the Arabic copy."""
+        root = self.root_of("none", "privacy", lang)
+        sections = root.find(lambda n: n.tag == "section" and n.attrs.get("id", "").startswith("usage"))
+        parts = [visible_text(n) for s in sections for n in s.find(lambda n: n.tag in ("h2", "p", "li"))]
+        return squash(" ".join(parts)).replace("\N{FIRST STRONG ISOLATE}", "").replace("\N{POP DIRECTIONAL ISOLATE}", "")
+
+    def test_the_privacy_page_says_what_the_app_counts_in_both_languages(self):
+        """The privacy notice (#173) replaces the stub. In both languages it says, clause by clause, what the app sends
+        and when, where it goes, for how long, what Aptabase adds (the country, the region and the daily code), that the
+        keys are public, how to turn the counts off, the other services, and how to reach the project on GitHub."""
+        for lang in LANGS:
+            text = self.usage_text(lang)
+            root = self.root_of("none", "privacy", lang)
+            page = squash(visible_text(root.find(lambda n: n.tag == "main")[0])).replace(
+                "\N{FIRST STRONG ISOLATE}", "").replace("\N{POP DIRECTIONAL ISOLATE}", "")
+            with self.subTest(lang):
+                for clause in USAGE_CLAUSES[lang]:
+                    self.assertIn(clause, page)
+                self.assertTrue(text)
+                # each section has one heading and says something
+                for section in root.find(lambda n: n.tag == "section" and "fix" in n.classes()):
+                    self.assertEqual(len(section.find(lambda n: n.tag == "h2")), 1, section.attrs["id"])
+                    self.assertTrue(section.find(lambda n: n.tag in ("p", "ul")), section.attrs["id"])
+                # privacy questions go to the issues on GitHub, and the page names no mail address
+                (contact,) = root.find(lambda n: n.attrs.get("id") == "contact")
+                self.assertEqual([a.attrs["href"] for a in contact.find(lambda n: n.tag == "a")], [ISSUES])
+                html_text = (self.out / build.PAGES[("privacy", lang)]).read_text(encoding="utf-8")
+                self.assertNotRegex(html_text, r"[\w.+-]+@[\w-]+\.[a-z]{2,}", "a mail address")
+
+    def test_the_privacy_page_lists_each_event_field_and_value_of_docs_usage_counts(self):
+        """docs/usage-counts.md lists every event, field and value that the code can send (the app's
+        UsageCountsDocTest compares the two). The privacy page names each of them in both languages, so the line
+        "The privacy page lists each value." of the notice and of the guide is true."""
+        row = re.compile(r"^\| `([A-Za-z0-9_]+)` \| (.+?) \| (.+) \|$", re.M)
+        fields = row.findall(USAGE_DOC)
+        events = re.findall(r"^### `([a-z_]+)`$", USAGE_DOC, re.M)
+        self.assertEqual(events, ["install", "active_month", "week_summary", "crash", "car_month"])
+        self.assertGreater(len(fields), 70)
+        values = set()
+        for _, cell, _ in fields:
+            if cell.startswith("one of "):
+                values |= set(re.findall(r"`([^`]+)`", cell))
+            elif cell.startswith("whole number from "):
+                values |= set(re.findall(r"`(\d+)`", cell))
+            elif cell.startswith("pattern "):
+                values |= set(re.findall(r"`([^`]+)`", cell.split(", else ", 1)[1])) if ", else " in cell else set()
+            else:
+                self.assertEqual(cell, "`true` or `false`")
+                values |= {"true", "false"}
+        names = events + [name for name, _, _ in fields]
+        for lang in LANGS:
+            text = self.usage_text(lang)
+            for word in sorted(set(names) | values):
+                with self.subTest(lang=lang, value=word):
+                    self.assertRegex(text, rf"(?<![A-Za-z0-9_@.+-]){re.escape(word)}(?![A-Za-z0-9_@+-])")
+        # the guide says that the page holds the list, in both languages
+        self.assertIn("The privacy page lists each value.", (ROOT / "docs" / "guide.md").read_text(encoding="utf-8"))
+        self.assertIn("صفحة الخصوصية فيها كل قيمة.", (ROOT / "docs" / "guide.ar.md").read_text(encoding="utf-8"))
+
+    def test_the_privacy_page_makes_no_claim_that_the_code_does_not_support(self):
+        """The page never says that the counts cannot be linked (Aptabase's daily code links one day's events), that
+        they are off by default, or anything of the log upload, which comes in a later release; and it names no mail
+        address. The tests of these words fail on a false claim that a later edit adds."""
+        for lang in LANGS:
+            root = self.root_of("none", "privacy", lang)
+            text = squash(visible_text(root)).lower()
+            source = (self.out / build.PAGES[("privacy", lang)]).read_text(encoding="utf-8").lower()
+            for claim in FALSE_CLAIMS[lang]:
+                with self.subTest(lang=lang, claim=claim):
+                    self.assertNotIn(claim.lower(), text)
+                    self.assertNotIn(claim.lower(), source)
+        # the made-up key of the tests is the only key the copy may ever show, and it does not
+        for lang in LANGS:
+            self.assertNotRegex((ROOT / "site" / "copy" / f"{lang}.toml").read_text(encoding="utf-8"), r"A-EU-[A-Za-z0-9]")
+
+    def test_the_arabic_privacy_notice_isolates_each_latin_run(self):
+        """In the Arabic copy of the notice (#173), every Latin run sits between FSI and PDI (written \\u2068 and
+        \\u2069 in ar.toml), with no-break spaces inside a run of more than one word and no plain space, as AgDR-0016
+        decides. The website section has its own test; the Location section is the earlier approved text."""
+        fsi, pdi = "\N{FIRST STRONG ISOLATE}", "\N{POP DIRECTIONAL ISOLATE}"
+        checked = 0
+        for key, value in self.copy_text("ar").items():
+            if not key.startswith("privacy.") or key.startswith(("privacy.website_", "privacy.location_")):
+                continue
+            with self.subTest(key=key):
+                self.assertEqual(value.count(fsi), value.count(pdi))
+                self.assertNotRegex(re.sub(f"{fsi}[^{pdi}]*{pdi}", "", value), r"[A-Za-z]", "a Latin run that is not isolated")
+                runs = re.findall(f"{fsi}([^{pdi}{fsi}]*){pdi}", value)
+                self.assertEqual(len(runs), value.count(fsi), "an isolate inside another")
+                for run in runs:
+                    self.assertRegex(run, r"\A[\w.+@/'-]+(?:\N{NO-BREAK SPACE}[\w.+@/'-]+)*\Z")
+                checked += len(runs)
+        self.assertGreater(checked, 300)
 
     def test_each_page_counts_once_with_the_websites_key(self):
         """In the build that counts, each page and the 404 page has one counting script, deferred, from the site
