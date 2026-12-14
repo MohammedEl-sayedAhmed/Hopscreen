@@ -150,6 +150,21 @@ class UsageCarsTest {
         assertEquals(c, kept)
     }
 
+    @Test
+    fun `a table row value that becomes other or none keeps the known make and project`() {
+        val known = car(UsageCars.facts(testCar, qd()))
+        // A factory text outside the list, and a project such as 待定 ("to be decided").
+        val row = UsageCars.fromTable(known, "Geely Auto Group", "待定")
+        assertEquals("geely", row.facts["make"])
+        assertEquals("SS11", row.facts["project"])
+
+        // With no real value in the list, the row's value goes in.
+        val unknown = car(UsageCars.facts(CarCodes.of("0FF", "1AB", "107", null, null), qd()))
+        val other = UsageCars.fromTable(unknown, "Geely Auto Group", "待定")
+        assertEquals("other", other.facts["make"])
+        assertEquals("none", other.facts["project"])
+    }
+
     private fun car(facts: Map<String, String>, sessions: Int = 1, result: CarResult = CarResult.PICTURE) =
         CarMonth(facts, sessions, true, false, result, "1920x720", false)
 
@@ -244,12 +259,48 @@ class UsageCarsTest {
 
         val json = org.json.JSONObject(file.readText())
         val cars = json.getJSONObject("cars").getJSONObject("2026-11")
-        cars.put("bad", org.json.JSONObject(cars.getJSONObject("003/2CC/107#abcdef012345").toString()).apply {
+        val stored = UsageCars.storedKey("003/2CC/107#abcdef012345")
+        cars.put("bad", org.json.JSONObject(cars.getJSONObject(stored).toString()).apply {
             getJSONObject("facts").put("brand_text", "LSV12345")
         })
         json.getJSONObject("cars").put("2026-13", cars)
         file.writeText(json.toString())
         assertEquals(kept, UsageStore(file).read().cars)
+    }
+
+    @Test
+    fun `a car gets one event a month also when the app starts again after the tick`() {
+        val e = engine()
+        e.tick(at("2026-11-01T00:00:20Z"), UsageSamples.system, null)
+        keep(e, "A", 2)
+        e.tick(at("2026-12-01T06:00:00Z"), UsageSamples.system, null)
+        assertEquals(1, e.state.queue.count { it.name == UsageTables.CAR_MONTH })
+
+        // A new start reads the same file: the month is done, and a late change of it is not kept.
+        val again = engine()
+        keep(again, "A", 1)
+        again.tick(at("2026-12-02T06:00:00Z"), UsageSamples.system, null)
+        assertEquals(1, again.state.queue.count { it.name == UsageTables.CAR_MONTH })
+        assertTrue(again.state.cars.isEmpty())
+        assertEquals("2026-11", UsageStore(file).read().carsQueued)
+    }
+
+    @Test
+    fun `a file with a raw key still loads, and the key becomes its hash`() {
+        val e = engine()
+        keep(e, "003/2CC/107#abcdef012345", 1)
+        val json = org.json.JSONObject(file.readText())
+        val cars = json.getJSONObject("cars").getJSONObject("2026-11")
+        val stored = UsageCars.storedKey("003/2CC/107#abcdef012345")
+        cars.put("003/2CC/107#abcdef012345", cars.remove(stored))
+        file.writeText(json.toString())
+
+        val read = UsageStore(file).read().cars.getValue("2026-11")
+        assertEquals(setOf(stored), read.keys)
+        // The same car goes on in the same record.
+        val next = engine()
+        keep(next, "003/2CC/107#abcdef012345", 1)
+        assertEquals(2, next.state.cars.getValue("2026-11").getValue(stored).sessions)
     }
 
     // --- the sessions, through Usage on its thread ---
@@ -351,11 +402,90 @@ class UsageCarsTest {
         Usage.carScreen(1280, 720)
         Usage.carTable(testCar.key, "GEELY", "SS11-B2")
         Usage.awaitIdle()
-        val qdCar = e.state.cars.values.single().getValue(testCar.key)
+        val qdCar = e.state.cars.values.single().getValue(UsageCars.storedKey(testCar.key))
         assertEquals("1280x720", qdCar.screen)
         assertTrue(qdCar.portrait)
         assertEquals("geely", qdCar.facts["make"])
         assertEquals("SS11", qdCar.facts["project"])
+    }
+
+    @Test
+    fun `a car with very long codes is kept by a short key, and no key goes into the event`() {
+        val e = engine()
+        Usage.use(e)
+        // A QDLink frame can be 4 MB; here each code is 100 000 characters.
+        val long = CarCodes.of("0".repeat(100_000), "A".repeat(100_000), "1".repeat(100_000), null, "000000X00000002")
+        change(cable)
+        Usage.carSaid(long, qd())
+        change(ConnectionSnapshot())
+        Usage.awaitIdle()
+
+        val stored = e.state.cars.values.single().keys.single()
+        assertEquals(64, stored.length)
+        assertEquals(UsageCars.storedKey(long.key), stored)
+        assertTrue("usage.json stays small", file.length() < 4_000)
+
+        val month = YearMonth.from(Instant.now().atOffset(ZoneOffset.UTC))
+        e.tick(month.plusMonths(1).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC), UsageSamples.system, null)
+        val event = e.state.queue.single { it.name == UsageTables.CAR_MONTH }
+        assertEquals(listOf("none", "none", "none"), listOf(event.props["maker_code"], event.props["type_code"], event.props["hu_code"]))
+        val body = String(UsageSender(UsageSamples.APP_KEY, { _, _ -> Answer(200) }).body(listOf(event), Instant.now()))
+        listOf(stored, long.idHash!!, "0".repeat(20), "A".repeat(20), "1".repeat(20)).forEach {
+            assertFalse("$it in the event", body.contains(it, ignoreCase = true))
+        }
+    }
+
+    /** The time that [Usage] reads, set by the test. */
+    private var wall = Instant.parse("2026-11-30T23:58:00Z")
+
+    @Test
+    fun `a session across the end of a month gives its later result to the month in which the car spoke`() {
+        val e = engine()
+        Usage.use(e, system = { UsageSamples.system }, wallClock = { wall })
+        change(cable)
+        wall = at("2026-11-30T23:59:00Z")
+        Usage.carSaid(testCar, qd())
+        change(cable.copy(phase = ConnectionPhase.STREAMING))
+        wall = at("2026-12-01T00:01:00Z")
+        change(cable.copy(phase = ConnectionPhase.STREAMING, carShowsPicture = true))
+        // The car says who it is again in the same session: still the old month, and still one session.
+        Usage.carSaid(testCar, qd())
+        wall = at("2026-12-01T00:05:00Z")
+        // The end of the session ticks, and queues November.
+        change(ConnectionSnapshot())
+        Usage.awaitIdle()
+
+        val events = e.state.queue.filter { it.name == UsageTables.CAR_MONTH }
+        assertEquals(1, events.size)
+        assertEquals("2026-11", events.single().props["month"])
+        assertEquals("picture", events.single().props["result"])
+        assertEquals("1", events.single().props["sessions"])
+        assertTrue("no record in December for this session", e.state.cars.isEmpty())
+    }
+
+    @Test
+    fun `a month that was queued in the middle of a session is not sent twice or changed`() {
+        val e = engine()
+        Usage.use(e, system = { UsageSamples.system }, wallClock = { wall })
+        change(cable)
+        wall = at("2026-11-30T23:59:00Z")
+        Usage.carSaid(testCar, qd())
+        Usage.awaitIdle()
+        // A tick in the session after midnight (the first tick of a new start, say) queues November.
+        e.tick(at("2026-12-01T00:00:30Z"), UsageSamples.system, null)
+        val queued = e.state.queue.single { it.name == UsageTables.CAR_MONTH }
+        assertEquals("failed", queued.props["result"])
+
+        wall = at("2026-12-01T00:01:00Z")
+        change(cable.copy(phase = ConnectionPhase.STREAMING, carShowsPicture = true))
+        Usage.carSaid(testCar, qd())
+        Usage.carTable(testCar.key, "Geely", "SS11-A1")
+        wall = at("2026-12-01T00:05:00Z")
+        change(ConnectionSnapshot())
+        Usage.awaitIdle()
+
+        assertEquals(listOf(queued), e.state.queue.filter { it.name == UsageTables.CAR_MONTH })
+        assertTrue(e.state.cars.isEmpty())
     }
 
     @Test
@@ -381,6 +511,7 @@ class UsageCarsTest {
         val body = String(UsageSender(UsageSamples.APP_KEY, { _, _ -> Answer(200) }).body(events, Instant.now()))
         val secrets = listOf(
             huid, carUuid, "MYOWNCARNAME", qdCodes.key, cbCodes.key, qdCodes.idHash!!, cbCodes.idHash!!,
+            UsageCars.storedKey(qdCodes.key), UsageCars.storedKey(cbCodes.key),
             qdCodes.ownName!!, "CHERY TIGGO",
         )
         secrets.forEach { assertFalse("$it in an event", body.contains(it, ignoreCase = true)) }

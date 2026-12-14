@@ -473,14 +473,17 @@ class QdTransport(
                     para.optString("CarName"), para.optString("CarUUID"),
                 )
                 // For the usage counts: the codes, the car software version and the screen as the car gives it.
-                io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
-                    codes,
-                    io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
-                        io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.QDLINK,
-                        platformVersion = para.optString("PlatformVersion"), version = para.optString("Version"),
-                        width = w, height = h,
-                    ),
-                )
+                // Caught here, so an error in the counts never stops the codes below or the link.
+                runCatching {
+                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
+                        codes,
+                        io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
+                            io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.QDLINK,
+                            platformVersion = para.optString("PlatformVersion"), version = para.optString("Version"),
+                            width = w, height = h,
+                        ),
+                    )
+                }
                 host.onCarCodes(codes)
             }
             "VIDEO_SUP_REQ" -> {

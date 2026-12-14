@@ -4,6 +4,7 @@ import io.github.mohammedelsayedahmed.hopscreen.car.CarCodes
 import io.github.mohammedelsayedahmed.hopscreen.car.CarNames
 import io.github.mohammedelsayedahmed.hopscreen.car.KnownCars
 import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
+import java.security.MessageDigest
 import java.util.Locale
 
 /** The protocol of a car, as `car_month.protocol` sends it. */
@@ -36,7 +37,7 @@ internal enum class CarResult(val prop: String) { FAILED("failed"), STREAMED("st
 
 /**
  * What the phone keeps of one car in one month, until the month's `car_month` event. The phone keeps it by
- * [CarCodes.key]; the key is not part of it, so it never goes into an event.
+ * [UsageCars.storedKey] of [CarCodes.key]; the key is not part of it, so it never goes into an event.
  *
  * @property facts the props of [UsageTables.CAR_FACTS], already through the patterns, from the car's last session.
  * @property sessions the sessions in which the car said who it is.
@@ -85,6 +86,21 @@ internal object UsageCars {
     const val MAX_KEPT = 20
 
     private val SPACES = Regex("\\s+")
+
+    /** A key as [storedKey] gives it: the SHA-256 in hex. */
+    private val STORED_KEY = Regex("[0-9a-f]{64}")
+
+    /**
+     * The key by which usage.json keeps a car: the SHA-256 of its [CarCodes.key], in hex. A car can send very long
+     * codes, so its key can be long too; this one always has 64 characters. A key that has this form already stays
+     * as it is (a `CarCodes.key` always holds a `/`, so it never has this form). Like the key, it never leaves the
+     * phone.
+     */
+    fun storedKey(key: String): String {
+        if (STORED_KEY.matches(key)) return key
+        return MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
 
     /** The props of [UsageTables.CAR_FACTS] from the car's [codes] and its [report]. */
     fun facts(codes: CarCodes, report: CarReport): Map<String, String> {
@@ -171,13 +187,20 @@ internal object UsageCars {
 
     /**
      * [car] with the make and the project from the QDLink app's car table: [makeName] as [CarNames.makeOf] gives
-     * it, and the row's [projectCode]. A part that the row does not have stays.
+     * it, and the row's [projectCode]. A part that the row does not have stays. A row value that becomes `other` or
+     * `none` does not take the place of a real value from Hopscreen's own list.
      */
     fun fromTable(car: CarMonth, makeName: String?, projectCode: String?): CarMonth {
         val next = LinkedHashMap(car.facts)
-        makeName?.takeIf { it.isNotBlank() }?.let { next["make"] = make(it) }
-        projectCode?.takeIf { it.isNotBlank() }?.let { next["project"] = project(it) }
+        makeName?.takeIf { it.isNotBlank() }?.let { next["make"] = rowOrKnown(make(it), car.facts["make"]) }
+        projectCode?.takeIf { it.isNotBlank() }?.let { next["project"] = rowOrKnown(project(it), car.facts["project"]) }
         return car.copy(facts = next)
+    }
+
+    /** The [row] value, unless it is `other` or `none` and the [known] value is a real one. */
+    private fun rowOrKnown(row: String, known: String?): String {
+        fun unknown(value: String) = value == UsagePatterns.OTHER || value == UsagePatterns.NONE
+        return if (unknown(row) && known != null && !unknown(known)) known else row
     }
 
     /**

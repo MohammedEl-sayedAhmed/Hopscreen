@@ -30,7 +30,9 @@ internal data class WeekCounts(val days: Int = 0, val counts: Map<String, Int> =
  * @property crashWeek the ISO week of the last `crash` event that entered the queue. It also stays.
  * @property crashEvents how many `crash` events entered the queue in [crashWeek], at most [UsageTables.MAX_CRASHES].
  * @property cars the facts of each car for each month that has no `car_month` events yet: by month, then by
- *   `CarCodes.key`. The key stays on the phone; no event holds it.
+ *   [UsageCars.storedKey] of `CarCodes.key`. The key stays on the phone; no event holds it.
+ * @property carsQueued the last month whose `car_month` events entered the queue. No car facts are kept for it or an
+ *   earlier month, so a car session across the end of a month cannot add a second event. It also stays.
  */
 internal data class UsageState(
     val install: String? = null,
@@ -42,6 +44,7 @@ internal data class UsageState(
     val crashWeek: String? = null,
     val crashEvents: Int = 0,
     val cars: Map<String, Map<String, CarMonth>> = emptyMap(),
+    val carsQueued: String? = null,
 )
 
 /**
@@ -73,6 +76,7 @@ internal class UsageStore(private val file: File) {
             crashWeek = crashWeek,
             crashEvents = if (crashWeek == null) 0 else crashEvents,
             cars = readCars(json.optJSONObject("cars")),
+            carsQueued = json.optString("carsQueued").takeIf { UsagePatterns.MONTH.matches(it) },
         )
     }
 
@@ -83,6 +87,7 @@ internal class UsageStore(private val file: File) {
         state.month?.let { json.put("month", it) }
         state.exitsSeen?.let { json.put("exitsSeen", it) }
         state.aaResolution?.let { json.put("aaResolution", it) }
+        state.carsQueued?.let { json.put("carsQueued", it) }
         state.crashWeek?.let {
             json.put("crashWeek", it)
             json.put("crashEvents", state.crashEvents)
@@ -149,7 +154,10 @@ internal class UsageStore(private val file: File) {
         return weeks
     }
 
-    /** The cars of each month. A car with a missing or broken part is left out, and so is a month that is not one. */
+    /**
+     * The cars of each month. A car with a missing or broken part is left out, and so is a month that is not one. A
+     * file of an older version keeps a car by its raw `CarCodes.key`; that key becomes [UsageCars.storedKey] here.
+     */
     private fun readCars(json: JSONObject?): Map<String, Map<String, CarMonth>> {
         json ?: return emptyMap()
         val months = sortedMapOf<String, Map<String, CarMonth>>()
@@ -159,7 +167,7 @@ internal class UsageStore(private val file: File) {
             val cars = linkedMapOf<String, CarMonth>()
             for (key in o.keys()) {
                 if (key.isEmpty() || cars.size >= UsageCars.MAX_KEPT) continue
-                readCar(o.optJSONObject(key))?.let { cars[key] = it }
+                readCar(o.optJSONObject(key))?.let { cars.putIfAbsent(UsageCars.storedKey(key), it) }
             }
             if (cars.isNotEmpty()) months[month] = cars
         }

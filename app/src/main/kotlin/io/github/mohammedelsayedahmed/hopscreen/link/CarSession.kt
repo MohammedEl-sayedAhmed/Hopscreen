@@ -157,13 +157,16 @@ class CarSession(
         val ownName = listOf(info.optString("carBrand"), info.optString("carModel")).filter { it.isNotBlank() }.joinToString(" ")
         val codes = io.github.mohammedelsayedahmed.hopscreen.car.CarCodes.of(null, null, null, ownName, info.optString("HUID"))
         // For the usage counts: the brand, the model and the screen-unit name, each apart.
-        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
-            codes,
-            io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
-                io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.CARBITLINK,
-                brand = info.optString("carBrand"), model = info.optString("carModel"), huName = info.optString("HUName"),
-            ),
-        )
+        // Caught here, so an error in the counts never stops onCarCodes or the link.
+        runCatching {
+            io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
+                codes,
+                io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
+                    io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.CARBITLINK,
+                    brand = info.optString("carBrand"), model = info.optString("carModel"), huName = info.optString("HUName"),
+                ),
+            )
+        }
         onCarCodes(codes)
     }
 

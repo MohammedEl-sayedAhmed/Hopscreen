@@ -407,7 +407,8 @@ class QdRecordedDriveReplayTest {
             )
             val body = String(UsageSender(UsageSamples.APP_KEY, { _, _ -> Answer(200) }).body(listOf(event), Instant.now()))
             val codes = host.codes.single()
-            listOf("5A0F00C1B2D3E4F5A6B7C8D9E0F1A2B3", "LGBH52E05MY987654", "MYOWNCARNAME", codes.idHash!!, codes.key).forEach {
+            listOf("5A0F00C1B2D3E4F5A6B7C8D9E0F1A2B3", "LGBH52E05MY987654", "MYOWNCARNAME", codes.idHash!!, codes.key,
+                io.github.mohammedelsayedahmed.hopscreen.usage.UsageCars.storedKey(codes.key)).forEach {
                 assertFalse("$it in the event", body.contains(it, ignoreCase = true))
             }
         } finally {
