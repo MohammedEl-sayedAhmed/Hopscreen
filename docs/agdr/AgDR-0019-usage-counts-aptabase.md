@@ -162,6 +162,7 @@ The text pattern: the app trims the text, makes it upper case and joins runs of 
 ### Website
 
 - `site/counts.js` is a port of Sedjem's script. It sends `page_view` and `download` events with fixed values. It sets no cookie and stores nothing. It sends nothing with Do Not Track or Global Privacy Control, in an automated browser, or on another host.
+- The values (#172), as the privacy page lists them. `page_view`: `page` (home, help, privacy, 404), `lang` (en, ar), `device` (phone, tablet, desktop), `theme` (light, dark, system), `referrer` (the host of the site that linked here) and `source` (none, linkedin, x, facebook, reddit, youtube, telegram, whatsapp, email; read from `?source=`, `?ref=`, `?src=` or `utm_source=`). `download`: `file` (apk), `place` (header, download), `page` and `lang`. Each event also holds the browser's language, the system in one word, the app version that the page offers, and a random number for the page visit that the browser does not keep. The script sends each event alone to `/api/v0/event`.
 - `pages.yml` passes `vars.SITE_COUNTS_KEY` to `build.py --counts-key`. Without a key, `build.py` leaves the script out, so a pull-request build sends nothing.
 - The CSP of `base.html` and `404.html` adds `connect-src https://eu.aptabase.com`.
 - `site/tests/test_site.py` refuses `fetch(`, `sendBeacon` and any `https://` address in a script, and any `http` in the CSP. The website build ticket changes those tests to allow `https://eu.aptabase.com` only, and nothing else.

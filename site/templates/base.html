@@ -2,7 +2,7 @@
 <html lang="{{lang}}" dir="{{page.dir}}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://eu.aptabase.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
@@ -36,7 +36,7 @@
 {{preloads}}
 <link rel="stylesheet" href="{{root}}site.css">
 <script src="{{root}}site.js"></script>
-</head>
+{{counts}}</head>
 <body>
 <a class="skip" href="#main">{{page.skip}}</a>
 <header class="top on-ink"><div class="wrap bar">

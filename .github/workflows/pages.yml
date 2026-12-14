@@ -12,6 +12,10 @@ name: Pages
 # reads the latest release through the API, and its SHA256SUMS.txt only when GitHub has no digest of the APK. A
 # release that a workflow publishes with the workflow's own token starts no workflow, so such a release workflow
 # must also start this one.
+#
+# The pages count page views and download clicks (site/counts.js) only in a build that deploys: the Build step passes
+# the repository variable SITE_COUNTS_KEY on a push to main and on a run on main (the one a release starts, or one by
+# hand), never on a pull request. Without the key the build leaves the script out.
 
 on:
   push:
@@ -113,7 +117,11 @@ jobs:
           fi
 
       - name: Build
-        run: python site/build.py _site --release "$RUNNER_TEMP/release"
+        env:
+          # the website's Aptabase key (site/counts.js): only for a build that deploys from main, on a push or on the
+          # run a release starts; a pull request's build gets none, so its pages count nothing
+          COUNTS_KEY: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.SITE_COUNTS_KEY || '' }}
+        run: python site/build.py _site --release "$RUNNER_TEMP/release" --counts-key "$COUNTS_KEY"
 
       - name: Check (offline, standard library only)
         run: python -m unittest discover -s site/tests -v
