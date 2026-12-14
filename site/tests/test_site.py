@@ -113,9 +113,14 @@ USAGE_CLAUSES = {
            "Aptabase keeps the counts for up to five years", "the country and the region from the IP address of your phone",
            "a code from the IP address, the Android version, the app version and the language of the phone, which the app "
            "sends as its User-Agent", "The code changes each day, so the events of one phone on one day can be linked",
-           "can point to one phone", "The keys for Aptabase are public", "the key of the app is in every APK",
+           "can point to one phone", "The keys for Aptabase are public",
+           "the key of the app is in each APK of the releases and the previews",
            "Anyone can send counts with them", 'Open Settings, Privacy, and turn off "Send anonymous usage counts"',
-           "no more than 3 crash events in the week", "Counts that the app already sent stay with Aptabase",
+           "no more than 3 crash events in the week",
+           "The time of a session, or a record of each session. Only the totals of a week leave the phone. In a week "
+           "with one session, the totals show the minutes of that session.",
+           "Counts that the app already sent stay with Aptabase. They hold no lasting ID, but a rare value can still "
+           'point to one phone (see "Where the counts go").',
            "api.github.com", "GitHub Pages", "No other service receives data from the app or this website",
            "Ask a privacy question or make a request in an issue on GitHub", "do not put personal data in it"],
     "ar": ["بيبعت أعداد استخدام مجهولة الهوية لـ Aptabase، على سيرفر في الاتحاد الأوروبي",
@@ -131,9 +136,12 @@ USAGE_CLAUSES = {
            "بيحتفظ بالأعداد لحد خمس سنين", "بيعرف البلد والمنطقة من عنوان الـ IP بتاع موبايلك",
            "بيعمل كود من عنوان الـ IP، وإصدار أندرويد، وإصدار التطبيق، ولغة الموبايل، اللي التطبيق بيبعتهم كـ User-Agent بتاعه",
            "الكود ده بيتغيّر كل يوم، فأحداث الموبايل الواحد في نفس اليوم ممكن تترابط ببعض", "ممكن تشاور على موبايل واحد",
-           "مفاتيح Aptabase عامة", "مفتاح التطبيق موجود في كل APK", "أي حد يقدر يبعت أعداد بيها",
+           "مفاتيح Aptabase عامة", "مفتاح التطبيق موجود في كل APK من الإصدارات ونسخ المعاينة", "أي حد يقدر يبعت أعداد بيها",
            "افتح الإعدادات، الخصوصية، واقفل «إرسال أعداد استخدام مجهولة الهوية»", "ولا أكتر من 3 أحداث crash في الأسبوع",
-           "الأعداد اللي التطبيق بعتها قبل كده بتفضل عند Aptabase", "api.github.com", "GitHub Pages",
+           "وقت الجلسة، أو سجلّ لكل جلسة. اللي بيخرج من الموبايل هو مجاميع الأسبوع بس. وفي أسبوع فيه جلسة واحدة، المجاميع "
+           "بتبيّن دقايق الجلسة دي.",
+           "الأعداد اللي التطبيق بعتها قبل كده بتفضل عند Aptabase. مفيهاش ID بيفضل، بس القيمة النادرة ممكن برضه تشاور على "
+           "موبايل واحد (شوف «الأعداد بتروح فين»).", "api.github.com", "GitHub Pages",
            "مفيش أي خدمة تانية بيوصلها بيانات من التطبيق أو من الموقع الإلكتروني ده",
            "اسأل أي سؤال عن الخصوصية أو قدّم طلبك في issue على GitHub", "فمتكتبش فيه بيانات شخصية"]}
 # claims the code does not support: the daily code links one day's events, the counts are on by default, there is no
@@ -143,6 +151,15 @@ FALSE_CLAIMS = {"en": ["never linked", "cannot be linked", "can't be linked", "c
                        "uploads your logs", "is not stored", "never stored", "not on by default"],
                 "ar": ["مبتترابطش", "مش ممكن تترابط", "مستحيل تترابط", "مقفولة من الأول", "mailto:", "Cloudflare",
                        "30 يوم"]}
+# clauses that must stay in one section: the app's counts keep their own time limit, apart from the website's
+SECTION_CLAUSES = {"en": {"usage-where": ["Aptabase keeps the counts for up to five years"]},
+                   "ar": {"usage-where": ["بيحتفظ بالأعداد لحد خمس سنين"]}}
+# other forms of the false claims, as patterns: that the counts cannot be linked, or that the project cannot tell
+# which counts came from one phone (a rare value can point to one phone)
+FALSE_PATTERNS = {"en": [r"never\W+(be\W+)?linked", r"can(no|')?t\W+(be\W+)?linked", r"cannot\W+tell\W+which\W+counts",
+                         r"can(no|')?t\W+(tell|find|know)\W+which", r"impossible\W+to\W+link"],
+                  "ar": [r"م(ي|ت)?قدرش\W+(ي|ت)?عرف\W+(أنهي|انهي|مين)", r"مستحيل\W+(ت|ي)?(ترابط|ربط|يعرف)",
+                         r"مش\W+ممكن\W+(ت|ي)?(ترابط|ربط|يعرف)", r"عمره?ا?\W+ما\W+(بت|بي)?(ترابط|تربط)"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}
@@ -955,6 +972,12 @@ class SiteTest(unittest.TestCase):
             with self.subTest(lang):
                 for clause in USAGE_CLAUSES[lang]:
                     self.assertIn(clause, page)
+                for section_id, clauses in SECTION_CLAUSES[lang].items():
+                    (section,) = root.find(lambda n, i=section_id: n.attrs.get("id") == i)
+                    section_text = squash(visible_text(section)).replace("\N{FIRST STRONG ISOLATE}", "").replace(
+                        "\N{POP DIRECTIONAL ISOLATE}", "")
+                    for clause in clauses:
+                        self.assertIn(clause, section_text, section_id)
                 self.assertTrue(text)
                 # each section has one heading and says something
                 for section in root.find(lambda n: n.tag == "section" and "fix" in n.classes()):
@@ -1008,6 +1031,9 @@ class SiteTest(unittest.TestCase):
                 with self.subTest(lang=lang, claim=claim):
                     self.assertNotIn(claim.lower(), text)
                     self.assertNotIn(claim.lower(), source)
+            for pattern in FALSE_PATTERNS[lang]:
+                with self.subTest(lang=lang, pattern=pattern):
+                    self.assertNotRegex(text, pattern)
         # the made-up key of the tests is the only key the copy may ever show, and it does not
         for lang in LANGS:
             self.assertNotRegex((ROOT / "site" / "copy" / f"{lang}.toml").read_text(encoding="utf-8"), r"A-EU-[A-Za-z0-9]")

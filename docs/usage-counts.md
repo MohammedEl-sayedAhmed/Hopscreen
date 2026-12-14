@@ -9,7 +9,7 @@ The tables below are the tables of the code (`UsageTables.kt` and `UsagePatterns
 - The app from GitHub Releases (the `github` flavor) sends the counts. Previews send them too, with `build: preview`.
 - A build sends only when it has a key of Aptabase's EU region. `release.yml` and `preview.yml` pass the repository variable `USAGE_KEY_GITHUB` to Gradle as `-PusageKeyGithub`.
 - The `play` flavor has no key in v1.1.0, so it sends nothing. Hopscreen is not on Google Play.
-- A local build, a fork and a debug build have no key, so they send nothing and show no notice and no switch. A developer can test with `-PusageTestKey=<key>`. That debug build sends `isDebug: true`.
+- A local build and a debug build have no key, so they send nothing and show no notice and no switch. A copy of the code that someone else builds sends nothing to the project: it has no key, or the key of a different Aptabase app. A developer can test with `-PusageTestKey=<key>`. That debug build sends `isDebug: true`.
 
 ## When the app sends
 
@@ -117,7 +117,7 @@ Sent at the first tick after a calendar month (UTC) ended: one event for each ca
 | `maker_code` | pattern `code`, else `none` | QDLink `CarFactory`. `none` for a CarbitLink car. |
 | `type_code` | pattern `code`, else `none` | QDLink `CarType`. `none` for a CarbitLink car. |
 | `hu_code` | pattern `code`, else `none` | QDLink `HUFactory`, the maker code of the screen unit. `none` for a CarbitLink car. |
-| `project` | pattern `project`, else `none` | The project base of the QDLink car table, such as `SS11`. |
+| `project` | pattern `project`, else `none` | The project base, such as `SS11`, from the row of the QDLink app's car table when the phone has one, else from Hopscreen's own list (`KnownCars`). `none` for a CarbitLink car. |
 | `brand_text` | pattern `text`, else `none` or `other` | CarbitLink `carBrand`. `none` for a QDLink car. |
 | `model_text` | pattern `text`, else `none` or `other` | CarbitLink `carModel`. `none` for a QDLink car. |
 | `hu_name` | pattern `text`, else `none` or `other` | CarbitLink `HUName`, the name of the screen unit. `none` for a QDLink car. |
@@ -129,7 +129,7 @@ Sent at the first tick after a calendar month (UTC) ended: one event for each ca
 | `screen` | one of `800x480`, `1024x600`, `1280x480`, `1280x720`, `1920x720`, `1920x1080`, `other`, `none` | The first screen size of a session, long side first. |
 | `portrait` | whole number from `0` to `1` | 1 when the screen is higher than wide. |
 
-The phone keeps the values of each car in `usage.json`, by month and by the SHA-256 of the car's codes. No event holds the codes' key or its hash. A session counts in the month in which the car said who it is. After a tick queued the `car_month` events of a month, the phone keeps no change for that month or an earlier one. So when the phone clock was set to a later month and then back, the phone keeps no car values until the real date passes that later month.
+The phone keeps the values of each car in `usage.json`, by month and by the SHA-256 of the car's codes. No event holds the codes' key or its hash. A session counts in the month in which the car said who it is. After a tick queued the `car_month` events of a month, also a wrong future month, the phone keeps no car values for that month or an earlier one until the real date passes it.
 
 ## Fields of every event
 
@@ -176,7 +176,7 @@ The parts that a value must not hold:
 - Location, speed, heading, altitude and time zone.
 - App names, media titles, navigation targets, contacts, call data, or anything that Android Auto shows.
 - Exception messages, full stack traces and log lines.
-- The time or the length of one session. Only week totals leave the phone.
+- The time of a session, or a record of each session. Only the totals of a week leave the phone. In a week with one session, the totals show the minutes of that session.
 - The user's name, an account, an email address, a phone number, an advertising ID or any other lasting ID.
 
 ## Where the counts go
@@ -191,12 +191,12 @@ The parts that a value must not hold:
 
 - Settings, group "Privacy", "Send anonymous usage counts". It is on after "OK" on the first-start notice.
 - Off deletes the queue, the week counts and the car values on the phone, and cancels job 3602. The app then counts and sends nothing.
-- Off keeps the install day, the month of the last `active_month`, the month of the last `car_month` events and the number of `crash` events in this week. So a later switch-on sends no second `install`, no second `active_month` in the same month, and no more than 3 `crash` events in the week.
-- Events that were sent stay in Aptabase. They hold no lasting ID, so the project cannot find the events of one phone.
+- Off keeps the install day, the month of the last `active_month`, the month of the last `car_month` events, the number of `crash` events in this week, the `aa_resolution` of the last Android Auto session and the time of the newest app exit that the app looked at. So a later switch-on sends no second `install`, no second `active_month` in the same month, no more than 3 `crash` events in the week, and no `crash` event for an exit from before.
+- Counts that the app already sent stay with Aptabase. They hold no lasting ID, but a rare value can still point to one phone (see "Where the counts go").
 
 ## The public key
 
-The keys of the Aptabase apps are public. The app's key (`USAGE_KEY_GITHUB`) is in every APK of the `github` flavor. The website's key (`SITE_COUNTS_KEY`) is in each page of the website. They are repository variables, not secrets. Anyone can send events with them, so the public totals skip any event that the app or the site could not have sent. `docs/releasing.md` names the variables and the check that a release build holds the key.
+The keys of the Aptabase apps are public. The app's key (`USAGE_KEY_GITHUB`) is in each APK of the releases and the previews (the `github` flavor). The website's key (`SITE_COUNTS_KEY`) is in each page of the website. They are repository variables, not secrets. Anyone can send events with them, so the public totals skip any event that the app or the site could not have sent. `docs/releasing.md` names the variables and the check that a release build holds the key.
 
 ## The public totals
 
