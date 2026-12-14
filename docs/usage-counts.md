@@ -9,7 +9,7 @@ The tables below are the tables of the code (`UsageTables.kt` and `UsagePatterns
 - The app from GitHub Releases (the `github` flavor) sends the counts. Previews send them too, with `build: preview`.
 - A build sends only when it has a key of Aptabase's EU region. `release.yml` and `preview.yml` pass the repository variable `USAGE_KEY_GITHUB` to Gradle as `-PusageKeyGithub`.
 - The `play` flavor has no key in v1.1.0, so it sends nothing. Hopscreen is not on Google Play.
-- A local build and a debug build have no key, so they send nothing and show no notice and no switch. A copy of the code that someone else builds sends nothing to the project: it has no key, or the key of a different Aptabase app. A developer can test with `-PusageTestKey=<key>`. That debug build sends `isDebug: true`.
+- A local build and a debug build have no key, so they send nothing and show no notice and no switch. A copy of the code that someone else builds sends nothing to the project, unless that person adds the project's public key (`-PusageKeyGithub`). A developer can test with `-PusageTestKey=<key>`. That debug build sends `isDebug: true`.
 
 ## When the app sends
 
@@ -191,7 +191,7 @@ The parts that a value must not hold:
 
 - Settings, group "Privacy", "Send anonymous usage counts". It is on after "OK" on the first-start notice.
 - Off deletes the queue, the week counts and the car values on the phone, and cancels job 3602. The app then counts and sends nothing.
-- Off keeps the install day, the month of the last `active_month`, the month of the last `car_month` events, the number of `crash` events in this week, the `aa_resolution` of the last Android Auto session and the time of the newest app exit that the app looked at. So a later switch-on sends no second `install`, no second `active_month` in the same month, no more than 3 `crash` events in the week, and no `crash` event for an exit from before.
+- Off keeps the install day, the month of the last `active_month`, the month of the last `car_month` events, the number of `crash` events in this week, the `aa_resolution` of the last Android Auto session and the time of the newest app exit that the app looked at. So a later switch-on sends no second `install`, no second `active_month` in the same month, no more than 3 `crash` events in the week, and no count in `crashes`, `anrs` or `native_crashes` for an exit from before.
 - Counts that the app already sent stay with Aptabase. They hold no lasting ID, but a rare value can still point to one phone (see "Where the counts go").
 
 ## The public key

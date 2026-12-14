@@ -121,6 +121,13 @@ USAGE_CLAUSES = {
            "with one session, the totals show the minutes of that session.",
            "Counts that the app already sent stay with Aptabase. They hold no lasting ID, but a rare value can still "
            'point to one phone (see "Where the counts go").',
+           "unless that person adds the project's public key",
+           "the brand, the model and the Android version of your phone", "A QDLink car also gets the screen size of your phone",
+           "the Wi-Fi Direct name of your phone and its network address", "That name can hold your own name",
+           'when you tap "Check for updates" or "Check now"',
+           "the picture size of the last Android Auto session, and the time of the newest app exit that it looked at",
+           "such as your phone's model, your car's name, its codes and software version, the versions of the apps, the "
+           "name of your music app, and the local addresses of the car link",
            "api.github.com", "GitHub Pages", "No other service receives data from the app or this website",
            "Ask a privacy question or make a request in an issue on GitHub", "do not put personal data in it"],
     "ar": ["بيبعت أعداد استخدام مجهولة الهوية لـ Aptabase، على سيرفر في الاتحاد الأوروبي",
@@ -141,7 +148,14 @@ USAGE_CLAUSES = {
            "وقت الجلسة، أو سجلّ لكل جلسة. اللي بيخرج من الموبايل هو مجاميع الأسبوع بس. وفي أسبوع فيه جلسة واحدة، المجاميع "
            "بتبيّن دقايق الجلسة دي.",
            "الأعداد اللي التطبيق بعتها قبل كده بتفضل عند Aptabase. مفيهاش ID بيفضل، بس القيمة النادرة ممكن برضه تشاور على "
-           "موبايل واحد (شوف «الأعداد بتروح فين»).", "api.github.com", "GitHub Pages",
+           "موبايل واحد (شوف «الأعداد بتروح فين»).", "إلا لو الشخص ده حط مفتاح المشروع العام",
+           "وماركة موبايلك وموديله وإصدار أندرويد بتاعه", "وعربية QDLink بيوصلها كمان مقاس شاشة موبايلك",
+           "اسم موبايلك على Wi-Fi Direct وعنوانه على الشبكة", "والاسم ده ممكن يكون فيه اسمك إنت",
+           "ولما تضغط «البحث عن تحديثات» أو «ابحث الآن»",
+           "ومقاس صورة آخر جلسة Android Auto، ووقت آخر خروج للتطبيق بصّ عليه",
+           "تفاصيل زي موديل موبايلك، واسم عربيتك، وأكوادها وإصدار برنامجها، وإصدارات التطبيقات، واسم تطبيق الموسيقى بتاعك، "
+           "والعناوين المحلية بتاعة الربط بالعربية",
+           "api.github.com", "GitHub Pages",
            "مفيش أي خدمة تانية بيوصلها بيانات من التطبيق أو من الموقع الإلكتروني ده",
            "اسأل أي سؤال عن الخصوصية أو قدّم طلبك في issue على GitHub", "فمتكتبش فيه بيانات شخصية"]}
 # claims the code does not support: the daily code links one day's events, the counts are on by default, there is no
