@@ -6,7 +6,9 @@ import android.util.Log
 /**
  * One-shot "did we crash last run" flag, purely local (a SharedPreferences
  * entry, not a network upload). The usage counts of AgDR-0019 send no stack
- * trace. The full
+ * trace. Their `crash` event sends only the kind of error (a fixed list), its
+ * place in Hopscreen's code (the top frame of the app's own code and its
+ * line), the kind of thread and whether a car session was on. The full
  * stack trace already lands in the unified log via
  * [HopscreenApplication]'s crash handler; this just makes the *fact* of a
  * crash visible on the next launch without having to go dig through an
