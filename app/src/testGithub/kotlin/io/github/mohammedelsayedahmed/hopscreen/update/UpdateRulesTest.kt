@@ -296,4 +296,16 @@ class UpdateRulesTest {
         assertEquals(5, guarded({ lines += it }, "x") { 5 })
         assertEquals(1, lines.size)
     }
+
+    @Test
+    fun `an update counts as installed only when the app is now the stored version`() {
+        assertTrue(wasInstalled("1.0.1", "1.0.1"))
+        assertTrue(wasInstalled("1.0.2-preview.3", "1.0.2-preview.3"))
+        // A newer app came another way, or the stored file is older: not this update.
+        assertFalse(wasInstalled("1.0.1", "1.0.2"))
+        assertFalse(wasInstalled("1.0.1-preview.3", "1.0.1"))
+        assertFalse(wasInstalled("1.0.2", "1.0.1"))
+        assertFalse(wasInstalled("not-a-version", "1.0.1"))
+        assertFalse(wasInstalled("1.0.1", "dev"))
+    }
 }

@@ -48,7 +48,6 @@ enum class WeekCount(val prop: String, val max: Int) {
     SESSIONS_QDLINK("sessions_qdlink", 10_000),
     SESSIONS_PICTURE("sessions_picture", 10_000),
     MINUTES("minutes", 20_160),
-    SESSIONS_LOW_FPS("sessions_low_fps", 10_000),
     TO_STREAM_0_9("to_stream_0_9", 10_000),
     TO_STREAM_10_29("to_stream_10_29", 10_000),
     TO_STREAM_30_59("to_stream_30_59", 10_000),

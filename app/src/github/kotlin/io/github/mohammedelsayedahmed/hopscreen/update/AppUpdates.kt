@@ -9,6 +9,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.settings.updateAutoCheck
+import io.github.mohammedelsayedahmed.hopscreen.settings.updateChannel
 import io.github.mohammedelsayedahmed.hopscreen.ui.RowDivider
 import io.github.mohammedelsayedahmed.hopscreen.ui.SettingsRow as ListRow
 import io.github.mohammedelsayedahmed.hopscreen.ui.UpdatesScreen as UpdatesPage
@@ -22,6 +25,10 @@ object AppUpdates {
 
     /** Called when the app opens. Silent unless a newer version exists. */
     fun checkIfDue(context: Context) = UpdateChecker.checkIfDue(context)
+
+    /** `update_check` (`on` or `off`) and `update_channel` (`stable` or `preview`) of the usage counts. */
+    fun usageValues(context: Context): Pair<String, String> =
+        (if (AppSettings.updateAutoCheck(context)) "on" else "off") to AppSettings.updateChannel(context).stored
 
     /** The "Check for updates" row of Settings, with the divider under it. */
     @Composable

@@ -164,6 +164,12 @@ internal fun isStale(readyVersion: String, installedName: String): Boolean {
     return ready <= installed
 }
 
+/** True when the installed app is the stored update: the update that the app downloaded was installed (usage counts). */
+internal fun wasInstalled(readyVersion: String, installedName: String): Boolean {
+    val ready = ReleaseVersion.parse(readyVersion) ?: return false
+    return ready == ReleaseVersion.parse(installedName)
+}
+
 /** What to do with the daily job. */
 internal enum class JobAction { SCHEDULE, CANCEL, KEEP, NOTHING }
 

@@ -24,12 +24,17 @@ internal data class WeekCounts(val days: Int = 0, val counts: Map<String, Int> =
  * @property month the last month that queued `active_month`. It also stays.
  * @property weeks the counts of each ISO week that is not sent yet.
  * @property queue the events that wait for the sender, oldest first, at most [UsageTables.MAX_QUEUE].
+ * @property exitsSeen the time (ms since 1970) of the newest app exit that was looked at, so the next start counts
+ *   only newer crashes and ANRs. Null until the first look. It also stays.
+ * @property aaResolution the `aa_resolution` of the last Android Auto session, for `active_month`. It also stays.
  */
 internal data class UsageState(
     val install: String? = null,
     val month: String? = null,
     val weeks: Map<String, WeekCounts> = emptyMap(),
     val queue: List<UsageEvent> = emptyList(),
+    val exitsSeen: Long? = null,
+    val aaResolution: String? = null,
 )
 
 /**
@@ -54,6 +59,8 @@ internal class UsageStore(private val file: File) {
             month = json.optString("month").takeIf { UsagePatterns.MONTH.matches(it) },
             weeks = readWeeks(json.optJSONObject("weeks")),
             queue = readQueue(json.optJSONArray("queue")),
+            exitsSeen = (json.opt("exitsSeen") as? Number)?.toLong()?.takeIf { it >= 0 },
+            aaResolution = json.optString("aaResolution").takeIf { it in UsageFacts.AA_RESOLUTIONS },
         )
     }
 
@@ -62,6 +69,8 @@ internal class UsageStore(private val file: File) {
         val json = JSONObject()
         state.install?.let { json.put("install", it) }
         state.month?.let { json.put("month", it) }
+        state.exitsSeen?.let { json.put("exitsSeen", it) }
+        state.aaResolution?.let { json.put("aaResolution", it) }
         json.put("weeks", JSONObject().apply {
             state.weeks.forEach { (week, w) ->
                 put(week, JSONObject().apply {

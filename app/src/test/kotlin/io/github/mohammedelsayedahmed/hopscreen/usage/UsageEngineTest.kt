@@ -118,6 +118,16 @@ class UsageEngineTest {
     }
 
     @Test
+    fun `a count that is not a day of use leaves the days as they are`() {
+        switch = true
+        val e = engine()
+        e.count(at("2026-12-14T08:00:00Z"), WeekCount.UPDATE_INSTALLS, dayOfUse = false) // Monday
+        assertEquals(WeekCounts(0, mapOf("update_installs" to 1)), e.state.weeks["2026-W51"])
+        e.count(at("2026-12-15T08:00:00Z"), WeekCount.STARTS) // Tuesday
+        assertEquals(WeekCounts(2, mapOf("update_installs" to 1, "starts" to 1)), e.state.weeks["2026-W51"])
+    }
+
+    @Test
     fun `a count stops at its highest value and a count of 0 or less is ignored`() {
         switch = true
         val e = engine()

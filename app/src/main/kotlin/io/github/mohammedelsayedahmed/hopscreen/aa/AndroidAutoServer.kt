@@ -15,7 +15,8 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
 /** Android Auto's developer head unit server: detection, opening its settings, and the "needs a tap" notification. */
 object AndroidAutoServer {
     const val PORT = 5277
-    private const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
+    /** The package of Android Auto. The one copy in the app. */
+    const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
     private const val CHANNEL_ID = "aa_needs_tap"
     private const val NOTIFICATION_ID = 3
 

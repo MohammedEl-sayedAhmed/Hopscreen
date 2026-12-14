@@ -167,6 +167,8 @@ class UsbLinkForegroundService : Service() {
             }
             ACTION_STOP -> {
                 Log.i(TAG, "onStartCommand: ACTION_STOP")
+                // Before cleanUp ends the link, so the usage counts see a stop by the user, not a link failure.
+                io.github.mohammedelsayedahmed.hopscreen.usage.Usage.linkStopped()
                 stopping = true
                 stopSelfCleanly()
             }

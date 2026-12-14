@@ -349,7 +349,10 @@ fun SendLogsLink(log: String, modifier: Modifier = Modifier) {
     DashLink(stringResource(R.string.home_send_logs), log, modifier) {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { DiagnosticLogger(context, "app").shareAllLogsIntent() } }
-                .onSuccess { context.startActivity(Intent.createChooser(it, null)) }
+                .onSuccess {
+                    context.startActivity(Intent.createChooser(it, null))
+                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.logsShared()
+                }
                 .onFailure {
                     DiagnosticLogger(context, "app").error("export failed: $it")
                     Toast.makeText(context, it.toString(), Toast.LENGTH_LONG).show()

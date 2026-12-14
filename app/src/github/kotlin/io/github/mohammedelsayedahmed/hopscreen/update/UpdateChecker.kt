@@ -350,6 +350,7 @@ object UpdateChecker {
         val ready = state(context).ready ?: return
         if (isStale(ready.version, BuildConfig.VERSION_NAME) || !readyFile(context).exists()) {
             logger(context).log("update ${ready.version}: the stored APK is removed (installed or gone)")
+            if (wasInstalled(ready.version, BuildConfig.VERSION_NAME)) io.github.mohammedelsayedahmed.hopscreen.usage.Usage.updateInstalled()
             clearReady(context)
         }
     }
