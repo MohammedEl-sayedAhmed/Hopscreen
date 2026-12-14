@@ -63,6 +63,9 @@ object CarIdentityFinder {
         val app = context.applicationContext
         worker.execute {
             val (table, row) = QdlinkCarTable.lookup(app, codes)
+            if (row != null) {
+                io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carTable(codes.key, CarNames.makeOf(row), row.project)
+            }
             val car = Found(codes, row)
             found = car
             val name = CarNames.resolve(codes, CarNameStore.userName(app, codes.key), row)

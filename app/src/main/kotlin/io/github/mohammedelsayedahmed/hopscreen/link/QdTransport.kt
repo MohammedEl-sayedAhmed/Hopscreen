@@ -468,12 +468,23 @@ class QdTransport(
                 whitelistWanted = para.optJSONObject("CarFeature")?.optInt("legal_app_watch") == 1
                 sendCmd("PHONE_INFO", phoneInfo(w, h, para.optInt("MirrorTypeReq")))
                 sendCmd("UPDATE_NOTIFY", JSONObject().put("UpdateStatus", 5))
-                host.onCarCodes(
-                    io.github.mohammedelsayedahmed.hopscreen.car.CarCodes.of(
-                        para.optString("CarFactory"), para.optString("CarType"), para.optString("HUFactory"),
-                        para.optString("CarName"), para.optString("CarUUID"),
-                    ),
+                val codes = io.github.mohammedelsayedahmed.hopscreen.car.CarCodes.of(
+                    para.optString("CarFactory"), para.optString("CarType"), para.optString("HUFactory"),
+                    para.optString("CarName"), para.optString("CarUUID"),
                 )
+                // For the usage counts: the codes, the car software version and the screen as the car gives it.
+                // Caught here, so an error in the counts never stops the codes below or the link.
+                runCatching {
+                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
+                        codes,
+                        io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
+                            io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.QDLINK,
+                            platformVersion = para.optString("PlatformVersion"), version = para.optString("Version"),
+                            width = w, height = h,
+                        ),
+                    )
+                }
+                host.onCarCodes(codes)
             }
             "VIDEO_SUP_REQ" -> {
                 sendCmd("VIDEO_SUP_RSP", JSONObject().put("VideoFormat", 3).put("VideoSupport", 1))

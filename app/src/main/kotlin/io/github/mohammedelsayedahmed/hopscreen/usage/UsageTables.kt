@@ -152,14 +152,36 @@ internal object UsageTables {
         "in_session" to FLAG,
     )
 
+    /** The most `car_month` events of one month: the cars with the most sessions. */
+    const val MAX_CARS = 5
+
+    /** The values of `car_month.make`. */
+    val CAR_MAKES = Rule.OneOf(
+        "chery", "changan", "geely", "faw", "saic-gm-wuling", "baic", "gac", "qoros", "dongfeng",
+        "dongfeng-forthing", "brilliance", "proton", "vinfast", "maxus", "leapmotor", "jetour", "jac", "livan",
+        "other",
+    )
+
+    /** The values of `car_month.sessions`: the sessions of the car in the month, as a range. */
+    val CAR_SESSIONS = Rule.OneOf("1", "2-5", "6-20", "21+")
+
+    /** The values of `car_month.screen`: the long side first. */
+    val CAR_SCREENS =
+        Rule.OneOf("800x480", "1024x600", "1280x480", "1280x720", "1920x720", "1920x1080", "other", "none")
+
+    /**
+     * The props of `car_month` that tell which car it is. The phone keeps them for each car and month
+     * ([CarMonth.facts]); the other props come from the car's sessions.
+     */
+    val CAR_FACTS = listOf(
+        "protocol", "make", "maker_code", "type_code", "hu_code", "project", "brand_text", "model_text", "hu_name",
+        "car_sw",
+    )
+
     private val CAR_MONTH_PROPS: Map<String, Rule> = linkedMapOf(
         "month" to MONTH,
         "protocol" to Rule.OneOf("carbitlink", "qdlink"),
-        "make" to Rule.OneOf(
-            "chery", "changan", "geely", "faw", "saic-gm-wuling", "baic", "gac", "qoros", "dongfeng",
-            "dongfeng-forthing", "brilliance", "proton", "vinfast", "maxus", "leapmotor", "jetour", "jac", "livan",
-            "other",
-        ),
+        "make" to CAR_MAKES,
         "maker_code" to CODE,
         "type_code" to CODE,
         "hu_code" to CODE,
@@ -171,9 +193,9 @@ internal object UsageTables {
             Rule.Shape(UsagePatterns.VERSION, UsagePatterns.NONE, UsagePatterns.OTHER, check = UsagePatterns::isVersion),
         "cable" to FLAG,
         "wireless" to FLAG,
-        "sessions" to Rule.OneOf("1", "2-5", "6-20", "21+"),
+        "sessions" to CAR_SESSIONS,
         "result" to Rule.OneOf("picture", "streamed", "failed"),
-        "screen" to Rule.OneOf("800x480", "1024x600", "1280x480", "1280x720", "1920x720", "1920x1080", "other", "none"),
+        "screen" to CAR_SCREENS,
         "portrait" to FLAG,
     )
 

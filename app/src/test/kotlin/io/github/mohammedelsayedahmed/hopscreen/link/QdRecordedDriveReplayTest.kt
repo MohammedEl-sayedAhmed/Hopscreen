@@ -9,12 +9,19 @@ import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.usage.Answer
 import io.github.mohammedelsayedahmed.hopscreen.usage.Usage
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageEngine
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageSamples
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageSender
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageStore
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageTables
 import io.github.mohammedelsayedahmed.hopscreen.usb.UsbAccessoryConnection
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
@@ -333,6 +340,77 @@ class QdRecordedDriveReplayTest {
                 ),
                 engine.state.weeks.values.single().counts,
             )
+        } finally {
+            ConnectionStateHolder.removeListener(listener)
+            ConnectionStateHolder.update { ConnectionSnapshot() }
+            Usage.use(null)
+        }
+    }
+
+    /**
+     * `CAR_INFO` of the test car of 2026-12-04, in the recorded shape: its codes (as in KnownCars), its `Version` "2.0"
+     * and its empty `PlatformVersion` are the recorded ones. Its ID, project ID and own name are made up.
+     */
+    private val testCarInfo = carInfo
+        .replace("\"CarType\":\"XYZ\",\"CarFactory\":\"999\",\"HUFactory\":\"998\"", "\"CarType\":\"2CC\",\"CarFactory\":\"003\",\"HUFactory\":\"107\"")
+        .replace("\"Version\":\"9.9\"", "\"Version\":\"2.0\"")
+        .replace("\"ProjectID\":\"00000000000000000000000000000000\"", "\"ProjectID\":\"5A0F00C1B2D3E4F5A6B7C8D9E0F1A2B3\"")
+        .replace("\"CarUUID\":\"000000X00000001\"", "\"CarUUID\":\"LGBH52E05MY987654\"")
+        .replace("\"CarName\":\"\"", "\"CarName\":\"MYOWNCARNAME\"")
+
+    @Test
+    fun `the recorded drive gives the car_month of the test car, and no ID of it`() {
+        // The replacements above all took place.
+        assertTrue(listOf("2CC", "003", "107", "\"2.0\"", "5A0F00C1", "LGBH52E05MY987654", "MYOWNCARNAME").all { it in testCarInfo })
+        val engine = UsageEngine(UsageStore(File(tmp.root, "usage.json"))) { true }
+        Usage.use(engine, clock = { 0L })
+        val listener: (ConnectionSnapshot) -> Unit = { Usage.onConnection(it) }
+        ConnectionStateHolder.addListener(listener)
+        try {
+            val session = object : MirrorHost by host {
+                override fun onDataStreamOpen(stream: MirrorStream) {
+                    host.onDataStreamOpen(stream)
+                    ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.STREAMING) }
+                }
+
+                override fun onCarShowsPicture() {
+                    host.onCarShowsPicture()
+                    ConnectionStateHolder.update { it.copy(carShowsPicture = true) }
+                }
+            }
+            qd = QdTransport(conn, logger, session) {}
+            ConnectionStateHolder.update { it.copy(link = CarLink.CABLE) }
+            ConnectionStateHolder.update {
+                it.copy(phase = ConnectionPhase.ATTACHED, accessoryManufacturer = QdTransport.MANUFACTURER, accessoryModel = "QDriveLink")
+            }
+            // On this thread: the static mock of Resources, which PHONE_INFO needs, works only on the thread that made it.
+            replay(listOf(testCarInfo) + recordedSession.drop(1))
+            assertFalse(logged().any { it.startsWith("QD command failed") })
+            ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = "read failed: EIO", carShowsPicture = false) }
+            ConnectionStateHolder.update { it.copy(link = CarLink.NONE) }
+            Usage.awaitIdle()
+
+            // The first run after the month ended queues the event.
+            val month = engine.state.cars.keys.single()
+            val next = YearMonth.parse(month).plusMonths(1).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC)
+            engine.tick(next, UsageSamples.system, null)
+            val event = engine.state.queue.single { it.name == UsageTables.CAR_MONTH }
+
+            assertEquals(
+                mapOf(
+                    "month" to month, "protocol" to "qdlink", "make" to "geely", "maker_code" to "003", "type_code" to "2CC",
+                    "hu_code" to "107", "project" to "SS11", "brand_text" to "none", "model_text" to "none", "hu_name" to "none",
+                    "car_sw" to "2.0", "cable" to 1, "wireless" to 0, "sessions" to "1", "result" to "picture",
+                    "screen" to "other", "portrait" to 0,
+                ),
+                event.props,
+            )
+            val body = String(UsageSender(UsageSamples.APP_KEY, { _, _ -> Answer(200) }).body(listOf(event), Instant.now()))
+            val codes = host.codes.single()
+            listOf("5A0F00C1B2D3E4F5A6B7C8D9E0F1A2B3", "LGBH52E05MY987654", "MYOWNCARNAME", codes.idHash!!, codes.key,
+                io.github.mohammedelsayedahmed.hopscreen.usage.UsageCars.storedKey(codes.key)).forEach {
+                assertFalse("$it in the event", body.contains(it, ignoreCase = true))
+            }
         } finally {
             ConnectionStateHolder.removeListener(listener)
             ConnectionStateHolder.update { ConnectionSnapshot() }

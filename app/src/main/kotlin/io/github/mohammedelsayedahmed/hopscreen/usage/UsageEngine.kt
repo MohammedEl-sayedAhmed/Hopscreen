@@ -83,6 +83,8 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
      * - `active_month`, the first time in a calendar month, when [monthProps] gives its props (without `month` and
      *   `install_age`, which come from here);
      * - a `week_summary` for each week before this one that has counts. The week's counts go with it.
+     * - the `car_month` events of each month before this one that has cars ([UsageCars.events]). The month's car
+     *   facts go with them, and [UsageState.carsQueued] marks the month as done, so no later change goes into it.
      *
      * Each event gets [system] as its `systemProps`, and goes through [checked]. When the counts are not allowed,
      * the tick forgets what the phone kept (the user turned them off meanwhile) and queues nothing.
@@ -114,13 +116,18 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
             }
         }
 
+        val endedMonths = s.cars.keys.filter { it < month }.sorted()
+        for (m in endedMonths) made += UsageCars.events(m, s.cars.getValue(m), system)
+
         val queued = made.mapNotNull(::checked)
-        if (s.install == install && s.month == monthCounted && ended.isEmpty()) return 0
+        if (s.install == install && s.month == monthCounted && ended.isEmpty() && endedMonths.isEmpty()) return 0
         save(
             s.copy(
                 install = install,
                 month = monthCounted,
                 weeks = s.weeks - ended.toSet(),
+                cars = s.cars - endedMonths.toSet(),
+                carsQueued = listOfNotNull(s.carsQueued, endedMonths.lastOrNull()).maxOrNull(),
                 queue = (s.queue + queued).takeLast(UsageTables.MAX_QUEUE),
             ),
         )
@@ -161,6 +168,32 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
         return true
     }
 
+    /**
+     * Changes the facts of the car [key] (a `CarCodes.key`) in [month], the month of [now] unless the caller gives
+     * one, with [change]. [change] gets the facts kept so far (null for a car that is new in the month) and gives the
+     * new facts, or null for no change. The phone keeps the car by [UsageCars.storedKey] of [key]. Nothing is kept
+     * while the counts are not allowed, no new car after [UsageCars.MAX_KEPT] in one month, and nothing in a month
+     * whose `car_month` events are already queued ([UsageState.carsQueued]).
+     */
+    fun updateCar(
+        now: Instant,
+        key: String,
+        month: String = UsageCalendar.month(now),
+        change: (CarMonth?) -> CarMonth?,
+    ) {
+        if (!allowed()) return
+        val s = state
+        // A month that a tick queued is done: a change now would send the car a second time, or change a sent event.
+        if (s.carsQueued != null && month <= s.carsQueued) return
+        val stored = UsageCars.storedKey(key)
+        val cars = s.cars[month].orEmpty()
+        val old = cars[stored]
+        if (old == null && cars.size >= UsageCars.MAX_KEPT) return
+        val next = change(old) ?: return
+        if (next == old) return
+        save(s.copy(cars = s.cars + (month to (cars + (stored to next)))))
+    }
+
     /** Keeps [value] as the `aa_resolution` of the last Android Auto session, when it is a value of the table. */
     fun noteAaResolution(value: String) {
         if (!allowed() || value !in UsageFacts.AA_RESOLUTIONS) return
@@ -192,12 +225,12 @@ internal class UsageEngine(private val store: UsageStore, private val allowed: (
     }
 
     /**
-     * Deletes the queue and the week counts. The install day and the month stay, so a later switch-on counts no
-     * second install and no second `active_month` in the same month.
+     * Deletes the queue, the week counts and the car facts. The install day, the month and [UsageState.carsQueued]
+     * stay, so a later switch-on counts no second install and no second `active_month` in the same month.
      */
     fun forget() {
         val s = state
-        if (s.weeks.isEmpty() && s.queue.isEmpty()) return
-        save(s.copy(weeks = emptyMap(), queue = emptyList()))
+        if (s.weeks.isEmpty() && s.queue.isEmpty() && s.cars.isEmpty()) return
+        save(s.copy(weeks = emptyMap(), queue = emptyList(), cars = emptyMap()))
     }
 }
