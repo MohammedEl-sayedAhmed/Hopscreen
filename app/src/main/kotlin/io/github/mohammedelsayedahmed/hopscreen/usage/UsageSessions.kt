@@ -40,6 +40,21 @@ internal class UsageSessions(start: ConnectionSnapshot = ConnectionSnapshot()) {
     private var stopped = false
     private var aaStallCounted = false
 
+    /** The link of the last change: [CarLink.NONE] outside a session. */
+    val link: CarLink
+        get() = last.link
+
+    /**
+     * The result of this session so far, for `car_month`: `picture` after the proof that the car shows the picture
+     * ([ConnectionSnapshot.carShowsPicture]), else `streamed` after a streaming phase, else `failed`.
+     */
+    val result: CarResult
+        get() = when {
+            picture -> CarResult.PICTURE
+            streamed -> CarResult.STREAMED
+            else -> CarResult.FAILED
+        }
+
     /** The counts of the change from the last snapshot to [now], at [atMs] (a clock that does not jump). */
     fun update(now: ConnectionSnapshot, atMs: Long): SessionStep {
         val before = last

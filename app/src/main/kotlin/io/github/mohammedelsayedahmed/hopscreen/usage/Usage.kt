@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import io.github.mohammedelsayedahmed.hopscreen.BuildConfig
+import io.github.mohammedelsayedahmed.hopscreen.car.CarCodes
+import io.github.mohammedelsayedahmed.hopscreen.connection.CarLink
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.connection.isCarSessionActive
@@ -30,6 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 3602, which sends the queue ([UsageJobs]).
  *
  * A crash leaves the props of its `crash` event in a small file ([crashed]); the next start queues the event.
+ *
+ * The facts of each car for `car_month` come from what the car says about itself ([carSaid], [carTable],
+ * [carScreen]) and from the session changes. The phone keeps them by `CarCodes.key`, which never leaves the phone.
  */
 object Usage {
 
@@ -81,6 +86,12 @@ object Usage {
     private var sessions = UsageSessions()
     private var carActive = false
     private var exitsChecked = false
+
+    /** The key of the car that said who it is in this session, or null. */
+    private var car: String? = null
+
+    /** The first screen size of this session, or null. */
+    private var carScreen: Pair<Int, Int>? = null
 
     private val screenCounted = AtomicBoolean(false)
 
@@ -204,8 +215,37 @@ object Usage {
     internal fun add(event: UsageEvent) = post { it.add(event) }
 
     /**
-     * Deletes the queue and the week counts, and cancels the job, for the switch "off". The install day stays, so a
-     * later switch-on counts no second install.
+     * The car said who it is ([codes] and [report]) in its info message. The link thread calls it before it hands the
+     * codes to [io.github.mohammedelsayedahmed.hopscreen.car.CarIdentityFinder], so the `usage` thread gets it before
+     * [carTable]. The `usage` thread keeps the car's facts for this month; the same car in the same session counts
+     * one session.
+     */
+    fun carSaid(codes: CarCodes, report: CarReport) {
+        val now = Instant.now()
+        post { carSaidNow(it, codes, report, now) }
+    }
+
+    /**
+     * The QDLink app's car table has a row for the car [key]: [make] as `CarNames.makeOf` gives it, and the row's
+     * [project]. They take the place of the values from Hopscreen's own list.
+     */
+    fun carTable(key: String, make: String?, project: String?) {
+        val now = Instant.now()
+        post { e -> e.updateCar(now, key) { old -> old?.let { UsageCars.fromTable(it, make, project) } } }
+    }
+
+    /**
+     * The car asked for a picture of [width] x [height]. Only the first size of a session counts, so the size from
+     * QDLink `CAR_INFO`, as the car gives it, stays.
+     */
+    fun carScreen(width: Int, height: Int) {
+        val now = Instant.now()
+        post { e -> carScreenNow(e, width, height, now) }
+    }
+
+    /**
+     * Deletes the queue, the week counts and the car facts, and cancels the job, for the switch "off". The install
+     * day stays, so a later switch-on counts no second install.
      */
     fun forget() = post {
         it.forget()
@@ -279,11 +319,44 @@ object Usage {
      */
     private fun connectionChanged(e: UsageEngine, snapshot: ConnectionSnapshot, atMs: Long, now: Instant) {
         val step = sessions.update(snapshot, atMs)
-        if (step.linkStarted) checkExits(e, now)
+        if (step.linkStarted) {
+            car = null
+            carScreen = null
+            checkExits(e, now)
+        }
         step.counts.forEach { (count, n) -> e.count(now, count, n) }
+        car?.let { key ->
+            val result = sessions.result
+            e.updateCar(now, key) { old -> old?.let { UsageCars.withResult(it, result) } }
+        }
+        if (sessions.link == CarLink.NONE) {
+            car = null
+            carScreen = null
+        }
         val active = isCarSessionActive(snapshot)
         if (carActive && !active) tickNow()
         carActive = active
+    }
+
+    /** Keeps the facts of the car of this session. A car that speaks outside a session is not counted. */
+    private fun carSaidNow(e: UsageEngine, codes: CarCodes, report: CarReport, now: Instant) {
+        val link = sessions.link
+        if (link == CarLink.NONE) return
+        val key = codes.key
+        val again = car == key
+        car = key
+        if (carScreen == null && report.width > 0 && report.height > 0) carScreen = report.width to report.height
+        val facts = UsageCars.facts(codes, report)
+        val result = sessions.result
+        val screen = carScreen
+        e.updateCar(now, key) { old -> UsageCars.said(old, facts, again, link, result, screen) }
+    }
+
+    private fun carScreenNow(e: UsageEngine, width: Int, height: Int, now: Instant) {
+        if (carScreen != null || width <= 0 || height <= 0 || sessions.link == CarLink.NONE) return
+        val size = width to height
+        carScreen = size
+        car?.let { key -> e.updateCar(now, key) { old -> old?.let { UsageCars.withScreen(it, size) } } }
     }
 
     private fun post(work: (UsageEngine) -> Unit) {
@@ -319,6 +392,8 @@ object Usage {
             sessions = UsageSessions()
             carActive = false
             exitsChecked = false
+            car = null
+            carScreen = null
         }.get(5, TimeUnit.SECONDS)
         screenCounted.set(false)
     }

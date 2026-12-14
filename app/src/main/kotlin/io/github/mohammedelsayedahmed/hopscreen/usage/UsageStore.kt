@@ -29,6 +29,8 @@ internal data class WeekCounts(val days: Int = 0, val counts: Map<String, Int> =
  * @property aaResolution the `aa_resolution` of the last Android Auto session, for `active_month`. It also stays.
  * @property crashWeek the ISO week of the last `crash` event that entered the queue. It also stays.
  * @property crashEvents how many `crash` events entered the queue in [crashWeek], at most [UsageTables.MAX_CRASHES].
+ * @property cars the facts of each car for each month that has no `car_month` events yet: by month, then by
+ *   `CarCodes.key`. The key stays on the phone; no event holds it.
  */
 internal data class UsageState(
     val install: String? = null,
@@ -39,6 +41,7 @@ internal data class UsageState(
     val aaResolution: String? = null,
     val crashWeek: String? = null,
     val crashEvents: Int = 0,
+    val cars: Map<String, Map<String, CarMonth>> = emptyMap(),
 )
 
 /**
@@ -69,6 +72,7 @@ internal class UsageStore(private val file: File) {
             aaResolution = json.optString("aaResolution").takeIf { it in UsageFacts.AA_RESOLUTIONS },
             crashWeek = crashWeek,
             crashEvents = if (crashWeek == null) 0 else crashEvents,
+            cars = readCars(json.optJSONObject("cars")),
         )
     }
 
@@ -88,6 +92,23 @@ internal class UsageStore(private val file: File) {
                 put(week, JSONObject().apply {
                     put("days", w.days)
                     w.counts.forEach { (k, v) -> put(k, v) }
+                })
+            }
+        })
+        json.put("cars", JSONObject().apply {
+            state.cars.forEach { (month, cars) ->
+                put(month, JSONObject().apply {
+                    cars.forEach { (key, c) ->
+                        put(key, JSONObject().apply {
+                            put("facts", JSONObject(c.facts))
+                            put("sessions", c.sessions)
+                            put("cable", c.cable)
+                            put("wireless", c.wireless)
+                            put("result", c.result.prop)
+                            put("screen", c.screen)
+                            put("portrait", c.portrait)
+                        })
+                    }
                 })
             }
         })
@@ -126,6 +147,47 @@ internal class UsageStore(private val file: File) {
             weeks[week] = WeekCounts(days, counts)
         }
         return weeks
+    }
+
+    /** The cars of each month. A car with a missing or broken part is left out, and so is a month that is not one. */
+    private fun readCars(json: JSONObject?): Map<String, Map<String, CarMonth>> {
+        json ?: return emptyMap()
+        val months = sortedMapOf<String, Map<String, CarMonth>>()
+        for (month in json.keys()) {
+            if (!UsagePatterns.MONTH.matches(month)) continue
+            val o = json.optJSONObject(month) ?: continue
+            val cars = linkedMapOf<String, CarMonth>()
+            for (key in o.keys()) {
+                if (key.isEmpty() || cars.size >= UsageCars.MAX_KEPT) continue
+                readCar(o.optJSONObject(key))?.let { cars[key] = it }
+            }
+            if (cars.isNotEmpty()) months[month] = cars
+        }
+        return months
+    }
+
+    private fun readCar(o: JSONObject?): CarMonth? {
+        o ?: return null
+        val rules = UsageTables.EVENTS.getValue(UsageTables.CAR_MONTH)
+        val factsJson = o.optJSONObject("facts") ?: return null
+        val facts = linkedMapOf<String, String>()
+        for (prop in UsageTables.CAR_FACTS) {
+            val value = factsJson.opt(prop) as? String ?: return null
+            if (!rules.getValue(prop).accepts(value)) return null
+            facts[prop] = value
+        }
+        val sessions = (o.opt("sessions") as? Int)?.takeIf { it >= 1 } ?: return null
+        val result = CarResult.entries.firstOrNull { it.prop == o.opt("result") } ?: return null
+        val screen = (o.opt("screen") as? String)?.takeIf { UsageTables.CAR_SCREENS.accepts(it) } ?: return null
+        return CarMonth(
+            facts = facts,
+            sessions = sessions.coerceAtMost(UsageCars.MAX_SESSIONS),
+            cable = o.opt("cable") as? Boolean ?: return null,
+            wireless = o.opt("wireless") as? Boolean ?: return null,
+            result = result,
+            screen = screen,
+            portrait = o.opt("portrait") as? Boolean ?: return null,
+        )
     }
 
     private fun readQueue(json: JSONArray?): List<UsageEvent> {

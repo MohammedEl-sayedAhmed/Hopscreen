@@ -155,7 +155,16 @@ class CarSession(
         }
         // CarbitLink cars send their make and model as words, and no codes.
         val ownName = listOf(info.optString("carBrand"), info.optString("carModel")).filter { it.isNotBlank() }.joinToString(" ")
-        onCarCodes(io.github.mohammedelsayedahmed.hopscreen.car.CarCodes.of(null, null, null, ownName, info.optString("HUID")))
+        val codes = io.github.mohammedelsayedahmed.hopscreen.car.CarCodes.of(null, null, null, ownName, info.optString("HUID"))
+        // For the usage counts: the brand, the model and the screen-unit name, each apart.
+        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carSaid(
+            codes,
+            io.github.mohammedelsayedahmed.hopscreen.usage.CarReport(
+                io.github.mohammedelsayedahmed.hopscreen.usage.CarProtocol.CARBITLINK,
+                brand = info.optString("carBrand"), model = info.optString("carModel"), huName = info.optString("HUName"),
+            ),
+        )
+        onCarCodes(codes)
     }
 
     override fun onCarCodes(codes: io.github.mohammedelsayedahmed.hopscreen.car.CarCodes) {
@@ -421,6 +430,7 @@ class CarSession(
         val previous = this.config
         this.config = config
         CarScreenInfo.update(config.width, config.height)
+        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carScreen(config.width, config.height)
         val fps = if (config.wantFps > 0) config.wantFps else 30
         // The car's own request, as CarbitLink sends it; the setting only covers a car that asks for none.
         val bitRate = if (config.bitRate > 0) config.bitRate else io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.videoBitrateKbps(context) * 1000
