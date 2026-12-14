@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://eu.aptabase.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{page.not_found_title}}</title>
 <meta name="description" content="{{page.not_found_description}}">
@@ -21,7 +21,7 @@
 <!-- GitHub Pages serves this page for a missing address at any depth, so every file is named from the site's path. -->
 <link rel="stylesheet" href="{{base}}site.css">
 <script src="{{base}}site.js"></script>
-</head>
+{{counts}}</head>
 <body>
 <main id="main" class="lost"><div class="wrap">
 <a class="brand" href="{{base}}" aria-label="Hopscreen">{{mark}}<span lang="en" dir="ltr" translate="no">Hopscreen</span></a>

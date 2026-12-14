@@ -8,7 +8,9 @@ page has a title, a description and a share card of its own, the download works 
 states, the theme follows the system without JavaScript, the logo slots fall back to the name in type, the footer says
 the names and logos are not Hopscreen's, nothing moves unless the reader allows it, the workflow rebuilds when a file
 the build reads changes and reaches a published release, the build uses only the standard library, and the README
-links the site near the top. Offline, standard library only.
+links the site near the top. A third build, with a made-up key, checks the anonymous counts (counts.js): they go to
+Aptabase's EU address only, hold only the values of the fixed lists, and the privacy page says so in both languages.
+Offline, standard library only.
 Run: python -m unittest discover -s site/tests -v
 """
 import ast
@@ -55,6 +57,41 @@ STUB = {"en": "not written yet", "ar": "لسه ما اتكتبش"}
 # what the privacy page's Location section must say: the setting's name, what is sent, and that it is not saved
 LOCATION_WORDS = {"en": ["Send location to the car", "position, speed, altitude and heading, and the time of the reading", "does not save it"],
                   "ar": ["إرسال الموقع إلى السيارة", "موقعك وسرعتك وارتفاعك واتجاهك ووقت القراءة", "ومبيحفظوش"]}
+# The anonymous counts (site/counts.js; the privacy page, "This website"): a made-up key for the build that counts,
+# each event with its props and their values (None for the referrer, a host name), the system props, the one address
+# they go to and the one rule the policy adds for it
+FAKE_KEY = "A-EU-0000000000"
+COUNTED = {"page_view": {"page": ["home", "help", "privacy", "404"], "lang": ["en", "ar"],
+                         "device": ["phone", "tablet", "desktop"], "theme": ["light", "dark", "system"], "referrer": None,
+                         "source": ["none", "linkedin", "x", "facebook", "reddit", "youtube", "telegram", "whatsapp",
+                                    "email"]},
+           "download": {"file": ["apk"], "place": ["header", "download"], "page": ["home", "help", "privacy", "404"],
+                        "lang": ["en", "ar"]}}
+SYSTEM_PROPS = ["locale", "appVersion", "isDebug", "sdkVersion", "osName"]
+ENDPOINT = "https://eu.aptabase.com/api/v0/event"
+CONNECT = "connect-src https://eu.aptabase.com"
+# what the privacy page's website section must say in each language
+WEBSITE_WORDS = {"en": ["page views and clicks on its download links", "Aptabase, on a server in the EU", "no cookie",
+                        "keep nothing in your browser", "Do Not Track", "Global Privacy Control"],
+                 "ar": ["Aptabase", "الاتحاد الأوروبي", "مبيحطّش كوكيز", "ومبيحفظش حاجة في متصفحك", "Do Not Track",
+                        "Global Privacy Control"]}
+# each prop's own clause and each extra value, in each language, so a clause that leaves the copy fails even when
+# its words appear in another sentence
+WEBSITE_CLAUSES = {
+    "en": ["the page (home, help, privacy or not found)", "its language (en or ar)",
+           "the screen size (phone, tablet or desktop)", "the theme (light, dark or system)",
+           "the name of the site or app that linked here", "the tag of a shared link", "the file (apk)",
+           "the place of the link (header or download section)", "the time", "the browser's language",
+           "the system in one word (such as Android)", "the app version that the page offers", "random number",
+           "the browser does not keep it", "the country and the region from your IP address",
+           "a code from your IP address, the system and the browser's language", "The code changes each day",
+           "on the same day can be linked", "up to five years", "when the browser reports that a program controls it"],
+    "ar": ["الصفحة (الرئيسية أو المساعدة أو الخصوصية أو صفحة مش موجودة)", "ومقاس الشاشة (موبايل أو تابلت أو كمبيوتر)",
+           "والثيم (فاتح أو غامق أو زي النظام)", "واسم الموقع أو التطبيق اللي جابك هنا", "ومكان اللينك (الهيدر أو قسم التحميل)",
+           "الوقت", "ولغة المتصفح", "والنظام في كلمة واحدة (زي أندرويد)", "وإصدار التطبيق اللي الصفحة بتعرضه",
+           "رقم عشوائي", "والمتصفح مبيحفظوش", "بيعرف البلد والمنطقة من عنوان الـ", "بيعمل كود من عنوان الـ",
+           "الكود ده بيتغيّر كل يوم", "في نفس اليوم ممكن تترابط ببعض", "لحد خمس سنين",
+           "المتصفح بيقول إن برنامج هو اللي بيتحكم فيه"]}
 # contrast pairs the stylesheet uses for text: (text token, ground token), in each theme, at least 4.5:1 (WCAG AA)
 LIGHT = {"bg": "#f6f6f7", "tile": "#ffffff", "raised": "#ececee", "text": "#111214", "text2": "#4d4e53", "muted": "#6b6c72"}
 DARK = {"bg": "#111214", "tile": "#18191c", "raised": "#212226", "text": "#f4f4f5", "text2": "#a4a5aa", "muted": "#86878d"}
@@ -234,7 +271,10 @@ class SiteTest(unittest.TestCase):
         empty.mkdir()
         cls.out = build.build(tmp / "none", logos=empty)  # the site as it is before the first release
         cls.rel = build.build(tmp / "release", latest=fixture.write_release(tmp / "rel"), logos=empty)
-        cls.builds = {"none": cls.out, "release": cls.rel}
+        # the site as the workflow builds it from main, with the website's key (a made-up one here)
+        cls.counted = build.build(tmp / "counted", latest=fixture.write_release(tmp / "rel-counted"), logos=empty,
+                                  counts_key=FAKE_KEY)
+        cls.builds = {"none": cls.out, "release": cls.rel, "counted": cls.counted}
         cls.pages = {}
         for state, out in cls.builds.items():
             for page in [*build.PAGES.values(), build.NOT_FOUND]:
@@ -346,11 +386,23 @@ class SiteTest(unittest.TestCase):
                     host = urlsplit(a.attrs["href"]).hostname
                     if not a.attrs["href"].startswith(build.URL):
                         self.assertIn(host, LINKED_HOSTS, a.attrs["href"])
-                # no script of the page's own: the only one is site.js
+                # no script of the page's own: the only ones are site.js and, in the build that counts, counts.js
                 scripts = root.find(lambda n: n.tag == "script")
-                self.assertTrue(all(s.attrs.get("src", "").endswith("site.js") and not s.children for s in scripts))
+                names = ("site.js", build.COUNTER) if state == "counted" else ("site.js",)
+                self.assertTrue(all(s.attrs.get("src", "").endswith(names) and not s.children for s in scripts))
+                # the one absolute address outside the links and the head's cards is the counts' address
+                elsewhere = {value for node in root.iter() if node.tag not in ("a", "link", "meta")
+                             for value in node.attrs.values() if value and re.match(r"\s*(?:[a-z]+:)?//", value)}
+                self.assertEqual(elsewhere, {ENDPOINT} if state == "counted" else set())
         self.assertNotIn("@import", self.css)
         self.assertNotRegex(self.js, r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket|import\(|https?://")
+        # counts.js sends one thing, with one fetch to the address on its element, and names no host of its own
+        counter = (self.counted / build.COUNTER).read_text(encoding="utf-8")
+        self.assertEqual(counter.count("fetch("), 1)
+        self.assertNotRegex(counter, r"https?://|XMLHttpRequest|sendBeacon|WebSocket|EventSource|import\(|\.src\b|new Image")
+        self.assertNotRegex(counter, r"[\"'`]//", "an address without its scheme")
+        self.assertEqual(urlsplit(ENDPOINT).hostname, "eu.aptabase.com")
+        self.assertEqual(build.COUNTS_ENDPOINT, ENDPOINT)
         for name in ("favicon.svg", "site.webmanifest"):
             self.assertNotRegex((self.out / name).read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", ""),
                                 r"https?://")
@@ -672,9 +724,11 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(metas[0].attrs.get("charset"), "utf-8")
                 self.assertEqual(metas[1].attrs.get("http-equiv"), "Content-Security-Policy")
                 policy = [part.strip() for part in metas[1].attrs["content"].split(";")]
-                for rule in ("default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"):
+                for rule in ("default-src 'self'", CONNECT, "object-src 'none'", "base-uri 'none'", "form-action 'none'"):
                     self.assertIn(rule, policy)
-                self.assertFalse([p for p in policy if "unsafe" in p or "*" in p or "http" in p])
+                # the counts' host is the one other site a page may talk to, and only to send (connect-src)
+                self.assertEqual([p for p in policy if "http" in p], [CONNECT])
+                self.assertFalse([p for p in policy if "unsafe" in p or "*" in p])
                 for node in root.iter():
                     self.assertNotEqual(node.tag, "style")
                     self.assertFalse(node.tag == "script" and "src" not in node.attrs, "an inline script")
@@ -784,6 +838,146 @@ class SiteTest(unittest.TestCase):
                     targets = {self.local(self.out, page, a.attrs["href"]) for a in footer.find(lambda n: n.tag == "a" and "github" not in n.attrs.get("href", ""))}
                     self.assertIn(self.out / build.PAGES[("privacy", lang)], targets)
                     self.assertIn(self.out / build.PAGES[("help", lang)], targets)
+
+    def test_the_privacy_page_says_what_the_website_counts_in_both_languages(self):
+        """The privacy page has a "This website" section next to Location, in both languages: what is counted, each
+        prop and value counts.js sends, that the counts keep nothing in the browser, where they go, and that Do Not
+        Track or Global Privacy Control stops them. In the Arabic copy each run of English is isolated (AgDR-0016)."""
+        for lang in LANGS:
+            root = self.root_of("none", "privacy", lang)
+            with self.subTest(lang):
+                sections = [n.attrs["id"] for n in root.find(lambda n: n.tag == "section" and "fix" in n.classes())]
+                self.assertEqual(sections, ["location", "website"])
+                (website,) = root.find(lambda n: n.attrs.get("id") == "website")
+                words = squash(visible_text(website))
+                for needle in WEBSITE_WORDS[lang] + WEBSITE_CLAUSES[lang]:
+                    self.assertIn(needle, words)
+                self.assertEqual(len(website.find(lambda n: n.tag == "h2")), 1)
+        # the English names every value that is a word, and the tags of shared links, in either language
+        english = squash(visible_text(self.root_of("none", "privacy", "en").find(lambda n: n.attrs.get("id") == "website")[0]))
+        arabic = squash(visible_text(self.root_of("none", "privacy", "ar").find(lambda n: n.attrs.get("id") == "website")[0]))
+        for props in COUNTED.values():
+            for prop, values in props.items():
+                for value in values or ():
+                    if value in ("none", "404"):  # no tag says nothing; the 404 page is "not found"
+                        continue
+                    with self.subTest(prop=prop, value=value):
+                        self.assertRegex(english, rf"\b{value}\b")
+        for value in COUNTED["page_view"]["source"][1:] + COUNTED["page_view"]["lang"] + ["apk"]:
+            self.assertRegex(arabic, rf"\b{value}\b")
+        # the Arabic: every Latin run in the section's copy sits between FSI and PDI (written \\u2068 and \\u2069 in
+        # ar.toml), with no-break spaces inside a run of more than one word
+        fsi, pdi = "\N{FIRST STRONG ISOLATE}", "\N{POP DIRECTIONAL ISOLATE}"
+        for key, value in self.copy_text("ar").items():
+            if not key.startswith("privacy.website_"):
+                continue
+            with self.subTest(key=key):
+                self.assertEqual(value.count(fsi), value.count(pdi))
+                self.assertNotRegex(re.sub(f"{fsi}[^{pdi}]*{pdi}", "", value), r"[A-Za-z]", "a Latin run that is not isolated")
+                runs = re.findall(f"{fsi}([^{pdi}{fsi}]*){pdi}", value)
+                self.assertEqual(len(runs), value.count(fsi), "an isolate inside another")
+                for run in runs:
+                    self.assertRegex(run, r"\A[A-Za-z]+(?:\N{NO-BREAK SPACE}[A-Za-z]+)*\Z")
+
+    def test_each_page_counts_once_with_the_websites_key(self):
+        """In the build that counts, each page and the 404 page has one counting script, deferred, from the site
+        itself, with the key, the EU address, the published host, the page, its language and the version on its
+        element. Every value it names is on the fixed lists."""
+        self.assertEqual(build.COUNTS_HOST, "mohammedel-sayedahmed.github.io")
+        self.assertTrue((self.counted / build.COUNTER).is_file())
+        for page in [*build.PAGES.values(), build.NOT_FOUND]:
+            root, _ = self.pages[("counted", page)]
+            with self.subTest(page):
+                (counter,) = root.find(lambda n: n.tag == "script" and "data-key" in n.attrs)
+                self.assertEqual(self.local(self.counted, page, counter.attrs["src"]), self.counted / build.COUNTER)
+                self.assertIn("defer", counter.attrs)
+                self.assertTrue(counter.inside(lambda n: n.tag == "head"))
+                kind = next((k for (k, l), p in build.PAGES.items() if p == page), "404")
+                lang = "ar" if page.startswith("ar/") else "en"
+                self.assertEqual({k: v for k, v in counter.attrs.items() if k.startswith("data-")},
+                                 {"data-page": kind, "data-lang": lang, "data-key": FAKE_KEY, "data-endpoint": ENDPOINT,
+                                  "data-host": build.COUNTS_HOST, "data-version": "0.1.0"})
+                self.assertIn(counter.attrs["data-page"], COUNTED["page_view"]["page"])
+                self.assertIn(counter.attrs["data-lang"], COUNTED["page_view"]["lang"])
+
+    def test_the_counts_check_before_they_send_and_hold_only_the_listed_values(self):
+        """counts.js stops before anything is sent when Do Not Track or Global Privacy Control is on, when automation
+        drives the browser (navigator.webdriver) or when the page isn't on the published host; keeps nothing in the
+        browser; and sends only the two events, with the props, values and system props of the fixed lists, checked
+        again on the way out. A shared link's tag comes from ?source=, ?ref=, ?src= or utm_source=. The download links
+        name what they are from the same lists."""
+        js = (self.counted / build.COUNTER).read_text(encoding="utf-8")
+        self.assertEqual(js, (ROOT / "site" / build.COUNTER).read_text(encoding="utf-8"))
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", js, flags=re.S)
+        before = code[:code.index("function send(")]
+        self.assertRegex(before, r'\n  if \(nav\.doNotTrack === "1" \|\| window\.doNotTrack === "1" \|\| '
+                                 r'nav\.globalPrivacyControl === true\) return;')
+        self.assertRegex(before, r'\n  if \(nav\.webdriver === true\) return;')
+        self.assertRegex(before, r'\n  if \(!script \|\| !window\.fetch \|\| location\.hostname !== script\.getAttribute\("data-host"\)\) return;')
+        self.assertNotRegex(code, r"(?i)localStorage|sessionStorage|indexedDB|cookie|caches|openDatabase")
+        # the request, exactly: no extra header, no referrer, no cookie, and the body below
+        init = re.search(r"fetch\(endpoint, \{(.*?)\}\)\.catch", code, re.S).group(1)
+        self.assertEqual(" ".join(init.split()),
+                         'method: "POST", keepalive: true, credentials: "omit", cache: "no-store", '
+                         'referrerPolicy: "no-referrer", headers: {"App-Key": key, "Content-Type": "application/json"}, '
+                         'body: JSON.stringify({timestamp: new Date().toISOString(), sessionId: session, eventName: name, '
+                         'systemProps: SYSTEM, props: props})')
+        # the referrer is a host name only: the pattern, and the function that takes the host from the address
+        self.assertIn("\n  var HOST = " + r"/^[a-z0-9._:\[\]-]{1,60}$/;" + "\n", code)
+        referrer = re.search(r"\n  function referrer\(\) \{(.*?)\n  \}\n", code, re.S).group(1)
+        self.assertEqual(" ".join(referrer.split()),
+                         'var host; try { host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\\./, ""); '
+                         '} catch (e) { return "none"; } return !host || host === location.hostname.replace(/^www\\./, "") '
+                         '? "none" : host.slice(0, 60);')
+        # the events and their props, and the system props, exactly
+        self.assertEqual(json.loads(re.search(r"var EVENTS = (\{.*?\});", code, re.S).group(1)), COUNTED)
+        system = re.search(r"var SYSTEM = \{(.*?)\};", code, re.S).group(1)
+        self.assertEqual(re.findall(r"(?:^|,)\s*(\w+):", system), SYSTEM_PROPS)
+        # and their values: the language and the version cut short, and the system as one word from a fixed list
+        self.assertEqual(" ".join(system.split()),
+                         'locale: (nav.language || "").slice(0, 10), appVersion: (script.getAttribute("data-version") '
+                         '|| "").slice(0, 50), isDebug: false, sdkVersion: "hopscreen-site@1", osName: system()')
+        words = re.search(r"\n  function system\(\) \{.*?\n    return (.*?);\n  \}\n", code, re.S).group(1)
+        self.assertEqual(re.sub(r'"(?:Android|iOS|Windows|macOS|Linux|other)"|/[a-z|]+/i\.test\(said\)|[?:\s]', "", words), "")
+        self.assertEqual({name: re.findall(r"(\w+):", props) for name, props in re.findall(r'send\("(\w+)", \{([^}]*)\}\)', code)},
+                         {name: list(props) for name, props in COUNTED.items()})
+        body = re.search(r"body: JSON\.stringify\(\{(.*?)\}\)", code, re.S).group(1)
+        self.assertEqual(re.findall(r"(\w+):", body), ["timestamp", "sessionId", "eventName", "systemProps", "props"])
+        self.assertIn("if (!checked(name, props)) return;", code)
+        self.assertIn("allowed[prop].indexOf(value) >= 0", code)
+        # ?source=linkedin and ?ref=linkedin give source: linkedin, as do Sedjem's ?src= and utm_source=
+        self.assertIn('tags = [query.get("source"), query.get("ref"), query.get("src"), query.get("utm_source")];', code)
+        self.assertIn('EVENTS.page_view.source.indexOf(tag) >= 0', code)
+        # the download links: the header's and the download section's, each naming the file and its place
+        for page in build.PAGES.values():
+            root, _ = self.pages[("counted", page)]
+            links = root.find(lambda n: n.tag == "a" and "data-download" in n.attrs)
+            places = [n.attrs["data-place"] for n in links]
+            with self.subTest(page):
+                self.assertEqual(places, ["header", "download"] if page in (build.PAGES[("home", l)] for l in LANGS) else ["header"])
+                for link in links:
+                    self.assertIn(link.attrs["data-download"], COUNTED["download"]["file"])
+                    self.assertIn(link.attrs["data-place"], COUNTED["download"]["place"])
+                    self.assertTrue(link.attrs["href"].endswith(".apk"))
+                # every link to the APK is counted
+                apk = root.find(lambda n: n.tag == "a" and n.attrs.get("href", "").endswith(".apk"))
+                self.assertEqual(apk, links)
+
+    def test_without_a_key_nothing_counts(self):
+        """A build without a key has no counting script on any page and no counts.js, and never names the counts'
+        address. A key of another kind is refused, and the message does not repeat it."""
+        for state in ("none", "release"):
+            self.assertFalse((self.builds[state] / build.COUNTER).exists())
+            for page in [*build.PAGES.values(), build.NOT_FOUND]:
+                with self.subTest(state=state, page=page):
+                    root, _ = self.pages[(state, page)]
+                    self.assertFalse(root.find(lambda n: n.tag == "script" and "data-key" in n.attrs))
+                    self.assertNotIn("aptabase.com/api", (self.builds[state] / page).read_text(encoding="utf-8"))
+        for key in ("A-US-3941212028", "A-SH-1234567890", "A-EU-", "eu-3941212028", 'A-EU-1" onload="x'):
+            with self.subTest(key), self.assertRaises(SystemExit) as refused:
+                build.counts(build.COUNTER, "home", "en", key, "")
+            self.assertNotIn(key, str(refused.exception))
+        self.assertEqual(build.counts(build.COUNTER, "home", "en", "", "1.0.0"), "")
 
     def test_the_footer_says_the_names_and_logos_are_not_hopscreens(self):
         for state, page, root, _ in self.each_page():
@@ -1307,6 +1501,19 @@ class SiteTest(unittest.TestCase):
         self.assertIn("persist-credentials: false", workflow)
         # a pull request builds and tests; it never uploads or deploys
         self.assertIn("if: github.event_name != 'pull_request'\n        uses: actions/upload-pages-artifact@", workflow)
+
+    def test_the_workflow_passes_the_counts_key_only_to_a_build_that_deploys(self):
+        """The repository variable SITE_COUNTS_KEY reaches the build only on main, on a push or on the run a release
+        starts, never on a pull request. It goes through the step's environment, never into the script's text."""
+        workflow = self.workflow()
+        self.assertEqual(workflow.count("vars.SITE_COUNTS_KEY"), 1)
+        (step,) = re.findall(r"\n      - name: Build\n.*?\n(?=\n      - )", workflow, re.S)
+        self.assertIn("COUNTS_KEY: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || "
+                      "github.event_name == 'workflow_dispatch') && vars.SITE_COUNTS_KEY || '' }}", step)
+        self.assertIn('run: python site/build.py _site --release "$RUNNER_TEMP/release" --counts-key "$COUNTS_KEY"', step)
+        self.assertNotIn("pull_request", step.split("COUNTS_KEY:")[1].split("\n")[0])
+        run = step.split("run:", 1)[1]
+        self.assertNotIn("${{", run)
 
     def test_a_published_release_reaches_the_site(self):
         """A release runs the workflow on its tag, which the github-pages environment doesn't deploy from, so a job

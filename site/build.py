@@ -3,22 +3,28 @@ English pages at the top and the Egyptian Arabic ones under ar/. Standard librar
 
 Each page is a template (site/templates/) filled with the words of copy/en.toml or copy/ar.toml, so the two languages
 have the same sections by construction. There are three pages in each language, the home page, the help page
-(help/) and the privacy page (privacy/, a Location section and a stub for the rest of the notice until it is written),
-and one 404 page for both. Next to them go the stylesheet, the theme script, the fonts the stylesheet names with
-their licence, the favicons, the app icons and two pictures drawn from the mark in code (art.py): the 1200 x 630
-share picture the pages name, and a 1280 x 640 social preview to upload in the repository's settings.
+(help/) and the privacy page (privacy/, a Location section, a section on this website's counts and a stub for the
+rest of the notice until it is written), and one 404 page for both. Next to them go the stylesheet, the theme script,
+the fonts the stylesheet names with their licence, the favicons, the app icons and two pictures drawn from the mark in
+code (art.py): the 1200 x 630 share picture the pages name, and a 1280 x 640 social preview to upload in the
+repository's settings.
 
 The download area has two states. With the latest release's details (a folder given with --release, holding
 release.json from `gh api repos/OWNER/NAME/releases/latest` and, for a release without digests, SHA256SUMS.txt) it
 links the release's APK and shows its version, size and SHA-256. Without them it says there is no release yet and
 links the Releases page. The build never fetches anything: .github/workflows/pages.yml downloads the files first.
 
+The anonymous counts (counts.js; the privacy page, "This website"): with --counts-key, the key of the "Hopscreen
+website" app in Aptabase's EU region, every page and the 404 page load counts.js, which sends page views and download
+clicks from the published host only. Without a key the build leaves the script out, so the pages send nothing. The
+workflow passes the key only to a build that deploys from main.
+
 The cars list has a slot for each third-party logo (the car makers, CarbitLink, QDLink and Android Auto). A slot
 shows the logo file when site/logos/<slot>.svg or .png exists, and the name in type when it does not. The owner
 supplies those files; none is ever taken from the web.
 
-    python site/build.py [out_dir] [--release DIR]      # out_dir defaults to _site/ in the repository
-    python -m http.server 8000 -d _site                  # then open http://127.0.0.1:8000/ and /ar/
+    python site/build.py [out_dir] [--release DIR] [--counts-key KEY]   # out_dir defaults to _site/ in the repository
+    python -m http.server 8000 -d _site                                  # then open http://127.0.0.1:8000/ and /ar/
 
 site/DESIGN.md records the tokens, and site/tests/test_site.py checks the result.
 """
@@ -58,6 +64,12 @@ PAGES = {
 LANGS = ("en", "ar")
 NOT_FOUND = "404.html"
 COPIED = ("site.css", "site.js")
+# The anonymous counts (counts.js): the one address they go to, the one host they may be sent from, and the form of a
+# key of Aptabase's EU region. The key itself comes from the workflow; without one the counting is left out.
+COUNTER = "counts.js"
+COUNTS_ENDPOINT = "https://eu.aptabase.com/api/v0/event"  # one event a request
+COUNTS_HOST = urlsplit(URL).hostname
+COUNTS_KEY_FORMAT = re.compile(r"A-EU-[A-Za-z0-9]{1,64}")
 FONTS_LICENCE = "fonts/OFL-IBM-Plex.txt"
 # the fonts each language's first view needs first
 PRELOAD = {"en": ("ibm-plex-sans-latin-700", "ibm-plex-sans-latin-400"),
@@ -361,8 +373,22 @@ def download(rel, words):
     if rel["sha256"]:
         rows.append(f'<div><dt>{words["dl.sha"]}</dt><dd><code lang="en" dir="ltr" translate="no">{rel["sha256"]}</code></dd></div>')
     return (f'<p class="big"><span lang="en" dir="ltr" translate="no">Hopscreen {rel["version"]}</span></p><p>{words["dl.with_text"]}</p>\n'
-            f'<div class="actions"><a class="btn" href="{html.escape(rel["url"])}">{words["dl.get"]}</a></div>',
+            f'<div class="actions"><a class="btn" href="{html.escape(rel["url"])}" data-download="apk" data-place="download">'
+            f'{words["dl.get"]}</a></div>',
             f'<dl class="file">{"".join(rows)}</dl>')
+
+
+def counts(src, page, lang, key, offered):
+    """The script that counts a page, with what it needs on its element: the page and its language, the key, the
+    address, the host it may send from and the version the page offers ("" before the first release). Nothing
+    without a key."""
+    if not key:
+        return ""
+    if not COUNTS_KEY_FORMAT.fullmatch(key):
+        raise SystemExit("the counts key is not a key of Aptabase's EU region")
+    return (f'<script src="{src}" defer data-page="{page}" data-lang="{lang}" data-key="{key}" '
+            f'data-endpoint="{COUNTS_ENDPOINT}" data-host="{html.escape(COUNTS_HOST)}" '
+            f'data-version="{html.escape(offered)}"></script>\n')
 
 
 def directory(page):
@@ -419,11 +445,13 @@ def manifest():
                                  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}, indent=2) + "\n"
 
 
-def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
+def build(out=ROOT / "_site", latest=None, logos=SITE / "logos", counts_key=""):
     """Build the site into out and return it. latest is the folder with the latest release's details, None for the
-    download's "no release yet"; logos is the folder with the third-party logo files."""
+    download's "no release yet"; logos is the folder with the third-party logo files; counts_key is the website's
+    Aptabase key, and an empty one leaves the counting out."""
     out = prepare(Path(out))
     rel = release(latest)
+    offered = rel["version"] if rel else ""
     files = logo_files(logos)
     css = (SITE / "site.css").read_text(encoding="utf-8")
     words = {lang: copy(lang) for lang in LANGS}
@@ -446,7 +474,9 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
                       stage=stage(w), kebab=kebab(w), chevron=chevron(), releases_url=LATEST, guide_url=GUIDE[lang],
                       gallery=gallery(lang, w, root),
                       download=statement, download_file=details,
-                      header_get=f'<a class="pill get" href="{html.escape(rel["url"])}">{w["dl.get"]}</a>' if rel else "",
+                      header_get=(f'<a class="pill get" href="{html.escape(rel["url"])}" data-download="apk" data-place="header">'
+                                  f'{w["dl.get"]}</a>' if rel else ""),
+                      counts=counts(root + COUNTER, kind, lang, counts_key, offered),
                       **{f"logo.{slot}": logo(slot, files, root) for slot in LOGOS})
         values["content"] = fill(templates[kind], values)
         target = out / page
@@ -454,12 +484,13 @@ def build(out=ROOT / "_site", latest=None, logos=SITE / "logos"):
         target.write_text(fill(templates["base"], values), encoding="utf-8", newline="\n")
     # one 404 page for both languages, its files named from the site's path as Pages serves it at any depth
     lost = {"base": BASE, "mark": mark(), "og_image": og_image(), "page.not_found_title": words["en"]["page.not_found_title"],
-            "page.not_found_description": words["en"]["page.not_found_description"]}
+            "page.not_found_description": words["en"]["page.not_found_description"],
+            "counts": counts(BASE + COUNTER, "404", "en", counts_key, offered)}
     for lang in LANGS:
         lost[f"{lang}.lost.title"] = words[lang]["lost.title"]
         lost[f"{lang}.lost.text"] = words[lang]["lost.text"].replace("{{home}}", BASE + ("ar/" if lang == "ar" else ""))
     (out / NOT_FOUND).write_text(fill(templates["404"], lost), encoding="utf-8", newline="\n")
-    for name in COPIED:
+    for name in COPIED + ((COUNTER,) if counts_key else ()):
         shutil.copyfile(SITE / name, out / name)
     for name in fonts(css) + [FONTS_LICENCE]:
         (out / name).parent.mkdir(parents=True, exist_ok=True)
@@ -487,5 +518,7 @@ if __name__ == "__main__":
     ap.add_argument("--release", type=Path, help="a folder with the latest release's release.json (and SHA256SUMS.txt "
                                                  "for a release without digests); without it the download says there "
                                                  "is no release yet")
+    ap.add_argument("--counts-key", default="", help="the website's Aptabase key (A-EU-...); without it the pages "
+                                                     "count nothing")
     args = ap.parse_args()
-    print(f"built {build(args.out, latest=args.release)}")
+    print(f"built {build(args.out, latest=args.release, counts_key=args.counts_key)}")
