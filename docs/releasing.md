@@ -30,6 +30,24 @@ The release key never enters the repository. Make it on your own machine and kee
 
 The release stops in seconds, with the missing names in the message, when a secret is not set. It also stops when the key does not open with the password and alias, and when the APK is not signed with that key.
 
+### Repository variables
+
+Two repository variables hold the keys of the Aptabase apps ([AgDR-0019](agdr/AgDR-0019-usage-counts-aptabase.md)). They are variables and not secrets, because the keys are public: anyone can read them in the APK and in the website's pages. [`usage-counts.md`](usage-counts.md) lists what the counts hold.
+
+| Variable | Used by | Without it |
+|---|---|---|
+| `USAGE_KEY_GITHUB` | `release.yml` and `preview.yml` pass it to [`build-apk.yml`](../.github/workflows/build-apk.yml), which passes it to Gradle as `-PusageKeyGithub`. | The APK builds with a warning and sends no usage counts. |
+| `SITE_COUNTS_KEY` | [`pages.yml`](../.github/workflows/pages.yml) passes it to `site/build.py --counts-key`, only in a build that deploys from `main`. | The website builds without `counts.js` and counts nothing. |
+
+The `play` flavor has no key variable yet. Its builds send no usage counts.
+
+The step "Check the usage key in the APK" of `build-apk.yml` checks each release and preview build:
+
+- No `USAGE_KEY_GITHUB`: a warning, and the build goes on.
+- A value that is not an EU key of Aptabase (`A-EU-` and 1 to 64 letters or digits): the build stops.
+- The `classes*.dex` files of the APK do not hold the key: the build stops.
+- The APK holds the key: the run's summary says "The APK holds the usage key."
+
 ## Make a release
 
 1. Set `appVersionName` in `app/build.gradle.kts`. The scheme is in [AgDR-0006](agdr/AgDR-0006-version-scheme.md), updated by [AgDR-0009](agdr/AgDR-0009-preview-version-codes.md).

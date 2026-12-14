@@ -21,7 +21,7 @@ MARKDOWN_TARGET = re.compile(r"\]\(([^)\s]+)\)")
 HTML_TARGET = re.compile(r'\b(?:href|src|srcset)="([^"]+)"')
 AUTOLINK = re.compile(r"<(https?://[^>]+)>")
 SECTIONS = ["How it works", "How to use", "Screenshots", "Download", "Will it work in my car?", "What you need",
-            "If something goes wrong", "Known limits", "Building", "Credits", "License"]
+            "If something goes wrong", "Known limits", "Privacy and usage counts", "Building", "Credits", "License"]
 
 
 def slug(heading):

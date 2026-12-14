@@ -205,3 +205,9 @@ dependencies {
     // The Android jar only stubs org.json, so a unit test that parses JSON needs the real one.
     testImplementation("org.json:json:20260814")
 }
+
+// UsageCountsDocTest reads docs/usage-counts.md (AgDR-0019, #173). Gradle does not see a file that a test reads, so a
+// change to that page alone would take the test results from the cache. As an input, it runs the unit tests again.
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("docs/usage-counts.md")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
