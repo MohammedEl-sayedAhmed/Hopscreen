@@ -12,6 +12,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.time.Instant
 import java.util.Random
@@ -174,9 +177,14 @@ class UsageSenderTest {
 
     @Test
     fun `no server is no answer, and kept`() {
-        val s = server()
-        s.close()
-        assertEquals(Outcome.KEPT, sender(s).send(events(1), now))
+        // A socket that is bound but not listening holds the port for the whole test (#182): no other socket can
+        // listen on it, so the connection is refused. A closed server would free its port for another test's server.
+        Socket().use { holder ->
+            holder.bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            val url = URL("http://127.0.0.1:${holder.localPort}/api/v0/events")
+            val sender = UsageSender(key, HttpTransport(url, 2_000), Random(7)) {}
+            assertEquals(Outcome.KEPT, sender.send(events(1), now))
+        }
     }
 
     @Test
