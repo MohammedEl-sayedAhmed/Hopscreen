@@ -1,6 +1,6 @@
 # Hopscreen statistics
 
-Updated on 2026-12-14 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-11-28.
+Updated on 2026-12-15 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-11-28.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,7 +9,7 @@ Updated on 2026-12-14 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 88 |
+| Downloads of the app, all releases | 104 |
 | Clones since 2026-11-28 | 3,528 (729 unique per day, added up) |
 | Page views since 2026-11-28 | 320 (60 unique per day, added up) |
 | Stars, forks, watchers | 0, 0, 0 |
@@ -18,6 +18,8 @@ Updated on 2026-12-14 by the Repository stats workflow on main (`.github/workflo
 
 | Release | File | Downloads |
 |---|---|---|
+| v1.1.0 | Hopscreen-1.1.0.apk | 15 |
+| v1.1.0 | SHA256SUMS.txt | 1 |
 | v1.0.3-preview.15 | Hopscreen-1.0.3-preview.15.apk | 1 |
 | v1.0.3-preview.15 | SHA256SUMS.txt | 1 |
 | v1.0.3-preview.14 | Hopscreen-1.0.3-preview.14.apk | 3 |
@@ -38,11 +40,9 @@ Updated on 2026-12-14 by the Repository stats workflow on main (`.github/workflo
 | v1.0.1-preview.26 | SHA256SUMS.txt | 2 |
 | v1.0.1-preview.20 | Hopscreen-1.0.1-preview.20.apk | 3 |
 | v1.0.1-preview.20 | SHA256SUMS.txt | 2 |
-| v1.0.1-preview.15 | Hopscreen-1.0.1-preview.15.apk | 6 |
-| v1.0.1-preview.15 | SHA256SUMS.txt | 2 |
-| v1.0.0 | Hopscreen-1.0.0.apk | 17 |
+| v1.0.0 | Hopscreen-1.0.0.apk | 18 |
 | v1.0.0 | SHA256SUMS.txt | 3 |
-| 2 deleted releases | the app's files | 15 |
+| 3 deleted releases | the app's files | 21 |
 
 ## Last 30 days
 
@@ -65,7 +65,7 @@ Updated on 2026-12-14 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-29 | 0 | 0 | 0 | 0 |
 | 2026-11-28 | 0 | 0 | 0 | 0 |
 
-## Where visitors came from (the 14 days to 2026-12-14)
+## Where visitors came from (the 14 days to 2026-12-15)
 
 | Site | Views | Unique visitors |
 |---|---|---|
