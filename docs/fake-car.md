@@ -137,3 +137,5 @@ python3 -m unittest discover -s tools/fake_car/tests -v
 ```
 
 CI runs them in the `release-checks` workflow.
+
+[AgDR-0025](agdr/AgDR-0025-fake-car-test-tool.md) records why the tool is built this way.
