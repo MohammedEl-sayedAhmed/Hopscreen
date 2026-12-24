@@ -22,6 +22,15 @@ internal enum class VoiceMic {
     NO_SERVICE,
 }
 
+/** What the link service says when a press asks it for the microphone type. */
+internal enum class MicAnswer {
+    ADDED,
+    /** Android refused, or no link service runs that can take the type. */
+    REFUSED,
+    /** No screen of this app is on top, so the service did not ask Android. */
+    NOT_ON_TOP,
+}
+
 /** What one press does. */
 internal enum class PressPlan { SETUP_CHECK, SEND_KEY, MICROPHONE_FIRST, PASS_ON }
 

@@ -29,7 +29,7 @@ class VoiceCommandActivity : Activity() {
 
     /** True from the start of a [PressPlan.MICROPHONE_FIRST] press until its key goes out. */
     private var waiting = false
-    private var asked = false
+    private var asking = false
     private val askAgain = Runnable { askWhenOnTop() }
     private val giveUp = Runnable { finishPress("no answer") }
 
@@ -67,22 +67,32 @@ class VoiceCommandActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        askWhenOnTop()
+        // Not at once: behind the lock screen, the first resume lasts a few milliseconds only.
+        if (waiting) checkTopSoon()
     }
 
     /**
-     * The activity resumes before its window shows over the lock screen, and Android refuses the microphone
-     * until then. On a Xiaomi phone whose "Show on Lock screen" is off it never shows, and [giveUp] ends the press.
+     * Behind the lock screen, the activity resumes, pauses and resumes again before its window shows, and
+     * Android refuses the microphone until then. So it asks again until the app stays on top. On a Xiaomi
+     * phone whose "Show on Lock screen" is off it never shows, and [giveUp] ends the press.
      */
     private fun askWhenOnTop() {
-        handler.removeCallbacks(askAgain)
-        if (!waiting || asked) return
-        if (!UsbLinkForegroundService.appOnTop()) {
-            handler.postDelayed(askAgain, TOP_CHECK_MS)
-            return
+        if (!waiting || asking) return
+        if (!UsbLinkForegroundService.appOnTop()) return checkTopSoon()
+        asking = true
+        UsbLinkForegroundService.addMicrophone(this) { answer ->
+            asking = false
+            when (answer) {
+                MicAnswer.ADDED -> finishPress("added")
+                MicAnswer.REFUSED -> finishPress("refused")
+                MicAnswer.NOT_ON_TOP -> checkTopSoon()
+            }
         }
-        asked = true
-        UsbLinkForegroundService.addMicrophone(this) { added -> finishPress(if (added) "added" else "refused") }
+    }
+
+    private fun checkTopSoon() {
+        handler.removeCallbacks(askAgain)
+        handler.postDelayed(askAgain, TOP_CHECK_MS)
     }
 
     override fun onDestroy() {
@@ -94,7 +104,7 @@ class VoiceCommandActivity : Activity() {
         if (!waiting) return
         waiting = false
         handler.removeCallbacks(giveUp)
-        log.log("voice button: microphone $microphone after ${SystemClock.elapsedRealtime() - startedAt} ms, visible=$asked")
+        log.log("voice button: microphone $microphone after ${SystemClock.elapsedRealtime() - startedAt} ms, visible=${UsbLinkForegroundService.appOnTop()}")
         sendKeyOrPassOn()
     }
 

@@ -35,6 +35,7 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.AdbHandshakeProbe
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.link.QdTransport
 import io.github.mohammedelsayedahmed.hopscreen.link.SocketTransport
+import io.github.mohammedelsayedahmed.hopscreen.voice.MicAnswer
 import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceDecisions
 import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceMic
 import io.github.mohammedelsayedahmed.hopscreen.wireless.CarHello
@@ -395,23 +396,27 @@ class UsbLinkForegroundService : Service() {
      */
     private fun addMicForVoice(startId: Int) {
         val forCar = holdsCarLinkType()
-        val added = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && forCar && appOnTop() && try {
-            startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
-                foregroundServiceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            micAskedInFront = true
-            micRetry.startedWithMic()
-            phoneLog.log("microphone type added for the voice button")
-            true
-        } catch (e: SecurityException) {
-            phoneLog.log("microphone type refused for the voice button: ${e.message}")
-            false
-        } catch (e: IllegalStateException) {
-            phoneLog.log("microphone type refused for the voice button: ${e.message}")
-            false
+        val answer = when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !forCar -> MicAnswer.REFUSED
+            !appOnTop() -> MicAnswer.NOT_ON_TOP
+            else -> try {
+                startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
+                    foregroundServiceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                micAskedInFront = true
+                micRetry.startedWithMic()
+                phoneLog.log("microphone type added for the voice button")
+                MicAnswer.ADDED
+            } catch (e: SecurityException) {
+                phoneLog.log("microphone type refused for the voice button: ${e.message}")
+                MicAnswer.REFUSED
+            } catch (e: IllegalStateException) {
+                phoneLog.log("microphone type refused for the voice button: ${e.message}")
+                MicAnswer.REFUSED
+            }
         }
-        val answer = micAnswer
+        val onAnswer = micAnswer
         micAnswer = null
-        answer?.invoke(added)
+        onAnswer?.invoke(answer)
         if (!forCar) stopSelf(startId)
     }
 
@@ -778,7 +783,7 @@ class UsbLinkForegroundService : Service() {
         /** The service of this process between onCreate and onDestroy. Main thread only. */
         @android.annotation.SuppressLint("StaticFieldLeak") // onDestroy clears it
         private var running: UsbLinkForegroundService? = null
-        private var micAnswer: ((Boolean) -> Unit)? = null
+        private var micAnswer: ((MicAnswer) -> Unit)? = null
 
         /**
          * True while Android counts a screen of this app as the one on top: on an unlocked phone, or over the
@@ -803,17 +808,17 @@ class UsbLinkForegroundService : Service() {
         }
 
         /**
-         * Asks the running service for the microphone type, and tells [onResult] if it got it. Call it on the
+         * Asks the running service for the microphone type, and gives its answer to [onResult]. Call it on the
          * main thread while [appOnTop]: Android looks at the caller's screen at this start. A plain
          * startService is enough, because the service already runs in the foreground.
          */
-        internal fun addMicrophone(activity: android.app.Activity, onResult: (Boolean) -> Unit) {
-            if (running == null) return onResult(false)
+        internal fun addMicrophone(activity: android.app.Activity, onResult: (MicAnswer) -> Unit) {
+            if (running == null) return onResult(MicAnswer.REFUSED)
             micAnswer = onResult
             runCatching { activity.startService(Intent(activity, UsbLinkForegroundService::class.java).setAction(ACTION_ADD_MICROPHONE)) }
                 .onFailure {
                     micAnswer = null
-                    onResult(false)
+                    onResult(MicAnswer.REFUSED)
                 }
         }
     }
