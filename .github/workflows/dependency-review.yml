@@ -36,9 +36,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK and Android SDK
-        uses: ./.github/actions/setup-android
-
       # Gradle cache (#194): each job has its own key, so that its entry holds all the dependencies that the job
       # uses. A changed Gradle file restores the newest entry of the job through the fallback key, and Gradle
       # downloads only the difference. Only a successful run on main saves, so a pull request never writes an
@@ -52,6 +49,9 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-dependency-graph-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-dependency-graph-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Set up JDK and Android SDK
+        uses: ./.github/actions/setup-android
 
       - name: Generate and submit the dependency graph
         uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
