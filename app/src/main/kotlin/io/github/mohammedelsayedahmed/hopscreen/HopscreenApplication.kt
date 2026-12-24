@@ -40,6 +40,7 @@ class HopscreenApplication : Application() {
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.processStarted(this)
         ActivityLog.withSettingSource("one-time move") {
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)

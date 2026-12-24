@@ -1,51 +1,100 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
-import android.provider.Settings
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 
 /**
  * The car's voice button (#141, AgDR-0023). The car sends it over Bluetooth, and Android then starts
- * an activity with `ACTION_VOICE_COMMAND`. While the setting is on, [VoiceCommandActivity] answers that.
- *
- * The setting has no stored value: it is the state of that component, so the two can never differ.
+ * an activity with `ACTION_VOICE_COMMAND`. [VoiceCommandActivity] answers that, but only while
+ * [VoiceSwitch] says so: Google refuses a voice request that comes from another app, so Hopscreen
+ * cannot take a press and give it back.
  */
 internal object VoiceButton {
     /** Marks the request that the setting makes, so the driver can choose Hopscreen without a press. */
     private const val EXTRA_SETUP = "io.github.mohammedelsayedahmed.hopscreen.extra.VOICE_SETUP"
 
-    /** `Settings.Secure.ASSISTANT`, which the SDK does not name: the component of the assistant app. */
-    private const val SECURE_ASSISTANT = "assistant"
+    private var switch = VoiceSwitch()
 
-    /** True after the user chose Hopscreen in the chooser that [setupIntent] opened. Main thread only. */
-    var choseHopscreen = false
-        private set
+    /** The car link of [VoiceSwitch.session]. A replaced link can end after the new one connected. */
+    private var link: Any? = null
 
-    private fun component(context: Context) = ComponentName(context, VoiceCommandActivity::class.java)
+    /** True after the user chose Hopscreen in the chooser that [setupIntent] opened. */
+    private var choseHopscreen = false
 
-    fun isOn(context: Context): Boolean =
-        context.packageManager.getComponentEnabledSetting(component(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    /** A crash or a kill during a drive leaves the activity on. */
+    fun processStarted(context: Context) = guarded(context) { apply(context, "process start") }
 
-    fun turn(context: Context, on: Boolean) {
-        choseHopscreen = false
-        // DEFAULT is off: the manifest disables the activity.
-        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        context.packageManager.setComponentEnabledSetting(component(context), state, PackageManager.DONT_KILL_APP)
-        logger(context).log("voice button: turned ${if (on) "on" else "off"}")
+    /**
+     * Android Auto connected in the car link [owner]. A reconnect inside the link changes nothing, unless a
+     * press in the gap turned the activity off. [linkUp] is asked under the lock, so a late call for a link
+     * that ended does nothing.
+     */
+    fun connected(context: Context, owner: Any, linkUp: () -> Boolean) = guarded(context) {
+        if (!linkUp()) return@guarded
+        val first = link !== owner
+        if (first) switch = switch.connected()
+        link = owner
+        val setting = AppSettings.wheelVoiceButton(context)
+        if (!first && (!setting || switch.lost || isOn(context))) return@guarded
+        val winner = if (setting) winnerWhenOn(context, "car session") else winner(context, answering(context))
+        if (setting) switch = switch.copy(lost = winner != VoiceWinner.Hopscreen)
+        logger(context).log("${VoiceDecisions.answeringLine(answering(context), winner)}, setting on=$setting")
+        apply(context, "another app gets the press")
     }
 
-    /** What the setting shows now, and the winner that it comes from. */
+    fun linkEnded(context: Context, owner: Any) = guarded(context) {
+        if (link !== owner) return@guarded
+        link = null
+        switch = switch.linkEnded()
+        apply(context, "car link ended")
+    }
+
+    /** Android Auto is away for a moment, or a crash left the activity on. This press is lost; the next one is not. */
+    fun pressedWithoutSession(context: Context) = guarded(context) {
+        logger(context).log("voice button: no Android Auto session, the press is lost")
+        set(context, false, "press without a session")
+    }
+
+    /** The user moved the switch of the setting. [look] then says what is left to do. */
+    @Synchronized
+    fun turn(context: Context, on: Boolean) {
+        choseHopscreen = false
+        AppSettings.setWheelVoiceButton(context, on)
+        if (!on) switch = switch.copy(setup = false)
+        apply(context, "setting on=$on")
+    }
+
+    /**
+     * What the setting shows now, and the winner that it comes from. To see who wins, the activity must
+     * answer for a moment. It stays on after this only for the step in the chooser or for a car session.
+     */
+    @Synchronized
     fun look(context: Context): Pair<VoiceSetup, VoiceWinner> {
-        val winner = winner(context, answering(context))
-        return VoiceDecisions.setup(isOn(context), winner, choseHopscreen) to winner
+        if (!AppSettings.wheelVoiceButton(context)) return VoiceSetup.OFF to VoiceWinner.None
+        val winner = winnerWhenOn(context, "setting check")
+        val result = VoiceDecisions.setup(winner, choseHopscreen)
+        switch = switch.looked(result)
+        // A chooser at each press is worse than no setting.
+        if (result == VoiceSetup.STILL_ASKS) turn(context, false) else apply(context, "setting check done")
+        return result to winner
+    }
+
+    /**
+     * Another app covers the setting's screen, or the user left it. Android's chooser is only a sheet over
+     * the screen, so the setup step goes on under it. No timer here: Android stops an app in the background.
+     */
+    fun leftSetup(context: Context) = guarded(context) {
+        switch = switch.copy(setup = false)
+        apply(context, "setting closed")
     }
 
     /** The request that opens the chooser with "Always". Its answer goes nowhere: see [isSetup]. */
+    @Synchronized
     fun setupIntent(): Intent {
         choseHopscreen = false
         return Intent(Intent.ACTION_VOICE_COMMAND).putExtra(EXTRA_SETUP, true)
@@ -54,52 +103,9 @@ internal object VoiceButton {
     /** Any app can send broken extras; reading them then throws, and it is no request of ours. */
     fun isSetup(intent: Intent): Boolean = runCatching { intent.getBooleanExtra(EXTRA_SETUP, false) }.getOrDefault(false)
 
+    @Synchronized
     fun hopscreenChosen() {
         choseHopscreen = true
-    }
-
-    /** Logs who answers the voice request. Another app that was added or removed can change it between two drives. */
-    fun logAnswering(context: Context) {
-        val app = context.applicationContext
-        Thread({
-            runCatching {
-                val apps = answering(app)
-                logger(app).log("${VoiceDecisions.answeringLine(apps, winner(app, apps))}, setting on=${isOn(app)}")
-            }.onFailure { logger(app).log("voice request: could not read who answers: $it") }
-        }, "VoiceButton-check").start()
-    }
-
-    /**
-     * Gives [request] to the app that would get it without Hopscreen, with its extras. Only the action
-     * and the extras go on: no data, no flags and no grants from the sender. Returns what happened, for the log.
-     */
-    fun passOn(context: Context, request: Intent): String {
-        val others = answering(context).filter { it.packageName != context.packageName }
-        val next = Intent(request).apply {
-            action = Intent.ACTION_VOICE_COMMAND
-            setDataAndType(null, null)
-            clipData = null
-            selector = null
-            `package` = null
-            component = null
-            categories?.toList()?.forEach(::removeCategory)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val (target, name) = when (val to = VoiceDecisions.passOn(others, assistantPackage(context))) {
-            PassOn.Nobody -> return "no other app answers"
-            is PassOn.To -> next.setClassName(to.app.packageName, to.app.className) to to.app.packageName
-            PassOn.Chooser -> Intent.createChooser(next, null)
-                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(component(context)))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) to "the chooser"
-        }
-        return try {
-            context.startActivity(target)
-            "passed on to $name"
-        } catch (e: ActivityNotFoundException) {
-            "could not pass on to $name: not found"
-        } catch (e: SecurityException) {
-            "could not pass on to $name: refused"
-        }
     }
 
     /** The name of [packageName] as the launcher shows it, or the package name itself. */
@@ -108,6 +114,34 @@ internal object VoiceButton {
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
     }.getOrDefault(packageName)
 
+    /** Turns the activity on and says who wins then. It stays off when that would drop the user's own choice. */
+    private fun winnerWhenOn(context: Context, reason: String): VoiceWinner {
+        if (!isOn(context)) {
+            val others = answering(context)
+            val without = winner(context, others)
+            if (VoiceDecisions.userChoseOther(without, others.size)) return without
+            set(context, true, reason)
+        }
+        return winner(context, answering(context))
+    }
+
+    private fun apply(context: Context, reason: String) = set(context, switch.answers(AppSettings.wheelVoiceButton(context)), reason)
+
+    private fun set(context: Context, on: Boolean, reason: String) {
+        if (isOn(context) == on) return
+        // DEFAULT is off: the manifest disables the activity.
+        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        context.packageManager.setComponentEnabledSetting(component(context), state, PackageManager.DONT_KILL_APP)
+        logger(context).log("voice button: ${if (on) "answers" else "does not answer"} now ($reason)")
+    }
+
+    private fun isOn(context: Context): Boolean =
+        context.packageManager.getComponentEnabledSetting(component(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    private fun component(context: Context) = ComponentName(context, VoiceCommandActivity::class.java)
+
+    // These two never ask for disabled components: Android compares the apps it finds with the apps at the
+    // time of "Always", and drops the saved choice when they differ.
     private fun answering(context: Context): List<VoiceApp> =
         context.packageManager.queryIntentActivities(Intent(Intent.ACTION_VOICE_COMMAND), PackageManager.MATCH_DEFAULT_ONLY)
             .filter { it.activityInfo.exported }
@@ -118,12 +152,13 @@ internal object VoiceButton {
         return VoiceDecisions.winner(resolved?.let(::voiceApp), answering, context.packageName)
     }
 
-    private fun voiceApp(info: ResolveInfo) = VoiceApp(info.activityInfo.packageName, info.activityInfo.name, info.priority)
+    private fun voiceApp(info: ResolveInfo) = VoiceApp(info.activityInfo.packageName, info.activityInfo.name)
 
-    /** The phone may refuse to tell (a phone maker's own rule); then the chooser decides. */
-    private fun assistantPackage(context: Context): String? = runCatching {
-        Settings.Secure.getString(context.contentResolver, SECURE_ASSISTANT)?.let(ComponentName::unflattenFromString)?.packageName
-    }.getOrNull()
+    /** For the calls from the car link and the process start: an error here must not stop those. */
+    @Synchronized
+    private fun guarded(context: Context, block: () -> Unit) {
+        runCatching(block).onFailure { logger(context).log("voice button: could not switch: $it") }
+    }
 
     fun logger(context: Context) = DiagnosticLogger(context.applicationContext, "aa-voice")
 }
