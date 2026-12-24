@@ -67,13 +67,19 @@ class CarSession(
     private fun logBuild() =
         logger.log("car connection start ${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()}")
 
-    fun start(): Boolean {
+    /** Why [start] returned false, or null. */
+    internal var openFailure: OpenFailure? = null
+        private set
+
+    /** [reconnectTry] is the number of the reconnect try that makes this start, 0 for a start of its own. */
+    fun start(reconnectTry: Int = 0): Boolean {
         val accessory = accessory ?: return false
-        logBuild()
-        val conn =UsbAccessoryConnection.open(context, accessory) ?: run {
-            logger.log("openAccessory() returned null")
+        var error: Exception? = null
+        val conn = UsbAccessoryConnection.open(context, accessory) { error = it } ?: run {
+            openFailure = OpenFailure.of(reconnectTry, error).also { if (it.unexpected) logger.error(it.line) else logger.log(it.line) }
             return false
         }
+        logBuild()
         logger.log("Opened accessory ${accessory.manufacturer}/${accessory.model}")
         pictureSignal.clear()
         // Until the car says who it is, show the last car's name; the car's first message replaces it.
