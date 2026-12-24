@@ -105,14 +105,20 @@ class AaSessionProbe(
 
         private val assistantKey = AssistantKey()
 
+        /** The session that can take a key now, or null. */
+        private fun keySession() = active?.takeIf { it.isConnectionActive && it.inputChannelOpen }
+
+        /** True when a key can reach Android Auto now. */
+        val takesKeys: Boolean get() = keySession() != null
+
         /**
          * Asks Android Auto to open its assistant, as a car's voice button does (#141): sends [keycode]
          * down and then up to the [active] session. Without a session that has an open input channel,
          * it only logs a line. A second request within 1 s is ignored. [source] names the caller in the
-         * log. Returns true when the key went out. Any thread.
+         * log. Any thread.
          */
-        fun requestAssistant(context: Context, source: String, keycode: Int = AaKeys.KEYCODE_SEARCH): Boolean {
-            val probe = active?.takeIf { it.isConnectionActive && it.inputChannelOpen }
+        fun requestAssistant(context: Context, source: String, keycode: Int = AaKeys.KEYCODE_SEARCH): AssistantResult {
+            val probe = keySession()
             val send = probe?.let { p -> { code: Int, down: Boolean -> p.sendKey(code, down) } }
             val logger = probe?.logger ?: DiagnosticLogger(context.applicationContext, "aa-session")
             return assistantKey.request(source, keycode, send, logger::log)

@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.service
 
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -34,6 +35,8 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.AdbHandshakeProbe
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.link.QdTransport
 import io.github.mohammedelsayedahmed.hopscreen.link.SocketTransport
+import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceDecisions
+import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceMic
 import io.github.mohammedelsayedahmed.hopscreen.wireless.CarHello
 import io.github.mohammedelsayedahmed.hopscreen.wireless.CarMatch
 import io.github.mohammedelsayedahmed.hopscreen.wireless.NearbyDevice
@@ -130,9 +133,12 @@ class UsbLinkForegroundService : Service() {
     // A start on a locked phone gets no microphone type; ask once more when the user has an app screen in front.
     private val micRetry = MicTypeRetry()
     private val frontListener: () -> Unit = { maybeAddMicType() }
+    /** True once this service asked for the microphone type with an app screen in front, so it also gets sound (Android 11 to 13). */
+    private var micAskedInFront = false
 
     override fun onCreate() {
         super.onCreate()
+        running = this
         createNotificationChannel()
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -165,6 +171,7 @@ class UsbLinkForegroundService : Service() {
                     ?: AppSettings.wirelessCar(this)
                 beginWireless(target)
             }
+            ACTION_ADD_MICROPHONE -> addMicForVoice(startId)
             ACTION_STOP -> {
                 Log.i(TAG, "onStartCommand: ACTION_STOP")
                 // Before cleanUp ends the link, so the usage counts see a stop by the user, not a link failure.
@@ -285,6 +292,7 @@ class UsbLinkForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        if (running === this) running = null
         closeWireless(disconnect = true)
         session?.stop()
         session = null
@@ -340,6 +348,7 @@ class UsbLinkForegroundService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or location)
                 phoneLog.log("service started with microphone")
                 micRetry.startedWithMic()
+                if (appOnTop()) micAskedInFront = true
                 return
             } catch (e: SecurityException) {
                 Log.w(TAG, "startForeground with microphone refused -- retrying connectedDevice only", e)
@@ -379,6 +388,34 @@ class UsbLinkForegroundService : Service() {
             phoneLog.log("microphone type refused again: ${e.message}")
         }
     }
+
+    /**
+     * The voice button on a service that has no microphone ([addMicrophone]). It has its own path next to
+     * [maybeAddMicType], which asks one time only for each refused start. It never puts a stopped service back.
+     */
+    private fun addMicForVoice(startId: Int) {
+        val forCar = holdsCarLinkType()
+        val added = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && forCar && appOnTop() && try {
+            startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
+                foregroundServiceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            micAskedInFront = true
+            micRetry.startedWithMic()
+            phoneLog.log("microphone type added for the voice button")
+            true
+        } catch (e: SecurityException) {
+            phoneLog.log("microphone type refused for the voice button: ${e.message}")
+            false
+        } catch (e: IllegalStateException) {
+            phoneLog.log("microphone type refused for the voice button: ${e.message}")
+            false
+        }
+        val answer = micAnswer
+        micAnswer = null
+        answer?.invoke(added)
+        if (!forCar) stopSelf(startId)
+    }
+
+    private fun holdsCarLinkType() = foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0
 
     private fun micGranted() =
         checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -723,6 +760,7 @@ class UsbLinkForegroundService : Service() {
 
         const val ACTION_START_SNIFFER = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SNIFFER"
         const val ACTION_START_ADB_PROBE = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_ADB_PROBE"
+        private const val ACTION_ADD_MICROPHONE = "io.github.mohammedelsayedahmed.hopscreen.service.action.ADD_MICROPHONE"
         const val ACTION_STOP = "io.github.mohammedelsayedahmed.hopscreen.service.action.STOP"
         const val ACTION_START_SESSION = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SESSION"
         /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
@@ -736,5 +774,47 @@ class UsbLinkForegroundService : Service() {
         const val ACTION_START_WIRELESS = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_WIRELESS"
         const val EXTRA_CAR_ADDRESS = "car_address"
         const val EXTRA_CAR_NAME = "car_name"
+
+        /** The service of this process between onCreate and onDestroy. Main thread only. */
+        @android.annotation.SuppressLint("StaticFieldLeak") // onDestroy clears it
+        private var running: UsbLinkForegroundService? = null
+        private var micAnswer: ((Boolean) -> Unit)? = null
+
+        /**
+         * True while Android counts a screen of this app as the one on top: on an unlocked phone, or over the
+         * lock screen. A resumed activity behind the lock screen is only "top sleeping", and gets no microphone.
+         */
+        internal fun appOnTop(): Boolean {
+            val importance = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance
+            return HopscreenApplication.inFront && importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
+
+        /** Whether Android Auto can hear the driver through this service while no app screen shows. Main thread only. */
+        @android.annotation.SuppressLint("InlinedApi") // Android 10 has no microphone type; the constant is a plain int.
+        internal fun microphone(context: Context): VoiceMic {
+            val service = running
+            val allowed = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            return VoiceDecisions.mic(
+                Build.VERSION.SDK_INT, allowed,
+                serviceRuns = service != null && service.holdsCarLinkType(),
+                micTypeHeld = service != null && service.foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0,
+                askedInFront = service != null && service.micAskedInFront,
+            )
+        }
+
+        /**
+         * Asks the running service for the microphone type, and tells [onResult] if it got it. Call it on the
+         * main thread while [appOnTop]: Android looks at the caller's screen at this start. A plain
+         * startService is enough, because the service already runs in the foreground.
+         */
+        internal fun addMicrophone(activity: android.app.Activity, onResult: (Boolean) -> Unit) {
+            if (running == null) return onResult(false)
+            micAnswer = onResult
+            runCatching { activity.startService(Intent(activity, UsbLinkForegroundService::class.java).setAction(ACTION_ADD_MICROPHONE)) }
+                .onFailure {
+                    micAnswer = null
+                    onResult(false)
+                }
+        }
     }
 }

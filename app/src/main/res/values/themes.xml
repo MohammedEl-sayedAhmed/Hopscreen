@@ -21,6 +21,12 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hopscreen.Dialog</item>
     </style>
 
+    <!-- An activity that shows nothing: the voice button (AgDR-0023). -->
+    <style name="Theme.Hopscreen.SeeThrough" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
     <!-- Dialogs: a rounded card in the tile colour, with plain-case buttons in the text colour. -->
     <style name="ThemeOverlay.Hopscreen.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Hopscreen.Dialog</item>

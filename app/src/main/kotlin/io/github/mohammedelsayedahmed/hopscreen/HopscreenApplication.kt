@@ -98,7 +98,10 @@ class HopscreenApplication : Application() {
                     inForeground = true
                     ActivityLog.appVisible(true)
                     // Counts one start for each process that showed a screen; the work runs on the usage thread.
-                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    // A press of the car's voice button shows none.
+                    if (a !is io.github.mohammedelsayedahmed.hopscreen.voice.VoiceCommandActivity) {
+                        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    }
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {
