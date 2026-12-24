@@ -2,7 +2,7 @@
 
 **Ticket**: #158
 **Date**: 2026-12-24
-**Status**: proposed (branch for #158). Not tested in a car yet. The owner approves the look of the moment over the lock screen and the text of the notice.
+**Status**: proposed (branch for #158). Tested on an emulator with Android 16, and on an unlocked phone with Android 12. Not tested in a car yet. The owner approves the look of the moment over the lock screen and the text of the notice.
 
 ## Context
 
@@ -21,8 +21,10 @@ Drive logs of 2026-12-05 to 2026-12-24, one phone (Android 17), one QDLink car.
 | Phone state in the two refusals that the app logged | `locked=true screenOn=true importance=325` (`IMPORTANCE_TOP_SLEEPING`) |
 | What the 21 taken starts had in common with the refused ones | The same: locked, screen on (the charger turns it on), no service running, the start made before `onStart`. No Bluetooth broadcast reached the app, and the app was never exempt from battery optimisation. |
 | How the attach reached the app in the 23 locked plug-ins with a full log | 22 times `onNewIntent` to the running `MainActivity` (`singleTask`), including both logged refusals. 1 time a new `MainActivity`. |
+| Locked plug-ins whose start Android took, but without the microphone type | 3 of 23. One of them got the type 1 s later. Without it, Android Auto's assistant hears silence. |
 | Late starts that the car took | 1: made 5.5 s after the plug-in. The car showed the picture 0.4 s later. |
 | Late starts that the car lost | 1: made 19.5 s after the plug-in. |
+| Old plug-ins that `MainActivity` handled again after Android killed the app and restored the screen | 4. At 2 real plug-ins the service started twice, and the first session ended after 4 to 13 ms. 2 times the app was opened with no cable: it started a car session with no car and showed an error. |
 
 The rule for a foreground service start from the background, in the platform source (`ActiveServices.shouldAllowFgsWhileInUsePermissionLocked` and `shouldAllowFgsStartForegroundNoBindingCheckLocked`):
 
@@ -31,6 +33,12 @@ The rule for a foreground service start from the background, in the platform sou
 - Other exemptions: battery optimisation turned off for the app, a companion device association with `REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND` or `REQUEST_COMPANION_RUN_IN_BACKGROUND`, a temporary allowlist (a Bluetooth broadcast that needs `BLUETOOTH_CONNECT` gives one), and `SYSTEM_ALERT_WINDOW`, which needs a visible overlay window from Android 15.
 - Behind the lock screen, the top activity's process is `TOP_SLEEPING`, which none of the rules allow. The keyguard's sleep token makes the display sleep while the keyguard is showing and not occluded.
 - An activity that can show when locked (`setShowWhenLocked`) occludes the keyguard (`KeyguardController`). The display then does not sleep, the activity is visible, and its process is `TOP`. A see-through occluding activity shows the wallpaper behind it. `setTurnScreenOn` turns a screen that is off on when such an activity shows.
+
+The microphone type of the service has a stricter rule than the start. Android gives it for the `TOP` state, a visible window, or the 10 s after a new activity. It does not give it in the 5 s after the last activity became invisible, or for a companion device (`shouldAllowFgsWhileInUsePermissionLocked`).
+
+Xiaomi phones have a switch of their own for each app, "Show on Lock screen" (app-op 10020). On a test phone with MIUI 14 (Android 12) it was off for a new install of this app. Its state on a HyperOS phone with Android 17 is not known.
+
+From the platform source only, not shown by a test yet: a new activity gets the 10 s, and `onNewIntent` to a running activity does not. See "Tests on the emulator".
 
 So the refusal is a race: during the attach, the app counts as in front for a short time, until the system moves it behind the keyguard. In 3 of 24 locked plug-ins the start came after that. The attach went to the running `MainActivity`, so the grace period of a new activity did not help.
 
@@ -42,39 +50,58 @@ So the refusal is a race: during the attach, the app counts as in front for a sh
 | MainActivity over the lock screen | No new activity. | Shows the app's screens, with the car's name and settings, over the lock screen, and lets anyone tap them. |
 | Start the car link in the app process before the service | The car gets its first answers at once. | The link would run without a foreground service: no microphone or location type, no protection from the process freezer, and a second owner of the session. Not proven to keep the car serving the link. |
 | Ask the user to turn off battery optimisation | A documented exemption. | A system dialog in setup, and Play policy limits the request to some app types. Does not fix a phone that never had it. |
-| A companion device association | A documented exemption. | Needs Bluetooth or Wi-Fi pairing with the car in a system dialog; the QDLink car is a USB host. |
+| **Next option, not built:** link the car's Bluetooth to the app once, with `CompanionDeviceManager` | Two documented exemptions: background activity starts, and background service starts with `REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND`. It does not use the lock screen, so Xiaomi's switch does not matter. | The user must link the car once in a system dialog, which is a new step in Setup. It does not give the microphone type by itself. Not tested. |
 | Reset the USB link from the app, so the car starts again | Would fix any late start. | `UsbManager.setCurrentFunctions`, `resetUsbGadget` and `resetUsbPort` are system APIs that need `MANAGE_USB`. Closing and opening the accessory again reads 0 bytes (the drive of #158). |
 
 ## Decision
 
 1. A new activity, `CableAttachActivity`, gets the car's USB attach in place of `MainActivity`. It has no content, its own task, and no recents entry. Its theme is see-through with no window animation. It closes itself, so each plug-in launches a new instance.
-2. It makes the cable start through `LinkServiceStarter` at once. When Android takes it, the screen opens Home, as the attach did before, and closes.
-3. When Android refuses it, the screen calls `setShowWhenLocked(true)` and `setTurnScreenOn(true)` and makes the kept start again: when it resumes, when its window gets focus, and every 500 ms. It closes and opens Home when the start is made. After 3 s it closes anyway; the kept start then waits for the unlock, as in #145. The decision is a pure function, `AttachStartPlan.next`.
-4. The service intent carries the plug-in time (`EXTRA_ATTACHED_AT`). The service logs how long after the plug-in each cable start came. A start 3 s or more after it is late.
-5. When a late session ends with a transport failure (a read or write failure, or a watchdog) before the car showed the picture, the service posts a notice once for the plug-in: "Plug the cable in again. The car stopped answering. Pull the cable out of the phone, then plug it in again." It goes away when the car shows the picture, when the cable is pulled, at a new start, and when the service stops. The decision is a pure function, `ReplugNotice.shouldAsk`.
-6. The notice uses the link service's channel (low importance), like "Open Hopscreen to reconnect". It does not pop up.
+2. A screen that Android restores starts nothing for the old plug-in in its saved intent. It waits for `onResume` before it closes, because Android gives a new plug-in to `onNewIntent` just before `onResume`. A screen that finishes in `onCreate` loses that event (`ActivityThread.performResumeActivity`). The rule is in `AttachEvents`.
+3. It makes the cable start through `LinkServiceStarter` at once. When Android takes it, the screen opens Home, as the attach did before, and closes.
+4. When Android refuses it, the screen calls `setShowWhenLocked(true)` and `setTurnScreenOn(true)` and makes the kept start again: when it resumes, when its window gets focus, and every 500 ms. When the start is made, it stays for 500 ms, so that the service goes to the foreground while the app is on top. Then it closes. It does not open Home while the phone is locked, because the lock screen is still hidden at that moment and Home would show on the locked phone. The decision is a pure function, `AttachStartPlan.next`.
+5. After 3 s with no start, the screen stops asking and stays behind the lock screen. The start is made when the screen is in front after the unlock, as in #145. The screen must not close before that: Android put it in front, and Android can block Home when the app opens it in the background. While it waits, the screen checks every 0.5 s whether the start still waits. This is one read in memory. The phone is on the car's cable, and the wait ends at the unlock or at the unplug. At the unplug the screen closes, so the next plug-in launches a new instance.
+6. The service may ask again for a refused microphone type while a screen of the app shows over the lock screen. Before, `MicTypeRetry` wanted an unlocked phone. The new condition is that Android counts the app as on top (`IMPORTANCE_FOREGROUND`). An activity behind the lock screen does not meet it, so it does not use up the one call.
+7. `LockScreenAccess` reads Xiaomi's switch by reflection. The states are allowed, off, unknown and "not a Xiaomi phone". Any error gives unknown. The log has the state and the lock state at each plug-in. The app shows nothing about it yet: a hint is a visible change that needs its own approval.
+8. The service intent carries the plug-in time (`EXTRA_ATTACHED_AT`). The service logs how long after the plug-in each cable start came. A start 3 s or more after it is late.
+9. When a late session ends with a transport failure (a read or write failure, or a watchdog) before the car showed the picture, the service posts a notice once for the plug-in: "Plug the cable in again. The car stopped answering. Pull the cable out of the phone, then plug it in again." It goes away when the car shows the picture, when the cable is pulled, at a new start, and when the service stops. The decision is a pure function, `ReplugNotice.shouldAsk`.
+10. The notice uses the link service's channel (low importance), like "Open Hopscreen to reconnect". It does not pop up.
 
 ## Consequences
 
-- A plug-in that Android refused before is expected to start in under a second on stock Android 12 to 17. This is not tested on a phone yet. Android 10 and 11 never refuse it, so nothing changes there.
+- A plug-in that Android refuses on a locked phone starts in under a second on the emulator (Android 16). This is not tested on a locked phone yet. Android 10 and 11 never refuse it, so nothing changes there.
 - A plug-in that Android takes at once looks the same as before: Home comes to the front, behind the lock screen when the phone is locked.
-- On a refused plug-in, the lock screen hides for about half a second and the wallpaper shows. If the screen was off, it turns on.
-- If a phone maker blocks the screen over the lock screen, the app works as after #145, and the notice tells the driver to re-plug when the late start fails.
+- On a refused plug-in, the lock screen hides for a moment and the wallpaper shows. If the screen was off, it turns on.
+- If the phone ignores the request to show over the lock screen, the app works as after #145, and the notice tells the driver to re-plug when the late start fails. On a Xiaomi phone this is the expected case until the user turns the switch on.
+- `MainActivity` does not handle a plug-in any more. So a restored Home never starts a car session, with or without a cable. If Android kills the app during a drive, the session starts again at the next plug-in.
 - The car's time limit is still not known. The notice depends on the car's failure, not on a guess of the limit.
 - The re-plug notice does not pop up. A heads-up notice needs a channel of high importance: a new setting that the owner must approve.
 
+## Tests on the emulator
+
+Android 16, with a PIN and a made-up accessory. "Stopped for N s" means that the app process was stopped for N s after the plug-in event, to make Android refuse the start.
+
+| Case | Result |
+|---|---|
+| Locked, start at once | Taken 20 to 45 ms after the plug-in, with the microphone type. |
+| Locked, stopped for 13 s, screen on or off | Refused, then taken 14 to 44 ms after the screen asked to show over the lock screen, with the microphone type. The lock screen, the wallpaper and the lock screen again: no app screen shows. |
+| Locked, stopped for 6 s or 8 s | Taken in the new app and in the old app. So these cases do not show that the new activity helps. The likely cause: Android still counted the screen of the stopped process. |
+| App killed under a saved plug-in screen, then opened with no cable | New app: no service and no error. Old app: a session with no car, and an error. |
+| The same, then a new plug-in | New app: one start. Old app: two starts. |
+
+Not done yet: the same delay inside a running app, in the old and the new app. Only that comparison can show that the launch of a new activity helps.
+
 ## Open items that need a phone or a car
 
-1. A phone with Android 12 and MIUI, with the fake car and its late-answer scenario: is the start made at once, or over the lock screen, or does MIUI's "Show on lock screen" switch block it? Check the log lines `attach screen:` and `cable session start ... after the plug-in`.
+1. A locked phone with Android 12 and MIUI, with the fake car: is the start made at once, or over the lock screen, or does MIUI's "Show on lock screen" switch block it? Check the log lines `attach screen:` and `cable session start ... after the plug-in`.
 2. The owner's phone (Android 17): the same, in the car.
-3. Does the screen over the lock screen need the phone's own "Show on lock screen" permission on HyperOS? If yes, Setup must ask for it (a new design).
+3. The state of Xiaomi's switch on a HyperOS phone, from the log line `show on the lock screen:`. Where the app tells the user to turn it on is a separate design.
 4. The car's limit for a late start, from more drives with the new log line.
 
 ## Artifacts
 
 - Issue #158, #145, #152
 - `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachActivity.kt`
-- `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/service/AttachStartPlan.kt`, `service/ReplugNotice.kt`, `service/LinkServiceStarter.kt`, `service/UsbLinkForegroundService.kt`
+- `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/service/AttachStartPlan.kt`, `service/AttachEvents.kt`, `service/ReplugNotice.kt`, `service/LockScreenAccess.kt`, `service/MicTypeRetry.kt`, `service/LinkServiceStarter.kt`, `service/UsbLinkForegroundService.kt`
 - `app/src/main/AndroidManifest.xml`, `app/src/main/res/values/themes.xml`
-- `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachManifestTest.kt`, `service/AttachStartPlanTest.kt`, `service/ReplugNoticeTest.kt`
-- Platform source: `services/core/java/com/android/server/am/ActiveServices.java`, `services/core/java/com/android/server/wm/KeyguardController.java`, `services/core/java/com/android/server/wm/BackgroundLaunchProcessController.java`, `core/java/android/hardware/usb/UsbManager.java`
+- `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachManifestTest.kt`, `service/AttachStartPlanTest.kt`, `service/AttachEventsTest.kt`, `service/ReplugNoticeTest.kt`, `service/LockScreenAccessTest.kt`, `service/MicTypeRetryTest.kt`
+- Platform source: `services/core/java/com/android/server/am/ActiveServices.java`, `services/core/java/com/android/server/wm/KeyguardController.java`, `services/core/java/com/android/server/wm/BackgroundLaunchProcessController.java`, `core/java/android/hardware/usb/UsbManager.java`, `core/java/android/app/ActivityThread.java`, `core/java/android/app/AppOpsManager.java`
