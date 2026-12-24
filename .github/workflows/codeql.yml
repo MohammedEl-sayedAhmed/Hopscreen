@@ -49,11 +49,27 @@ jobs:
         if: matrix.build-mode == 'manual'
         uses: ./.github/actions/setup-android
 
+      # Gradle cache (#194): this job has its own key, apart from the app build (android-ci.yml), so that its entry
+      # holds all the dependencies that the job uses. A changed Gradle file restores the newest entry of the job
+      # through the fallback key, and Gradle downloads only the difference. Only a successful run on main saves,
+      # so a pull request never writes an entry that main or a release restores. setup-gradle leaves the cache to
+      # these steps (external).
+      - name: Restore the Gradle cache
+        id: gradle-cache
+        if: matrix.build-mode == 'manual'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-codeql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-codeql-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Set up Gradle
         if: matrix.build-mode == 'manual'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-provider: external
           validate-wrappers: true
 
       - name: Initialize CodeQL
@@ -69,6 +85,15 @@ jobs:
       - name: Build for CodeQL
         if: matrix.build-mode == 'manual'
         run: ./gradlew --no-daemon --no-build-cache -Pkotlin.compiler.execution.strategy=in-process assembleGithubDebug assemblePlayDebug
+
+      - name: Save the Gradle cache
+        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' && matrix.build-mode == 'manual'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

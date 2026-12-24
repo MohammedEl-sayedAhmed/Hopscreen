@@ -497,8 +497,27 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_signing_job_never_writes_the_gradle_cache(self):
         text = self.text("build-apk.yml")
-        self.assertIn("cache-read-only: true", text)
-        self.assertNotIn("cache-read-only: false", text)
+        self.assertIn("uses: actions/cache/restore@", text)
+        self.assertNotRegex(text, r"uses: actions/cache(/save)?@")
+        self.assertIn("cache-provider: external", text)
+
+    def test_only_a_run_on_main_saves_a_gradle_cache(self):
+        """#194: setup-gradle caches nothing itself, and each save step runs on main only, under the key it restored."""
+        import re
+        for path in sorted((self.ROOT / ".github/workflows").glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(path.name):
+                if "gradle/actions/" in text:
+                    self.assertNotRegex(text, r"cache-provider: (?!external\n)")
+                    self.assertEqual(text.count("gradle/actions/"), text.count("cache-provider: external"))
+                self.assertNotRegex(text, r"uses: actions/cache@")
+                saves = re.findall(r"\n( +)- name: [^\n]*\n((?:\1  [^\n]*\n)*?\1  uses: actions/cache/save@[^\n]*\n)", text)
+                self.assertEqual(len(saves), text.count("uses: actions/cache/save@"))
+                for step in saves:
+                    self.assertIn("if: github.ref == 'refs/heads/main' && ", step[1])
+                    self.assertNotIn("always()", step[1])
+                if "actions/cache/save@" in text:
+                    self.assertIn("key: ${{ steps.gradle-cache.outputs.cache-primary-key }}", text)
 
     def test_the_secrets_never_reach_a_command_line(self):
         for name in self.SIGNING:
