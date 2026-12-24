@@ -335,6 +335,7 @@ internal class PhoneAudioTracker(private val log: (String) -> Unit) {
             MODE_CALL_SCREENING -> "call screening"
             MODE_CALL_REDIRECT -> "call redirect"
             MODE_COMMUNICATION_REDIRECT -> "communication redirect"
+            MODE_ASSISTANT_CONVERSATION -> "assistant conversation"
             else -> "mode$mode"
         }
 
@@ -349,5 +350,6 @@ internal class PhoneAudioTracker(private val log: (String) -> Unit) {
         private const val MODE_CALL_SCREENING = 4 // API 30
         private const val MODE_CALL_REDIRECT = 5 // API 33
         private const val MODE_COMMUNICATION_REDIRECT = 6 // API 33
+        internal const val MODE_ASSISTANT_CONVERSATION = 7 // Android 16 QPR2
     }
 }

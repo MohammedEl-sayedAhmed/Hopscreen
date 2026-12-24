@@ -227,6 +227,7 @@ class PhoneAudioTrackerTest {
             4 to "call screening",
             5 to "call redirect",
             6 to "communication redirect",
+            7 to "assistant conversation",
             -2 to "mode-2",
         )
         modes.forEach { (mode, name) -> assertEquals(name, PhoneAudioTracker.modeName(mode)) }

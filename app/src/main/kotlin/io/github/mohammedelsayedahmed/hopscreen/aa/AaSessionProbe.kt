@@ -190,6 +190,12 @@ class AaSessionProbe(
     /** Like [hasReceivedVideo] but for the current connection only; the watchdog keeps using the session-wide flag. */
     @Volatile private var videoThisConnection = false
 
+    /** True while Android Auto is connected and sent video on this connection (#204). */
+    val showsPicture: Boolean get() = isConnectionActive && videoThisConnection
+
+    /** True while Android Auto reports a call, also one that rings silently (#204). */
+    val callInProgress: Boolean get() = statusLog.callInProgress
+
     /** Like setting [videoSink] directly, but also replays cached SPS/PPS + last keyframe if we have them. */
     fun attachVideoSink(sink: (timestampUs: Long, nal: ByteArray) -> Unit) {
         videoSink = sink
@@ -433,7 +439,7 @@ class AaSessionProbe(
                     channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, report)
                 }.onFailure { logger.log("key $keycode down=$down send failed: $it") }
             }
-        }.isSuccess // Rejected once stop() ran.
+        }.isSuccess.also { if (it && down) LockedAssistantWatch.onKeySent() } // Rejected once stop() ran.
     }
 
     /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */
@@ -886,6 +892,7 @@ class AaSessionProbe(
                         // onMediaSourceOpenSuccess() flow.
                         val open = AaProtobuf.parse(chBody).firstOrNull { it.number == 1 }?.varint == 1L
                         logger.log(AaKeys.microphoneRequestLine(chBody))
+                        LockedAssistantWatch.onMicrophoneRequest()
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
                         if (open) {
