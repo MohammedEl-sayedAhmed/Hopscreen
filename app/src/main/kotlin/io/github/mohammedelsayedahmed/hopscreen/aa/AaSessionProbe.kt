@@ -445,7 +445,7 @@ class AaSessionProbe(
                     channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, report)
                 }.onFailure { logger.log("key $keycode down=$down send failed: $it") }
             }
-        }.isSuccess.also { if (it && down) LockedAssistantWatch.onKeySent() } // Rejected once stop() ran.
+        }.isSuccess // Rejected once stop() ran.
     }
 
     /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */

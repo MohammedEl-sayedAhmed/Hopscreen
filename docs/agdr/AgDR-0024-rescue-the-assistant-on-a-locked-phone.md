@@ -63,8 +63,8 @@ The rules are in `LockedAssistantRules`, which has no clock and no Android types
 - A failed try inside the 30 s of rule 4 is not rescued. The driver can say "Hey Google" again after that time.
 - A car without QDLink counts as showing the picture only after the first touch. Before it, no key goes out.
 - A link service without a microphone still gets the key. The assistant then opens and hears nothing. Since AgDR-0022, a start on a locked phone normally has the microphone.
-- The wheel button (AgDR-0023) sends its key through the same `AaSessionProbe.sendKey`, so rule 7 counts it.
-- When Hopscreen passes a wheel press on to the phone's assistant, no Android Auto session can take a key. Then rule 6 fails too: no picture on the car means no key.
+- The wheel button (AgDR-0023) and the rescue share one `AssistantKey`, so rule 7 counts a key from the wheel too.
+- Hopscreen answers the wheel button only while Android Auto is connected in a car session, and it never passes a press on. When it does not answer, a press can start the phone's own assistant. If that one stops early on a locked phone, the same seven rules decide. With no picture on the car, no key goes out.
 - An unlocked phone behaves as before. It only gets the log line.
 
 ## Artifacts

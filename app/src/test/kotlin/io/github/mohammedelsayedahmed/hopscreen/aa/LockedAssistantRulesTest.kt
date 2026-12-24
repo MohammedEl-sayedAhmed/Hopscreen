@@ -12,14 +12,14 @@ import org.junit.Test
 class LockedAssistantRulesTest {
 
     private val rules = LockedAssistantRules()
-    private val inCar = Phone(locked = true, call = false, androidAutoOnCar = true)
+    private val inCar = Phone(locked = true, call = false, androidAutoOnCar = true, lastKeyAgeMs = null)
     private val start = 1_000_000L
 
     /** The phone's assistant runs from [from] for [length] ms; then the wait ends. */
     private fun run(from: Long = start, length: Long = 2_000, locked: Boolean = true, phone: Phone = inCar): Verdict {
         assertNull(rules.started(from, locked))
         assertTrue(rules.ended(from + length))
-        return rules.decide(from + length + LockedAssistantRules.SETTLE_MS, phone)!!
+        return rules.decide(phone)!!
     }
 
     private fun assertNothing(reason: String, verdict: Verdict) {
@@ -41,7 +41,7 @@ class LockedAssistantRulesTest {
     @Test
     fun `one start gives one verdict`() {
         run()
-        assertNull(rules.decide(start + 5_000, inCar))
+        assertNull(rules.decide(inCar))
         assertFalse(rules.ended(start + 5_000))
         assertNull(rules.stopped(start + 5_000))
     }
@@ -72,7 +72,7 @@ class LockedAssistantRulesTest {
         rules.started(start, locked = true)
         rules.microphoneRequest(start + 30)
         rules.ended(start + 2_000)
-        assertNothing("Android Auto used the microphone 30 ms after the start", rules.decide(start + 2_400, inCar)!!)
+        assertNothing("Android Auto used the microphone 30 ms after the start", rules.decide(inCar)!!)
     }
 
     @Test
@@ -80,7 +80,7 @@ class LockedAssistantRulesTest {
         rules.started(start, locked = true)
         rules.ended(start + 2_000)
         rules.microphoneRequest(start + 2_100)
-        assertNothing("Android Auto used the microphone 2100 ms after the start", rules.decide(start + 2_400, inCar)!!)
+        assertNothing("Android Auto used the microphone 2100 ms after the start", rules.decide(inCar)!!)
     }
 
     @Test
@@ -121,7 +121,7 @@ class LockedAssistantRulesTest {
         rules.ended(start + 8_500)
         assertNothing("it started again 50 ms after its end", rules.started(start + 8_550, locked = true)!!)
         rules.ended(start + 11_150)
-        assertNothing("Android Auto used the microphone 3550 ms before the start", rules.decide(start + 11_550, inCar)!!)
+        assertNothing("Android Auto used the microphone 3550 ms before the start", rules.decide(inCar)!!)
     }
 
     @Test
@@ -143,11 +143,8 @@ class LockedAssistantRulesTest {
 
     @Test
     fun `a second key waits more than 10 s`() {
-        val first = run()
-        assertTrue(first.sendKey)
-        rules.keySent(start + 2_400)
-        assertNothing("the last voice key is only 10000 ms old", run(from = start + 10_000))
-        assertTrue(run(from = start + 10_001).sendKey)
+        assertNothing("the last voice key is only 10000 ms old", run(phone = inCar.copy(lastKeyAgeMs = 10_000)))
+        assertTrue(run(from = start + 60_000, phone = inCar.copy(lastKeyAgeMs = 10_001)).sendKey)
     }
 
     // --- one verdict for each start ---
@@ -157,9 +154,9 @@ class LockedAssistantRulesTest {
         rules.started(start, locked = true)
         rules.ended(start + 1_000)
         assertNothing("it started again 60 ms after its end", rules.started(start + 1_060, locked = true)!!)
-        assertNull("the new one still runs", rules.decide(start + 1_400, inCar))
+        assertNull("the new one still runs", rules.decide(inCar))
         rules.ended(start + 3_060)
-        assertTrue(rules.decide(start + 3_460, inCar)!!.line.startsWith("the phone's assistant ran 2000 ms"))
+        assertTrue(rules.decide(inCar)!!.line.startsWith("the phone's assistant ran 2000 ms"))
     }
 
     @Test
@@ -169,7 +166,7 @@ class LockedAssistantRulesTest {
         assertNull(rules.started(start + 500, locked = false))
         assertTrue(rules.ended(start + 1_000))
         assertFalse(rules.ended(start + 1_200))
-        assertEquals(true, rules.decide(start + 1_400, inCar)?.sendKey)
+        assertEquals(true, rules.decide(inCar)?.sendKey)
     }
 
     @Test
@@ -177,6 +174,6 @@ class LockedAssistantRulesTest {
         rules.started(start, locked = true)
         val verdict = rules.stopped(start + 700)!!
         assertEquals("the phone's assistant ran 700 ms, phone locked at the start: nothing sent, the car link went down", verdict.line)
-        assertNull(rules.decide(start + 1_100, inCar))
+        assertNull(rules.decide(inCar))
     }
 }

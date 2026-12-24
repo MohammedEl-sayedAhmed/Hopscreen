@@ -57,9 +57,6 @@ internal object LockedAssistantWatch {
     /** Android Auto asked to open or close the microphone. Any thread. */
     fun onMicrophoneRequest() = rules.microphoneRequest(now())
 
-    /** A voice key went out to Android Auto, from any source. Any thread. */
-    fun onKeySent() = rules.keySent(now())
-
     /** The phone's audio mode changed. Main thread. The debug trigger calls it too. */
     fun onMode(mode: Int) {
         val context = app ?: return
@@ -76,12 +73,13 @@ internal object LockedAssistantWatch {
         val probe = AaSessionProbe.active
         val mode = context.getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL
         val verdict = rules.decide(
-            now(),
             LockedAssistantRules.Phone(
                 locked = locked(context),
                 // The mode does not show a call that rings silently; Android Auto's call state does.
                 call = mode !in setOf(AudioManager.MODE_NORMAL, MODE_ASSISTANT_CONVERSATION) || probe?.callInProgress == true,
                 androidAutoOnCar = probe?.showsPicture == true && ConnectionStateHolder.snapshot.carShowsPicture,
+                // The wheel button shares this key, so its press counts too.
+                lastKeyAgeMs = AaSessionProbe.assistantKey.msSinceLastKey(),
             ),
         ) ?: return
         write(verdict)
@@ -122,8 +120,8 @@ internal object LockedAssistantWatch {
  */
 internal class LockedAssistantRules {
 
-    /** What is true when the wait after the end is over. */
-    data class Phone(val locked: Boolean, val call: Boolean, val androidAutoOnCar: Boolean)
+    /** What is true when the wait after the end is over. [lastKeyAgeMs] is null when no voice key went out yet. */
+    data class Phone(val locked: Boolean, val call: Boolean, val androidAutoOnCar: Boolean, val lastKeyAgeMs: Long?)
 
     /** Whether to send the voice key now, and the log line that says why. */
     data class Verdict(val sendKey: Boolean, val line: String)
@@ -132,7 +130,6 @@ internal class LockedAssistantRules {
 
     private var current: Conversation? = null
     private var microphoneAt: Long? = null
-    private var keyAt: Long? = null
 
     /** The phone's assistant started. Returns the verdict on an earlier start that was still in its wait. */
     @Synchronized
@@ -157,17 +154,12 @@ internal class LockedAssistantRules {
         microphoneAt = at
     }
 
-    /** The voice key went out to Android Auto, from any source. */
-    @Synchronized
-    fun keySent(at: Long) {
-        keyAt = at
-    }
-
     /** The wait after the end is over. Null when there is nothing to decide. */
     @Synchronized
-    fun decide(at: Long, phone: Phone): Verdict? {
+    fun decide(phone: Phone): Verdict? {
         val conversation = current ?: return null
-        val length = (conversation.endedAt ?: return null) - conversation.startedAt
+        val endedAt = conversation.endedAt ?: return null
+        val length = endedAt - conversation.startedAt
         current = null
         val reason = when {
             !conversation.locked || !phone.locked -> "the phone is not locked"
@@ -176,11 +168,11 @@ internal class LockedAssistantRules {
                 ?: when {
                     phone.call -> "there is a phone call"
                     !phone.androidAutoOnCar -> "the car does not show Android Auto"
-                    else -> keyAt?.takeIf { at - it <= KEY_GAP_MS }?.let { "the last voice key is only ${at - it} ms old" }
+                    else -> phone.lastKeyAgeMs?.takeIf { it <= KEY_GAP_MS }?.let { "the last voice key is only $it ms old" }
                 }
         }
-        return if (reason != null) nothing(conversation, at, reason) else
-            Verdict(true, head(conversation, at) + ": sending the voice key, Android Auto did not ask for the microphone")
+        return if (reason != null) nothing(conversation, endedAt, reason) else
+            Verdict(true, head(conversation, endedAt) + ": sending the voice key, Android Auto did not ask for the microphone")
     }
 
     /** The car link went down: the verdict on a start that is not decided yet. */
