@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.PersistableBundle
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -81,26 +82,21 @@ internal object UpdateJobs {
 /** Runs the daily check. The platform starts it with the app in the background, so it never touches the screen. */
 class UpdateJobService : JobService() {
     @Volatile
-    private var worker: Thread? = null
+    private var run: JobRun? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = applicationContext
-        DiagnosticLogger(app, "update-job").log("daily update job started")
-        worker = Thread({
-            try {
-                UpdateChecker.runBackgroundCheck(app)
-            } catch (e: Throwable) {
-                DiagnosticLogger(app, "update-job").log("daily update job failed: ${logReason(e)}")
-            } finally {
-                jobFinished(params, false)
-            }
-        }, "UpdateJob").also { it.start() }
+        val log = DiagnosticLogger(app, "update-job")
+        log.log("daily update job started")
+        run = JobRun(log::log) { jobFinished(params, false) }.also { run ->
+            run.start { stop -> UpdateChecker.runBackgroundCheck(app, stop = stop) }
+        }
         return true
     }
 
     /** The platform stopped the job (no network, or the system needs the resources). The next daily run tries again. */
     override fun onStopJob(params: JobParameters): Boolean {
-        DiagnosticLogger(applicationContext, "update-job").log("daily update job stopped by the system (job ${params.jobId})")
+        run?.stoppedBySystem(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) params.stopReason else null)
         return false
     }
 }
