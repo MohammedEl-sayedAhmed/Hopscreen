@@ -41,6 +41,13 @@ jobs:
       - name: Set up JDK and Android SDK
         uses: ./.github/actions/setup-android
 
+      # Checks the wrapper jar. The Gradle cache is in the restore and save steps (#194).
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: external
+          validate-wrappers: true
+
       # Gradle cache (#194): each job has its own key, so that its entry holds all the dependencies that the job
       # uses. A changed Gradle file restores the newest entry of the job through the fallback key, and Gradle
       # downloads only the difference. Only a successful run on main saves, so a pull request never writes an
@@ -54,13 +61,6 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-
-
-      # Checks the wrapper jar.
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: external
-          validate-wrappers: true
 
       # Both flavors (AgDR-0011): github has the in-app update, play has none.
       - name: Build both flavors and run their unit tests

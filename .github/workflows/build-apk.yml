@@ -113,6 +113,12 @@ jobs:
           HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
         run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: external
+          validate-wrappers: true
+
       # A signed build (a release or a preview) uses no cache: it resolves every dependency fresh, so nothing that an
       # earlier run left in a cache can reach a signed APK (#194). The unsigned dry run may restore the entry of the
       # app build (android-ci.yml), which only a run on main saves. This job never saves a cache.
@@ -125,12 +131,6 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: external
-          validate-wrappers: true
 
       # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
       # A preview takes its name, and with it N and the version code, from -PpreviewVersion (AgDR-0009).
