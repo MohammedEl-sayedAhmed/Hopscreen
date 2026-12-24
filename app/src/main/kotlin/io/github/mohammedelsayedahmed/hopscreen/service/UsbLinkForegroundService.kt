@@ -82,6 +82,8 @@ class UsbLinkForegroundService : Service() {
     // up instead of retrying forever.
     private var transportReconnectAttempts = 0
     private var transportReconnectRunnable: Runnable? = null
+    /** The last cable start found no accessory attached: the car is off or unplugged. */
+    private var accessoryGone = false
     private var stopping = false
 
     private val wirelessLog by lazy { DiagnosticLogger(this, "wireless") }
@@ -282,8 +284,10 @@ class UsbLinkForegroundService : Service() {
             }
         }
         session = s
-        if (!s.start()) {
-            ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = "openAccessory() returned null") }
+        val started = s.start(transportReconnectAttempts)
+        accessoryGone = s.openFailure?.notAttached == true
+        if (!started) {
+            ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = s.openFailure?.reason) }
             session = null
             // openAccessory() can fail this way for a beat right after a
             // physical USB-C reconnect (uevent port0-partner "add" lands a
@@ -719,8 +723,9 @@ class UsbLinkForegroundService : Service() {
         ConnectionStateHolder.update {
             val active = it.wireless == WirelessPhase.SEARCHING || it.wireless == WirelessPhase.CONNECTING || it.wireless == WirelessPhase.RECONNECTING
             it.copy(link = CarLink.NONE, wireless = if (active) WirelessPhase.IDLE else it.wireless,
-                carName = null, carIdentity = null)
+                carName = null, carIdentity = null).let { end -> if (accessoryGone) notConnected(end) else end }
         }
+        accessoryGone = false
         sniffer?.stop()
         adbProbe?.stop()
         adbProbe = null
@@ -857,6 +862,10 @@ class UsbLinkForegroundService : Service() {
         /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
         internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
             snapshot.phase == ConnectionPhase.ERROR && previous != ConnectionPhase.ERROR && snapshot.link != CarLink.WIRELESS
+
+        /** The end of the reconnect tries with no accessory attached is no error: the car is just gone (#147). */
+        internal fun notConnected(end: ConnectionSnapshot): ConnectionSnapshot =
+            if (end.phase == ConnectionPhase.ERROR) end.copy(phase = ConnectionPhase.DISCONNECTED, lastError = null) else end
 
         /** Null keeps trying: inside the mid-drive window a failed attempt goes back to scanning. */
         internal fun afterFailedAttempt(reconnectUntil: Long, now: Long): WirelessPhase? =

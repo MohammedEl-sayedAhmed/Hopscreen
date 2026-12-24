@@ -131,6 +131,10 @@ class AaSessionProbe(
     /** The playback state and the call state as one line per change (#131). Receive thread only. */
     private val statusLog = AaStatusLog { logger.log(it) }
     private val running = AtomicBoolean(false)
+    private val sessionEnd = AaSessionEnd({ logger.log(it) }) { e ->
+        logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
+        Log.w(TAG, "session failed", e)
+    }
     /** Called each time the phone reaches service discovery, i.e. a session is up, and again when it can take keys. */
     @Volatile
     var onEstablished: (() -> Unit)? = null
@@ -574,10 +578,13 @@ class AaSessionProbe(
                     logger.log("sleep interrupted (stop() requested) -- ending retry loop")
                     return
                 }
+                sessionEnd.settle(stopped = !running.get())
             }
             logger.log("gave up after $attempt attempt(s)")
             if (running.get()) runCatching { onGaveUp?.invoke() }
         } finally {
+            // Only a stop leaves the loop with an end that still waits.
+            sessionEnd.settle(stopped = true)
             running.set(false)
             runCatching { socket?.close() }
             socket = null
@@ -1004,8 +1011,7 @@ class AaSessionProbe(
             }
             true
         } catch (e: Exception) {
-            logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
-            Log.w(TAG, "session failed", e)
+            sessionEnd.ended(e, stopped = !running.get())
             false
         } finally {
             meter.flush()
