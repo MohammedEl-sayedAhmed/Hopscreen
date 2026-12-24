@@ -10,6 +10,7 @@ import android.os.SystemClock
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.aa.AssistantResult
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.service.LockScreenAccess
 import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 
 /**
@@ -42,10 +43,13 @@ class VoiceCommandActivity : Activity() {
 
         val session = AaSessionProbe.takesKeys
         val mic = UsbLinkForegroundService.microphone(this)
-        val plan = VoiceDecisions.plan(VoiceButton.isSetup(intent), session, mic)
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         val screenOn = getSystemService(PowerManager::class.java)?.isInteractive == true
-        log.log("voice button: locked=$locked screenOn=$screenOn session=$session microphone=$mic -> $plan")
+        var access = ""
+        val plan = VoiceDecisions.plan(VoiceButton.isSetup(intent), session, mic, covered = locked || !screenOn) {
+            LockScreenAccess.state(this).also { access = " showOnLockScreen=${it.logName}" }
+        }
+        log.log("voice button: locked=$locked screenOn=$screenOn session=$session microphone=$mic$access -> $plan")
         when (plan) {
             PressPlan.SETUP_CHECK -> {
                 VoiceButton.hopscreenChosen()
@@ -73,8 +77,8 @@ class VoiceCommandActivity : Activity() {
 
     /**
      * Behind the lock screen, the activity resumes, pauses and resumes again before its window shows, and
-     * Android refuses the microphone until then. So it asks again until the app stays on top. On a Xiaomi
-     * phone whose "Show on Lock screen" is off it never shows, and [giveUp] ends the press.
+     * Android refuses the microphone until then. So it asks again until the app stays on top. If the
+     * phone does not show it, [giveUp] ends the wait.
      */
     private fun askWhenOnTop() {
         if (!waiting || asking) return
