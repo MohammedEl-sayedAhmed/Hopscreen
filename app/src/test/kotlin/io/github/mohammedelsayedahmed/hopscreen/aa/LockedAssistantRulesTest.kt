@@ -89,9 +89,32 @@ class LockedAssistantRulesTest {
         assertNothing("Android Auto used the microphone 140 ms before the start", run())
     }
 
+    // Android Auto's own assistant speaks its answer: the mode is on again, with no new microphone request.
+
+    /** Android Auto listened, and closed the microphone [quiet] ms before the answer. Then it speaks for [length] ms. */
+    private fun answer(quiet: Long, length: Long): Verdict {
+        rules.microphoneRequest(start - quiet - 5_000) // open
+        rules.microphoneRequest(start - quiet) // close
+        return run(length = length)
+    }
+
     @Test
-    fun `the spoken answer of Android Auto's assistant sends nothing`() {
-        // Android Auto listens, closes the microphone, thinks, and then speaks for 2.6 s with no new request.
+    fun `a short answer 3 and a half seconds after the microphone closed sends nothing`() {
+        assertNothing("Android Auto used the microphone 3500 ms before the start", answer(quiet = 3_500, length = 2_600))
+    }
+
+    @Test
+    fun `an answer that lasts 4 point 9 s sends nothing`() {
+        assertNothing("it did not stop early", answer(quiet = 3_400, length = 4_900))
+    }
+
+    @Test
+    fun `a short answer that starts 11 s after the microphone closed sends nothing`() {
+        assertNothing("Android Auto used the microphone 11000 ms before the start", answer(quiet = 11_000, length = 2_000))
+    }
+
+    @Test
+    fun `an answer that follows the listening at once gives each start its own line`() {
         rules.started(start, locked = true)
         rules.microphoneRequest(start + 20)
         rules.microphoneRequest(start + 5_000)
@@ -99,8 +122,6 @@ class LockedAssistantRulesTest {
         assertNothing("it started again 50 ms after its end", rules.started(start + 8_550, locked = true)!!)
         rules.ended(start + 11_150)
         assertNothing("Android Auto used the microphone 3550 ms before the start", rules.decide(start + 11_550, inCar)!!)
-        // A second part of the answer, 11 s after the microphone closed.
-        assertNothing("Android Auto used the microphone 11000 ms before the start", run(from = start + 16_000))
     }
 
     @Test
