@@ -85,10 +85,8 @@ class UsbLinkForegroundService : Service() {
     private val phoneLog by lazy { DiagnosticLogger(this, "phone") }
     private val serviceLog by lazy { DiagnosticLogger(this, "service") }
 
-    // #158: a cable start that came late after the plug-in, and the notice that asks for a new plug-in.
-    private var lateCableStart = false
-    @Volatile private var carShowedPicture = false
-    private var replugAsked = false
+    // #158: asks for a new plug-in when the car stopped serving a cable start that came late.
+    private val replugNotice = ReplugNotice(show = ::notifyReplug, takeAway = ::cancelReplug)
     private var wirelessLink: WirelessLink? = null
     private var wirelessTarget: RememberedCar? = null
     private var connectingTo: String? = null
@@ -99,11 +97,7 @@ class UsbLinkForegroundService : Service() {
 
     private val stateListener: (ConnectionSnapshot) -> Unit = {
         updateNotification(it)
-        // The car shows the picture: the link works, so a re-plug notice is wrong now.
-        if (it.carShowsPicture && !carShowedPicture) {
-            carShowedPicture = true
-            handler.post { cancelReplug() }
-        }
+        if (it.carShowsPicture) handler.post { replugNotice.carShowsPicture() }
         // A reconnect that streams again refills the budget; a dead link never streams, so it still gives up.
         if (it.phase == ConnectionPhase.STREAMING && it.link == CarLink.WIRELESS && it.wireless != WirelessPhase.IDLE) {
             handler.post { onWirelessStreaming() }
@@ -122,7 +116,7 @@ class UsbLinkForegroundService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             Log.i(TAG, "USB_ACCESSORY_DETACHED -- stopping in 30s unless reattached")
             // The driver pulled the cable, as the re-plug notice asks.
-            cancelReplug()
+            replugNotice.plugInOver()
             detachStopRunnable?.let { handler.removeCallbacks(it) }
             val runnable = Runnable {
                 Log.i(TAG, "detachStopRunnable: still unplugged after 30s, stopping")
@@ -272,9 +266,7 @@ class UsbLinkForegroundService : Service() {
                 // A replaced session's end must not stop the service under the new one.
                 if (session !== s) return@post
                 session = null
-                if (!stopping && ReplugNotice.shouldAsk(lateCableStart, isTransportIoFailure(reason), carShowedPicture, replugAsked)) {
-                    notifyReplug(reason)
-                }
+                if (!stopping) replugNotice.sessionEnded(reason)
                 if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
                     scheduleTransportReconnect()
                 } else {
@@ -602,15 +594,12 @@ class UsbLinkForegroundService : Service() {
     private fun noteCableStart(intent: Intent) {
         val attachedAt = intent.getLongExtra(EXTRA_ATTACHED_AT, 0L)
         val delayMs = if (attachedAt > 0) SystemClock.elapsedRealtime() - attachedAt else -1L
-        lateCableStart = ReplugNotice.isLateStart(delayMs)
-        carShowedPicture = false
-        cancelReplug()
-        if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (lateCableStart) " (late)" else ""}")
+        replugNotice.cableStarted(delayMs)
+        if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (ReplugNotice.isLateStart(delayMs)) " (late)" else ""}")
     }
 
     /** Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158). */
     private fun notifyReplug(reason: String) {
-        replugAsked = true
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             serviceLog.log("re-plug notice not shown: notifications are off (session ended: $reason)")
             return
@@ -632,12 +621,10 @@ class UsbLinkForegroundService : Service() {
     }
 
     private fun cancelReplug() {
-        if (!replugAsked) return
-        replugAsked = false
         runCatching { getSystemService(NotificationManager::class.java).cancel(REPLUG_ID) }
     }
 
-    /** Transport-level read/write failure, as opposed to a clean close or a real unplug. */
+    /** Transport-level failure, as opposed to a clean close. An unplug fails a read or a write too. */
     private fun isTransportIoFailure(reason: String): Boolean =
         reason.contains("read failed", ignoreCase = true) || reason.contains("write failed", ignoreCase = true) ||
             reason.startsWith("watchdog")
@@ -679,7 +666,7 @@ class UsbLinkForegroundService : Service() {
     private fun cleanUp() {
         // A stopping service must not be put back in the foreground for the microphone.
         micRetry.clear()
-        cancelReplug()
+        replugNotice.plugInOver()
         transportReconnectRunnable?.let { handler.removeCallbacks(it) }
         transportReconnectRunnable = null
         closeWireless(disconnect = true)
