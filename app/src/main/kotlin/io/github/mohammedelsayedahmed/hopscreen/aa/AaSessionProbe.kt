@@ -102,6 +102,21 @@ class AaSessionProbe(
         @Volatile
         var active: AaSessionProbe? = null
             private set
+
+        private val assistantKey = AssistantKey()
+
+        /**
+         * Asks Android Auto to open its assistant, as a car's voice button does (#141): sends [keycode]
+         * down and then up to the [active] session. Without a session that has an open input channel,
+         * it only logs a line. A second request within 1 s is ignored. [source] names the caller in the
+         * log. Returns true when the key went out. Any thread.
+         */
+        fun requestAssistant(context: Context, source: String, keycode: Int = AaKeys.KEYCODE_SEARCH): Boolean {
+            val probe = active?.takeIf { it.isConnectionActive && it.inputChannelOpen }
+            val send = probe?.let { p -> { code: Int, down: Boolean -> p.sendKey(code, down) } }
+            val logger = probe?.logger ?: DiagnosticLogger(context.applicationContext, "aa-session")
+            return assistantKey.request(source, keycode, send, logger::log)
+        }
     }
 
     private val logger = DiagnosticLogger(context, "aa-session")
@@ -201,6 +216,10 @@ class AaSessionProbe(
 
     @Volatile
     private var activeChannel: AaTlsChannel? = null
+
+    /** True once this connection opened the input channel, so a key can reach Android Auto. */
+    @Volatile
+    private var inputChannelOpen = false
 
     // Set by stop() before `running` clears, so the read loop keeps going until the phone answers the ShutdownRequest.
     @Volatile
@@ -398,6 +417,23 @@ class AaSessionProbe(
                 channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, report)
             }.onFailure { Log.w(TAG, "sendTouch failed", it) }
         }
+    }
+
+    /**
+     * Sends one key event on the INPUT_SOURCE channel ([AaKeys.keyReport]), on the touch thread, so
+     * it is encrypted and ordered with the touch events. Returns false when no channel is established.
+     * Android Auto drops a key that is not in [AaKeys.SUPPORTED].
+     */
+    fun sendKey(keycode: Int, down: Boolean): Boolean {
+        val channel = activeChannel ?: return false
+        return runCatching {
+            touchExecutor.execute {
+                val report = AaKeys.keyReport(keycode, down, System.nanoTime() / 1000)
+                runCatching {
+                    channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, report)
+                }.onFailure { logger.log("key $keycode down=$down send failed: $it") }
+            }
+        }.isSuccess // Rejected once stop() ran.
     }
 
     /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */
@@ -700,6 +736,7 @@ class AaSessionProbe(
                         )
                         val response = AaProtobuf.Writer().int(1, 0).build() // status = STATUS_SUCCESS
                         channel.sendChannelControl(message.channelId, AaFraming.MSG_CHANNEL_OPEN_RESPONSE, response)
+                        if (message.channelId == AaServiceDiscovery.CHANNEL_INPUT_SOURCE) inputChannelOpen = true
                     } else if (chId == AaFraming.MSG_MEDIA_SETUP) {
                         // Setup{type=1}. Video/audio sinks answer with
                         // Config{status=READY(2), max_unacked,
@@ -848,7 +885,7 @@ class AaSessionProbe(
                         // start/stop capture -- openauto's onMediaSourceOpenRequest()/
                         // onMediaSourceOpenSuccess() flow.
                         val open = AaProtobuf.parse(chBody).firstOrNull { it.number == 1 }?.varint == 1L
-                        logger.log("RX MICROPHONE_REQUEST open=$open")
+                        logger.log(AaKeys.microphoneRequestLine(chBody))
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
                         if (open) {
@@ -868,7 +905,7 @@ class AaSessionProbe(
                         }
                     } else if (chId == AaFraming.MSG_INPUT_BINDING_REQUEST && message.channelId == AaServiceDiscovery.CHANNEL_INPUT_SOURCE) {
                         // Key binding for steering-wheel buttons; openauto answers BindingResponse{status=OK(0)}.
-                        logger.log("RX INPUT_BINDING_REQUEST -> OK")
+                        logger.log(AaKeys.bindingRequestLine(chBody))
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_INPUT_BINDING_RESPONSE, AaProtobuf.Writer().int(1, 0).build())
                     } else if (chId == AaFraming.MSG_SENSOR_REQUEST && message.channelId == AaServiceDiscovery.CHANNEL_SENSOR) {
                         // SensorRequest{type=1, min_update_period=2}. Reply
@@ -943,6 +980,7 @@ class AaSessionProbe(
                         val notification = AaProtobuf.Writer().int(1, focusState).build()
                         channel.sendControlEncrypted(AaFraming.MSG_AUDIO_FOCUS_NOTIFICATION, notification)
                     }
+                    AaFraming.MSG_VOICE_SESSION_NOTIFICATION -> logger.log(AaKeys.voiceSessionLine(body))
                     AaFraming.MSG_NAV_FOCUS_REQUEST -> {
                         // Unanswered, AA gives nav focus back to the car after 15 s and Maps ends the trip.
                         // openauto and libheadunit always grant PROJECTED (2).
@@ -960,6 +998,7 @@ class AaSessionProbe(
         } finally {
             meter.flush()
             isConnectionActive = false
+            inputChannelOpen = false
             stopKeyframeRecovery()
             // No drop may stay unwritten when the session ends.
             runCatching { activeChannel?.flushDropLog(force = true) }
