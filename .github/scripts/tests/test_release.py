@@ -495,11 +495,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("always()", jobs["publish"])
         self.assertNotIn("!cancelled()", jobs["publish"])
 
-    def test_the_signing_job_never_writes_the_gradle_cache(self):
+    def test_the_signing_path_never_restores_or_saves_a_cache(self):
+        """#194: a signed build resolves its dependencies fresh; only the unsigned dry run may restore a cache."""
+        import re
         text = self.text("build-apk.yml")
-        self.assertIn("uses: actions/cache/restore@", text)
         self.assertNotRegex(text, r"uses: actions/cache(/save)?@")
         self.assertIn("cache-provider: external", text)
+        restores = re.findall(r"\n      - name: [^\n]*\n((?:        [^\n]*\n)*?)        uses: actions/cache/restore@", text)
+        self.assertEqual(len(restores), text.count("actions/cache/restore@"))
+        for step in restores:
+            self.assertIn("if: ${{ !inputs.sign }}\n", step)
+        for name in ("release.yml", "preview.yml", "pages.yml"):
+            with self.subTest(name):
+                other = self.text(name)
+                self.assertNotIn("actions/cache", other)
+                self.assertNotRegex(other, r"\n\s+cache(-provider)?: ")
 
     def test_only_a_run_on_main_saves_a_gradle_cache(self):
         """#194: setup-gradle caches nothing itself, and each save step runs on main only, under the key it restored."""

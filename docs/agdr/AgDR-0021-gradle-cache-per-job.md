@@ -25,21 +25,21 @@
 - Option (c). `setup-gradle` and `dependency-submission` keep the wrapper check and cache nothing.
 - The key is `gradle-<job>-<os>-<arch>-<hash of **/*.gradle* and **/gradle-wrapper.properties>`, and the fallback key is `gradle-<job>-<os>-<arch>-`. The jobs are `android-ci`, `codeql` and `dependency-graph`.
 - The save step runs only on `refs/heads/main`, only when the restore found no exact match, and only when the job succeeded. It saves under the key that the restore step computed before the build.
-- The signed build has a restore step and no save step. It restores the `android-ci` entry.
+- A signed build (a release or a preview) restores no cache and saves none: it resolves every dependency fresh, so nothing from an earlier run reaches a signed APK. It runs the Gradle step again, at most three times with a wait, when the log shows a 429 from Maven Central. The unsigned dry run may restore the `android-ci` entry.
 
 ## Consequences
 
 - A second run on `main` with the same Gradle files restores the full entry of its job.
 - A pull request that changes a Gradle file restores the newest `main` entry of the job, and Gradle downloads only the difference. Pull requests save nothing.
-- A preview reads the entries of `main`. A release runs on a tag, where no run saves, so it also reads only the entries of `main`. This replaces "the release workflow must not restore a cache" in AgDR-0001, which the read-only cache of #20 and AgDR-0009 had already relaxed.
+- The signed path keeps the rule of AgDR-0001 that the release workflow restores no cache, and now applies it to previews too. A workflow test fails when the signed path restores or saves a cache.
 - A failed build saves nothing, so a run that stopped on a 429 cannot store a partial entry under the exact key.
 - An entry restored through the fallback key carries old artifacts into the next entry. Gradle removes unused files from its cache after 30 days.
 - Each change to a Gradle file on `main` adds up to three entries of about 450 MB. GitHub removes entries that no run used for 7 days, and removes the oldest when the repository is above 10 GB.
-- The signed build uses the app build's entry. The release build also resolves the lint tool, which the debug build does not use, so a release or preview still downloads those files.
+- A signed build downloads all its dependencies on each run, so it takes longer and can still meet a 429. The retry covers a short 429 burst; a longer one fails the run, which is then started again by hand.
 - The old `setup-java-…` entries are no longer read. GitHub removes them after 7 days.
 
 ## Artifacts
 
 - Issue #194 and its pull request
 - `.github/workflows/android-ci.yml`, `codeql.yml`, `dependency-review.yml`, `build-apk.yml`
-- `.github/scripts/tests/test_release.py` (`test_only_a_run_on_main_saves_a_gradle_cache`)
+- `.github/scripts/tests/test_release.py` (`test_only_a_run_on_main_saves_a_gradle_cache`, `test_the_signing_path_never_restores_or_saves_a_cache`)

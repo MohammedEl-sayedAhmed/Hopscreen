@@ -113,12 +113,11 @@ jobs:
           HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
         run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
 
-      # The job that holds the signing key never writes the cache (AgDR-0001): it has a restore step and no save
-      # step. It restores the entry of the app build (android-ci.yml), which only a run on main saves (#194). A
-      # preview runs on main and reads the entries of main. A release runs on a tag, where no run saves, so it
-      # also reads the entries of main. setup-gradle leaves the cache to the restore step (external).
-      - name: Restore the Gradle cache
-        id: gradle-cache
+      # A signed build (a release or a preview) uses no cache: it resolves every dependency fresh, so nothing that an
+      # earlier run left in a cache can reach a signed APK (#194). The unsigned dry run may restore the entry of the
+      # app build (android-ci.yml), which only a run on main saves. This job never saves a cache.
+      - name: Restore the Gradle cache (unsigned dry run only)
+        if: ${{ !inputs.sign }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -149,7 +148,20 @@ jobs:
           if [ -n "$key" ]; then
             args+=("-PusageKeyGithub=$key")
           fi
-          ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon
+          # Without a cache, Maven Central can answer 429 (Too Many Requests). Then wait and run again, at most
+          # three times. Files that an earlier attempt downloaded stay in ~/.gradle. Any other failure stops at once.
+          for attempt in 1 2 3; do
+            if ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon 2>&1 \
+                | tee "$RUNNER_TEMP/gradle.log"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -q "Received status code 429" "$RUNNER_TEMP/gradle.log"; then
+              echo "::warning::Maven Central answered 429 (attempt $attempt of 3). Trying again in $((attempt * 90)) s."
+              sleep $((attempt * 90))
+            else
+              exit 1
+            fi
+          done
 
       # A key that is missing or not an EU key leaves the APK without usage counts (the build turns it into "").
       - name: Check the usage key in the APK
@@ -205,7 +217,7 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Delete the keystore and its properties
-        if: always()
+        if: ${{ !inputs.sign }}
         run: rm -f "$KEYSTORE" keystore.properties
 
       - name: Upload the release files
