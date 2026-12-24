@@ -101,6 +101,8 @@
     <string name="fgs_connecting_named">جارٍ الاتصال بـ &#8296;%1$s&#8297;…</string>
     <string name="fgs_connected_named">متصل بـ &#8296;%1$s&#8297;</string>
     <string name="wireless_open_to_reconnect">افتح &#8296;Hopscreen&#8297; لإعادة الاتصال بـ &#8296;%1$s&#8297;</string>
+    <string name="replug_title">وصّل الكابل مرة أخرى</string>
+    <string name="replug_text">توقفت السيارة عن الرد. افصل الكابل من الهاتف، ثم وصّله مرة أخرى.</string>
     <string name="ring_searching">جارٍ البحث</string>
     <string name="ring_waiting">بانتظار السيارة</string>
     <string name="ring_connecting">جارٍ الاتصال</string>

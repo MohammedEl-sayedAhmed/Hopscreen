@@ -19,8 +19,10 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.MainActivity
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
@@ -80,6 +82,12 @@ class UsbLinkForegroundService : Service() {
 
     private val wirelessLog by lazy { DiagnosticLogger(this, "wireless") }
     private val phoneLog by lazy { DiagnosticLogger(this, "phone") }
+    private val serviceLog by lazy { DiagnosticLogger(this, "service") }
+
+    // #158: a cable start that came late after the plug-in, and the notice that asks for a new plug-in.
+    private var lateCableStart = false
+    @Volatile private var carShowedPicture = false
+    private var replugAsked = false
     private var wirelessLink: WirelessLink? = null
     private var wirelessTarget: RememberedCar? = null
     private var connectingTo: String? = null
@@ -90,6 +98,11 @@ class UsbLinkForegroundService : Service() {
 
     private val stateListener: (ConnectionSnapshot) -> Unit = {
         updateNotification(it)
+        // The car shows the picture: the link works, so a re-plug notice is wrong now.
+        if (it.carShowsPicture && !carShowedPicture) {
+            carShowedPicture = true
+            handler.post { cancelReplug() }
+        }
         // A reconnect that streams again refills the budget; a dead link never streams, so it still gives up.
         if (it.phase == ConnectionPhase.STREAMING && it.link == CarLink.WIRELESS && it.wireless != WirelessPhase.IDLE) {
             handler.post { onWirelessStreaming() }
@@ -107,6 +120,8 @@ class UsbLinkForegroundService : Service() {
     private val detachReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Log.i(TAG, "USB_ACCESSORY_DETACHED -- stopping in 30s unless reattached")
+            // The driver pulled the cable, as the re-plug notice asks.
+            cancelReplug()
             detachStopRunnable?.let { handler.removeCallbacks(it) }
             val runnable = Runnable {
                 Log.i(TAG, "detachStopRunnable: still unplugged after 30s, stopping")
@@ -157,6 +172,7 @@ class UsbLinkForegroundService : Service() {
             ACTION_START_SESSION -> {
                 // A replug while this service still holds a cable is the same drive, not a fresh connection.
                 val fresh = pendingAccessory == null
+                noteCableStart(intent)
                 handleStart(intent) { accessory -> beginSession(accessory, fresh) }
             }
             ACTION_START_WIRELESS -> {
@@ -255,6 +271,9 @@ class UsbLinkForegroundService : Service() {
                 // A replaced session's end must not stop the service under the new one.
                 if (session !== s) return@post
                 session = null
+                if (!stopping && ReplugNotice.shouldAsk(lateCableStart, isTransportIoFailure(reason), carShowedPicture, replugAsked)) {
+                    notifyReplug(reason)
+                }
                 if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
                     scheduleTransportReconnect()
                 } else {
@@ -575,6 +594,48 @@ class UsbLinkForegroundService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).notify(OPEN_TO_RECONNECT_ID, n) }
     }
 
+    /**
+     * Notes how long after the plug-in this cable start came (#158). The attach screen puts the plug-in time
+     * in the intent. A start that Android refused and made again later carries the same time, so it shows as late.
+     */
+    private fun noteCableStart(intent: Intent) {
+        val attachedAt = intent.getLongExtra(EXTRA_ATTACHED_AT, 0L)
+        val delayMs = if (attachedAt > 0) SystemClock.elapsedRealtime() - attachedAt else -1L
+        lateCableStart = ReplugNotice.isLateStart(delayMs)
+        carShowedPicture = false
+        cancelReplug()
+        if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (lateCableStart) " (late)" else ""}")
+    }
+
+    /** Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158). */
+    private fun notifyReplug(reason: String) {
+        replugAsked = true
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            serviceLog.log("re-plug notice not shown: notifications are off (session ended: $reason)")
+            return
+        }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val text = getString(R.string.replug_text)
+        val n = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_hopscreen)
+            .setContentTitle(getString(R.string.replug_title))
+            .setSubText(getString(R.string.made_by))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        val posted = runCatching { getSystemService(NotificationManager::class.java).notify(REPLUG_ID, n) }
+        serviceLog.log(if (posted.isSuccess) "re-plug notice shown: the car stopped answering after a late start (session ended: $reason)"
+            else "re-plug notice not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}")
+    }
+
+    private fun cancelReplug() {
+        if (!replugAsked) return
+        replugAsked = false
+        runCatching { getSystemService(NotificationManager::class.java).cancel(REPLUG_ID) }
+    }
+
     /** Transport-level read/write failure, as opposed to a clean close or a real unplug. */
     private fun isTransportIoFailure(reason: String): Boolean =
         reason.contains("read failed", ignoreCase = true) || reason.contains("write failed", ignoreCase = true) ||
@@ -617,6 +678,7 @@ class UsbLinkForegroundService : Service() {
     private fun cleanUp() {
         // A stopping service must not be put back in the foreground for the microphone.
         micRetry.clear()
+        cancelReplug()
         transportReconnectRunnable?.let { handler.removeCallbacks(it) }
         transportReconnectRunnable = null
         closeWireless(disconnect = true)
@@ -716,6 +778,7 @@ class UsbLinkForegroundService : Service() {
         /** QDLink ignores a cable session within 6 s of the last one (Shams-eldin's Emgrand Auto, from QDLink's code). */
         private val QD_RECONNECT_DELAYS_MS = longArrayOf(6_000, 6_000, 10_000, 30_000, 60_000)
         private const val OPEN_TO_RECONNECT_ID = 4
+        private const val REPLUG_ID = 5
         private const val SEARCH_TIMEOUT_MS = 30_000L
         private const val CONNECT_TIMEOUT_MS = 30_000L
         private const val RECONNECT_WINDOW_MS = 120_000L
@@ -725,6 +788,8 @@ class UsbLinkForegroundService : Service() {
         const val ACTION_START_ADB_PROBE = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_ADB_PROBE"
         const val ACTION_STOP = "io.github.mohammedelsayedahmed.hopscreen.service.action.STOP"
         const val ACTION_START_SESSION = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SESSION"
+        /** The plug-in time of a cable start, in [SystemClock.elapsedRealtime] milliseconds (#158). */
+        const val EXTRA_ATTACHED_AT = "attached_at"
         /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
         internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
             snapshot.phase == ConnectionPhase.ERROR && previous != ConnectionPhase.ERROR && snapshot.link != CarLink.WIRELESS
