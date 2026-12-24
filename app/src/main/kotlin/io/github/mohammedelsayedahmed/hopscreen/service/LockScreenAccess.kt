@@ -2,11 +2,8 @@ package io.github.mohammedelsayedahmed.hopscreen.service
 
 import android.app.AppOpsManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Process
-import android.provider.Settings
 import java.util.Locale
 
 /**
@@ -52,13 +49,4 @@ internal object LockScreenAccess {
         return AppOpsManager::class.java.getMethod("checkOpNoThrow", int, int, String::class.java)
             .invoke(context.getSystemService(AppOpsManager::class.java), op, Process.myUid(), context.packageName) as Int
     }
-
-    /**
-     * Opens the page with the switch: Xiaomi's permission page of this app, or Android's app details page
-     * when the phone does not have it. Returns false when neither opens.
-     */
-    fun openSettings(context: Context): Boolean = listOf(
-        Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", context.packageName),
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-    ).any { page -> runCatching { context.startActivity(page) }.isSuccess }
 }

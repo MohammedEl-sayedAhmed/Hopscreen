@@ -38,7 +38,7 @@ The microphone type of the service has a stricter rule than the start. Android g
 
 Xiaomi phones have a switch of their own for each app, "Show on Lock screen" (app-op 10020). On a test phone with MIUI 14 (Android 12) it was off for a new install of this app. Its state on a HyperOS phone with Android 17 is not known.
 
-From the platform source only, not shown by a test yet: a new activity gets the 10 s, and `onNewIntent` to a running activity does not. See "Tests on the emulator".
+These rules come from reading the platform source. One test agrees with the rule for a new activity: with the same delay of 7 s, Android took the start from the new activity and refused it from `onNewIntent` ("Tests on the emulator").
 
 So the refusal is a race: during the attach, the app counts as in front for a short time, until the system moves it behind the keyguard. In 3 of 24 locked plug-ins the start came after that. The attach went to the running `MainActivity`, so the grace period of a new activity did not help.
 
@@ -71,24 +71,25 @@ So the refusal is a race: during the attach, the app counts as in front for a sh
 - A plug-in that Android refuses on a locked phone starts in under a second on the emulator (Android 16). This is not tested on a locked phone yet. Android 10 and 11 never refuse it, so nothing changes there.
 - A plug-in that Android takes at once looks the same as before: Home comes to the front, behind the lock screen when the phone is locked.
 - On a refused plug-in, the lock screen hides for a moment and the wallpaper shows. If the screen was off, it turns on.
-- If the phone ignores the request to show over the lock screen, the app works as after #145, and the notice tells the driver to re-plug when the late start fails. On a Xiaomi phone this is the expected case until the user turns the switch on.
+- If the phone ignores the request to show over the lock screen, the app works as after #145: the start is made at the unlock. Home does not always open then, but the session runs. If the late start fails, the notice tells the driver to re-plug. On a Xiaomi phone this is the expected case until the user turns the switch on.
 - `MainActivity` does not handle a plug-in any more. So a restored Home never starts a car session, with or without a cable. If Android kills the app during a drive, the session starts again at the next plug-in.
 - The car's time limit is still not known. The notice depends on the car's failure, not on a guess of the limit.
 - The re-plug notice does not pop up. A heads-up notice needs a channel of high importance: a new setting that the owner must approve.
 
 ## Tests on the emulator
 
-Android 16, with a PIN and a made-up accessory. "Stopped for N s" means that the app process was stopped for N s after the plug-in event, to make Android refuse the start.
+Android 16, with a PIN and a made-up accessory. The 6 s, 8 s and 13 s cases and the saved plug-in screen ran before the wait of decision 5 was added. "Stopped for N s" means that the app process was stopped for N s after the plug-in event, to make Android refuse the start.
 
 | Case | Result |
 |---|---|
 | Locked, start at once | Taken 20 to 45 ms after the plug-in, with the microphone type. |
 | Locked, stopped for 13 s, screen on or off | Refused, then taken 14 to 44 ms after the screen asked to show over the lock screen, with the microphone type. The lock screen, the wallpaper and the lock screen again: no app screen shows. |
 | Locked, stopped for 6 s or 8 s | Taken in the new app and in the old app. So these cases do not show that the new activity helps. The likely cause: Android still counted the screen of the stopped process. |
+| Locked, the running app waits 7 s before the start, once each | The new app: taken, with the microphone type. The old app: refused. This is the fair comparison. |
+| The app does not ask to show over the lock screen (test build, as on a phone that ignores the request), Home pressed before the lock | Refused for 3 s. One start, made at the unlock. Home did not open: 0.5 s after the start the phone still counted as locked, so the launcher stayed in front. |
+| The same test build, the cable goes out while the screen waits, then a new plug-in | The screen was closed 3 s after the unplug. The new plug-in made one start at once. |
 | App killed under a saved plug-in screen, then opened with no cable | New app: no service and no error. Old app: a session with no car, and an error. |
 | The same, then a new plug-in | New app: one start. Old app: two starts. |
-
-Not done yet: the same delay inside a running app, in the old and the new app. Only that comparison can show that the launch of a new activity helps.
 
 ## Open items that need a phone or a car
 
