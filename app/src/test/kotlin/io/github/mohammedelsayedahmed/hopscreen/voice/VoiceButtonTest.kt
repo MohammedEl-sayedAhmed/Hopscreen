@@ -17,6 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.MockedConstruction
 import org.mockito.Mockito
+import kotlin.io.path.createTempDirectory
 
 /** [VoiceButton] on a made-up phone that keeps and drops the saved choice as Android does (#141, AgDR-0023). */
 class VoiceButtonTest {
@@ -161,6 +162,7 @@ class VoiceButtonTest {
 
         val context: Context = FakeSharedPreferences().context().also {
             Mockito.`when`(it.applicationContext).thenReturn(it)
+            Mockito.`when`(it.getExternalFilesDir(null)).thenReturn(createTempDirectory().toFile())
             Mockito.`when`(it.packageName).thenReturn(OWN)
             Mockito.`when`(it.packageManager).thenReturn(packages)
         }
