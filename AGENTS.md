@@ -47,6 +47,7 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   wireless/                Wi-Fi Direct discovery and the hello on TCP 10930
   video/                   virtual display, car-screen presentations, H.264 encoder
   service/                 foreground service that holds the link
+  voice/                   the car's voice button: answers ACTION_VOICE_COMMAND, off by default (AgDR-0023)
   settings/  ui/           preferences and Compose screens
   diagnostics/             log file, developer tools
   usage/                   anonymous usage counts (AgDR-0019): event tables, checked(), usage.json, sender, job 3602 (notice: ui/UsageNotice.kt)
