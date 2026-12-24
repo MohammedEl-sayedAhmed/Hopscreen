@@ -16,6 +16,7 @@ This guide shows how to install Hopscreen, set it up and use it in your car.
 - [Connect without a cable](#connect-without-a-cable)
 - [Open the car's phone-link app](#open-the-cars-phone-link-app)
 - [Every drive](#every-drive)
+- [Use the voice button on the wheel](#use-the-voice-button-on-the-wheel)
 - [The Home screen](#the-home-screen)
 - [Settings](#settings)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -193,6 +194,52 @@ Hopscreen changes to the cable, and Android Auto does not restart.
 Use only one app that connects your phone to the car's screen.
 See [Two apps answer the same car](#two-apps-answer-the-same-car).
 
+## Use the voice button on the wheel
+
+This needs Hopscreen 1.2.0 or later.
+
+1. Press the voice button on the wheel. Android Auto's assistant opens on the car screen.
+2. Say what you want, for example "Call Sara" or "Navigate home".
+
+This also works when the phone is locked.
+
+The phone must be on the car's Bluetooth, and the car must send the button over Bluetooth.
+Not every car does that.
+
+When Hopscreen is not connected to the car, the button works as before.
+
+### Turn on the voice button
+
+1. In Hopscreen, open **Settings**, then **Advanced**, then **Sound and mic**.
+2. Turn on **Voice button opens Android Auto**.
+3. If Hopscreen says "Choose Hopscreen, then Always", tap **Choose**.
+4. In the phone's list, choose **Hopscreen**, then **Always**.
+
+You do this one time.
+
+### Calls with a locked phone
+
+Gemini makes a call from a locked phone only when you allow it.
+
+1. Open the **Gemini** app on your phone.
+2. Tap **Menu**, then your profile picture, then **Settings**.
+3. Tap **Gemini on lock screen**.
+4. Turn on **Use Gemini without unlocking**.
+5. Turn on **Make calls and send messages without unlocking**.
+
+These steps come from Google's help page. We did not test them.
+The names can be different on your phone.
+
+### The voice button on a Xiaomi phone
+
+Xiaomi, Redmi and POCO phones have a switch for screens over the lock screen.
+It is off for a new app.
+Without it, the assistant can open and hear nothing when the phone is locked.
+
+1. Open the page of Hopscreen in the phone's settings.
+2. Tap **Other permissions**.
+3. Turn on **Show on Lock screen**.
+
 ## The Home screen
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/home-ready-en-dark.webp"><img src="assets/home-ready-en-light.webp" alt="Home screen: Ready to drive. Plug into the car, or go wireless. Chips: Server, Link, Car. Button: Connect without a cable." width="216" height="480"></picture>
@@ -245,6 +292,7 @@ The settings in **Advanced**:
 | | **Car screen shape** | **Auto**, **Wide** or **Tall**. Change it only if it is wrong. |
 | | **Car profiles** | Saves these settings and loads them again, for each car. |
 | **Sound and mic** | **Mic and speaker** | **Phone's own Bluetooth** is the setting at first. **Bluetooth if connected** uses a connected Bluetooth device. **Phone speaker and mic** always uses the phone. |
+| | **Voice button opens Android Auto** | Off at first. The voice button on the wheel opens the assistant on the car screen. See [Use the voice button on the wheel](#use-the-voice-button-on-the-wheel). |
 | **Updates** | **Check automatically** | Checks once a day and when the app opens. Downloads on Wi-Fi. Tells you only when a newer version is ready. |
 | | **Update channel** | **Stable** offers tested releases only. **Preview** also offers the newest preview, which can have bugs. |
 | | **Check now** | Looks for a newer version now. |
@@ -342,6 +390,18 @@ To pick a different car, tap **Choose another car**.
 1. Make sure that the phone is paired with the car over Bluetooth.
 2. Open **Settings**, then **Advanced**, then **Sound and mic**.
 3. Choose **Phone's own Bluetooth**.
+
+### The voice button opens the assistant on the phone, or does nothing
+
+1. Make sure that the phone is on the car's Bluetooth.
+2. If the car screen says "Android Auto is closed", tap **Open Android Auto** there.
+3. In Hopscreen, open **Settings**, then **Advanced**, then **Sound and mic**.
+4. Make sure that **Voice button opens Android Auto** is on.
+5. If Hopscreen asks you to choose, choose **Hopscreen**, then **Always**. The phone can forget your choice when you install another voice app.
+
+Did Hopscreen turn the setting off again?
+Then the phone did not save your choice.
+If the phone's list has no **Always**, the voice button cannot work on this phone.
 
 ### Start again
 
