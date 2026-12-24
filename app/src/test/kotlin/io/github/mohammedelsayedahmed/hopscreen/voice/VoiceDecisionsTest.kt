@@ -75,6 +75,13 @@ class VoiceDecisionsTest {
     }
 
     @Test
+    fun `turned on during a drive, it answers only after a look`() {
+        val on = VoiceSwitch().connected().turnedOn()
+        assertFalse(on.answers(true))
+        assertTrue(on.looked(VoiceSetup.READY).answers(true))
+    }
+
+    @Test
     fun `at the start of the process it does not answer`() {
         assertFalse(VoiceSwitch().answers(true))
         assertFalse(VoiceSwitch().answers(false))

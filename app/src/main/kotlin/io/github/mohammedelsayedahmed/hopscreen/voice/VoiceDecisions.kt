@@ -50,7 +50,7 @@ internal enum class PressPlan {
 internal data class VoiceSwitch(
     /** Android Auto connected in this car link, and the link has not ended. A gap inside the link does not count. */
     val session: Boolean = false,
-    /** Another app or the chooser won the request in this car link. */
+    /** In this car link, another app or the chooser won the request, or nobody looked yet who wins. */
     val lost: Boolean = false,
     /** The setting's screen shows the step in Android's chooser. */
     val setup: Boolean = false,
@@ -60,6 +60,9 @@ internal data class VoiceSwitch(
     fun connected() = copy(session = true, lost = false)
 
     fun linkEnded() = copy(session = false, lost = false)
+
+    /** Not before a look says that Hopscreen wins: another app can be the saved choice. */
+    fun turnedOn() = copy(lost = true)
 
     fun looked(result: VoiceSetup) = copy(setup = result == VoiceSetup.CHOOSE, lost = result != VoiceSetup.READY)
 }

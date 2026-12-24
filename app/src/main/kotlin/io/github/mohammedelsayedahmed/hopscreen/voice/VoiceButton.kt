@@ -30,9 +30,9 @@ internal object VoiceButton {
     fun processStarted(context: Context) = guarded(context) { apply(context, "process start") }
 
     /**
-     * Android Auto connected in the car link [owner]. A reconnect inside the link changes nothing, unless a
-     * press in the gap turned the activity off. [linkUp] is asked under the lock, so a late call for a link
-     * that ended does nothing.
+     * Android Auto connected in the car link [owner], or opened the channel for keys. After the first call for
+     * a link, a call changes nothing, unless a press without a session turned the activity off.
+     * [linkUp] is asked under the lock, so a late call for a link that ended does nothing.
      */
     fun connected(context: Context, owner: Any, linkUp: () -> Boolean) = guarded(context) {
         if (!linkUp()) return@guarded
@@ -60,12 +60,12 @@ internal object VoiceButton {
         set(context, false, "press without a session")
     }
 
-    /** The user moved the switch of the setting. [look] then says what is left to do. */
+    /** The user moved the switch of the setting. [look] must come next: it says who wins and what is left to do. */
     @Synchronized
     fun turn(context: Context, on: Boolean) {
         choseHopscreen = false
         AppSettings.setWheelVoiceButton(context, on)
-        if (!on) switch = switch.copy(setup = false)
+        switch = if (on) switch.turnedOn() else switch.copy(setup = false)
         apply(context, "setting on=$on")
     }
 
@@ -78,6 +78,8 @@ internal object VoiceButton {
         if (!AppSettings.wheelVoiceButton(context)) return VoiceSetup.OFF to VoiceWinner.None
         val winner = winnerWhenOn(context, "setting check")
         val result = VoiceDecisions.setup(winner, choseHopscreen)
+        // The mark is for one look: a choice that is lost later is a new step, not a failed one.
+        choseHopscreen = false
         switch = switch.looked(result)
         // A chooser at each press is worse than no setting.
         if (result == VoiceSetup.STILL_ASKS) turn(context, false) else apply(context, "setting check done")
