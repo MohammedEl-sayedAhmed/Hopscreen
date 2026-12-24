@@ -55,6 +55,19 @@ If the phone's assistant starts again in the 400 ms, the old start is closed wit
 
 The rules are in `LockedAssistantRules`, which has no clock and no Android types.
 
+## Phone test
+
+One Xiaomi phone with Android 12 (MIUI 14) and a pattern lock, build 49206b7, a car simulator on the USB port and a real Android Auto session. This Android has no mode for the assistant, so the debug trigger played its start and end. Nobody touched the phone.
+
+| Case | Result |
+|---|---|
+| Locked, the assistant ran 2.0 s | The voice key went out. Android Auto asked for the microphone 0.47 s later, and Android never silenced it. |
+| Locked, the assistant ran 5.0 s | "nothing sent, it did not stop early" |
+| Locked, again soon after the first case | "nothing sent, Android Auto used the microphone 19316 ms before the start" |
+| Unlocked | "nothing sent, the phone is not locked" |
+
+Not tested yet: a real "Hey Google" that stops by itself, and a real car. So the test does not show that the window of a real assistant is gone after 400 ms.
+
 ## Consequences
 
 - **The worst case of a wrong trigger:** Android Auto's assistant opens on the car screen with nobody asking. It pauses the music, listens for a few seconds, and can react to what people in the car say. That can include a call or a message, if the talk sounds like such a request. The 10 s rule stops a quick repeat.
