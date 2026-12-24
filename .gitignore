@@ -30,6 +30,8 @@ keystore.properties
 *.pcap
 *.pcapng
 usbmon-*.log
+# video that the fake car saved: it can show the map and the position of the phone
+*.h264
 .claude/
 
 # raw device logcat dumps (contain car/device IDs)
