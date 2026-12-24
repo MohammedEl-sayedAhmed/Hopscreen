@@ -60,14 +60,16 @@ The rules are in `LockedAssistantRules`, which has no clock and no Android types
 - **The worst case of a wrong trigger:** Android Auto's assistant opens on the car screen with nobody asking. It pauses the music, listens for a few seconds, and can react to what people in the car say. That can include a call or a message, if the talk sounds like such a request. The 10 s rule stops a quick repeat.
 - **The most likely wrong trigger:** the phone's own assistant does a short request on the locked phone in less than 4 s, and stops as it should. The logs hold no such case. Its sign is the same as the sign of the failure.
 - The driver must say the request again after the tone. Hopscreen cannot pass on the first words.
-- A failure less than 30 s after a real use of Android Auto's assistant gets no key. The driver can say "Hey Google" again.
+- A failed try inside the 30 s of rule 4 is not rescued. The driver can say "Hey Google" again after that time.
 - A car without QDLink counts as showing the picture only after the first touch. Before it, no key goes out.
-- When the link service started on a locked phone, Android gives it no microphone until the phone is unlocked with Hopscreen in front. The key opens the assistant there, but the assistant hears nothing. This record does not change that.
+- A link service without a microphone still gets the key. The assistant then opens and hears nothing. Since AgDR-0022, a start on a locked phone normally has the microphone.
+- The wheel button (AgDR-0023) sends its key through the same `AaSessionProbe.sendKey`, so rule 7 counts it.
+- When Hopscreen passes a wheel press on to the phone's assistant, no Android Auto session can take a key. Then rule 6 fails too: no picture on the car means no key.
 - An unlocked phone behaves as before. It only gets the log line.
 
 ## Artifacts
 
-- Issues #204 and #141
+- Issues #204, #141 and #158
 - `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistant.kt`
 - `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistantRulesTest.kt`
 - `app/src/debug/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistantReceiver.kt`: a debug-only trigger from adb
