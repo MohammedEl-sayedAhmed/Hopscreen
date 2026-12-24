@@ -194,6 +194,24 @@ class Report(unittest.TestCase):
         self.assertIn("first video frame      none", text)
         self.assertIn("phone to car           nothing", text)
         self.assertIn("frames per second      0.0", text)
+        self.assertIn("last picture           none", text)
+
+    def test_the_last_picture_shows_a_video_that_stopped_for_good(self):
+        # The frame rate and the longest gap come from the pictures that came. They cannot show that no more came.
+        _, stats = drive(Scenario(duration=30), fps=30, pause_before={300: 100.0})
+        text = render(stats, "normal")
+
+        self.assertEqual(299, stats.pictures)
+        self.assertLess(stats.longest_gap, 0.04)
+        self.assertGreater(stats.from_phone["HEARTBEAT"], 9)
+        self.assertAlmostEqual(19.71, stats.no_picture_at_end(), places=2)
+        self.assertRegex(text, r"last picture           10\.2\d\d s, 19\.7\d\d s before the end")
+
+    def test_the_last_picture_counts_to_the_stop_of_a_car_that_stops_reading(self):
+        _, stats = drive(Scenario(name="stops-reading", duration=20, stop_reading_after=5.0))
+
+        self.assertLess(stats.no_picture_at_end(), 0.04)
+        self.assertRegex(render(stats, "stops-reading"), r"last picture           5\.3\d\d s, 0\.0\d\d s before the car stopped reading")
 
 
 class SavedVideo(unittest.TestCase):
@@ -297,6 +315,14 @@ class LateAnswer(unittest.TestCase):
         _, stats = drive(Scenario(name="late-answer", duration=10, late_limit=0.0))
 
         self.assertEqual(3, stats.pictures)
+
+    def test_a_late_car_never_asks_for_a_key_frame_when_the_pictures_come_slowly(self):
+        # A cold encoder sends its first pictures slowly. The recorded car sent 4 messages and showed no picture.
+        phone, stats = drive(Scenario(name="late-answer", duration=10, late_limit=0.0), fps=5)
+
+        self.assertEqual(3, stats.pictures)
+        self.assertGreater(stats.rel(stats.last_picture) - stats.rel(stats.first_picture), 0.3)
+        self.assertEqual(["CAR_INFO", "VIDEO_SUP_REQ", "VIDEO_ARGS", "VIDEO_CTRL"], names(phone))
 
 
 class Touch(unittest.TestCase):

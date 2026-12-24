@@ -185,7 +185,10 @@ class Handle:
             raise PipeGone(self._name(rc))
 
     def reset(self):
-        """A USB port reset. Returns False when the device did not come back as the same device."""
+        """A USB port reset. Returns False when the device did not come back as the same device.
+        A closed handle makes no call: libusb ends the process when it gets no handle."""
+        if self._handle is None:
+            return False
         return self._lib.libusb_reset_device(self._handle) == 0
 
     def close(self):
@@ -309,9 +312,12 @@ class Link:
 
     def cut(self, settle=4.0, clock=time.monotonic, sleep=time.sleep):
         """Resets the USB port and closes the link. Returns what the phone did: "normal" when it left
-        accessory mode, "accessory" when it stayed in it, "gone" when it did not come back in time."""
-        self.handle.reset()
-        self.handle.close()
+        accessory mode, "accessory" when it stayed in it, "gone" when it did not come back in time.
+        The link is closed from the reset on, also when the user stops the wait: do not cut it again."""
+        try:
+            self.handle.reset()
+        finally:
+            self.handle.close()
         deadline = clock() + settle
         state = "gone"
         while clock() < deadline:

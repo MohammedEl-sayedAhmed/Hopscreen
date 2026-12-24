@@ -1,10 +1,13 @@
 """Tests of the USB side of the fake car with no USB device: the AOA requests against a made-up device,
-the endpoints from a made-up descriptor, and the device list from a made-up sysfs tree."""
+the endpoints from a made-up descriptor, the device list from a made-up sysfs tree, and the calls of an
+open link against a made-up libusb."""
 import struct
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_phone import Clock  # noqa: E402
@@ -239,6 +242,66 @@ class Pipe(unittest.TestCase):
         usb.AccessoryPipe(handle, 0x81, 0x01, 512).write(b"car", 0.25)
 
         self.assertEqual([("write", 0x01, b"car", 0.25)], handle.calls)
+
+
+class FakeLibusb:
+    """Stands in for libusb-1.0: it keeps the name of each call and answers 0, which means no error."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        return lambda *args: self.calls.append(name.removeprefix("libusb_")) or 0
+
+
+class DescriptorHandle(usb.Handle):
+    """A real Handle on the made-up libusb. Its control transfers answer with a made-up configuration descriptor."""
+
+    def control(self, request_type, request, value, index, data, timeout=1.0):
+        return config(interface(0, [(0x81, 2, 512), (0x01, 2, 512)]))[:data]
+
+
+ACCESSORY = usb.SysDevice("3-2", 3, 15, 0x18D1, 0x2D01, "TESTPHONE01", True)
+PHONE = usb.SysDevice("3-2", 3, 16, 0x0FFF, 0x4EE7, "TESTPHONE01", True)
+
+
+class OpenLink(unittest.TestCase):
+    def setUp(self):
+        self.lib = FakeLibusb()
+        self.clock = Clock()
+
+    def link(self):
+        handle = usb.Handle(self.lib, 1)
+        handle.claim(0)
+        return usb.Link(None, ACCESSORY, handle, None, None, None)
+
+    def cut(self, link, devices, sleep=None):
+        with mock.patch.object(usb, "sysfs_devices", lambda: devices):
+            return link.cut(clock=self.clock, sleep=sleep or self.clock.sleep)
+
+    def test_connect_claims_the_interface_of_a_phone_that_is_an_accessory_already(self):
+        opener = types.SimpleNamespace(open_or_fail=lambda device, clock, sleep: DescriptorHandle(self.lib, 1))
+        with mock.patch.object(usb, "sysfs_devices", lambda: [ACCESSORY]):
+            link = usb.connect(opener, log=lambda text: None)
+
+        self.assertEqual(["claim_interface"], self.lib.calls)
+        self.assertEqual((ACCESSORY, None), (link.device, link.accessory_started))
+
+    def test_a_cut_resets_the_port_one_time_then_releases_and_closes(self):
+        self.assertEqual("normal", self.cut(self.link(), [PHONE]))
+        self.assertEqual(["claim_interface", "reset_device", "release_interface", "close"], self.lib.calls)
+
+    def test_a_cut_that_the_user_stops_leaves_a_closed_handle_that_makes_no_call(self):
+        link = self.link()
+        with self.assertRaises(KeyboardInterrupt):
+            self.cut(link, [], sleep=mock.Mock(side_effect=KeyboardInterrupt))
+        calls = list(self.lib.calls)
+
+        # libusb ends the process when it gets no handle, so a closed handle must not reach it.
+        self.assertFalse(link.handle.reset())
+        link.close()
+        self.assertEqual(["claim_interface", "reset_device", "release_interface", "close"], calls)
+        self.assertEqual(calls, self.lib.calls)
 
 
 if __name__ == "__main__":

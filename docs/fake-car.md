@@ -22,18 +22,18 @@ python3 tools/fake_car normal
 ```
 
 - With one phone on the laptop, the tool finds it: it takes the one USB device that has an `adb` interface.
-- With more phones, name one with `--serial <adb serial>` or `--usb <VID:PID>`.
+- With more phones, name one with `--serial <adb serial>` or `--usb <VID:PID>`. For `replug`, use `--serial`: after the reset, the phone can come back with another USB ID.
 - The first time, Android asks "Open Hopscreen to handle QDriveLink?". Tick "Always open Hopscreen when QDriveLink is connected" and tap OK. After that, a start needs no tap. The car waits for the phone during the question, so the first report shows a late first message.
 - Stop a run with Ctrl+C. The tool still prints the report and releases the USB device.
 
-At the end, the tool resets the USB port and says what the phone did. With `--stay`, the tool leaves the phone in accessory mode. The next run then starts with no AOA request.
+At the end, the tool resets the USB port and says what the phone did. With `--stay`, the tool leaves the phone in accessory mode. The next run then starts with no AOA request. The app's session of the run before can still be open then. The car sends no heartbeat before a new start, so the app can end that session and start a new one. In one run on the test phone, the phone stopped sending after 16 s and started again at 22 s.
 
 What a test phone with Android 12 did:
 
-- The reset ends accessory mode, as a pulled cable does. The app gets a read error in about 0.3 s, and Android reports the accessory as detached. The phone is back in its normal USB mode 1 to 2 s after the reset, and `adb` works again with no question on the phone.
+- The reset ends accessory mode, as a pulled cable does. The app gets an I/O error within 0.03 s and ends the session within 0.4 s. Android reports the accessory as detached after 0.4 to 0.8 s. The phone is back in its normal USB mode 1 to 2 s after the reset, and `adb` works again with no question on the phone.
 - The phone comes back in its default USB mode. A phone that was in file transfer mode before the run is not in it after the run.
 - `adb` works while the phone is in accessory mode (USB ID `18d1:2d01`). You can take screenshots and read the app's log during a session.
-- The tool finds the phone through its USB serial number, not through `adb`. So it can also start a session on a locked phone.
+- The tool reads the kernel's list of USB devices. It does not talk to `adb`. We have no run on a locked phone yet.
 
 `python3 tools/fake_car --help` lists the scenarios. `python3 tools/fake_car <scenario> --help` lists the options of one scenario.
 
@@ -46,7 +46,7 @@ What a test phone with Android 12 did:
 | `silent` | It reads, and it sends nothing. With `--after S`, it has a normal start and stops sending S seconds after the first picture. | The phone's watchdog for a car that never sends `CAR_INFO` (12 s), or for a car that goes silent (15 s). The report shows when the phone stops and when it starts again. |
 | `replug` | A normal session of 15 s (`--after`). Then the tool resets the USB port, waits 3 s (`--gap`), and starts accessory mode again. `--times N` makes N re-plugs. The reset ends accessory mode on the phone, as a pulled cable does. The 5 V line stays up. | The phone's path after a pulled cable and a new plug-in: the read error, the end of the session, the detach and the new start. The tool prints one report for each link, with the time to the first picture. |
 | `touch` | A normal session with a tap in the middle of the car screen and a drag from left to right. `--tap X,Y` and `--drag X1,Y1,X2,Y2` set other points. | The phone reads touch messages and passes them to the car screen. Check the result on the phone or in the app's log. |
-| `late-answer` | The case of ticket 158. When the phone's first message comes more than 10 s after the accessory start, the car answers the start, takes 3 pictures, and then stops reading and sending. With `--limit 0`, every start is late. | What the phone does when the car stops serving the link after a late start: the write watchdog and the restarts that get no answer. |
+| `late-answer` | The case of ticket 158. When the phone's first message comes more than 10 s after the accessory start, the car answers the start, takes 3 pictures, and then stops reading and sending. A late car never asks for a key frame. With `--limit 0`, every start is late. | What the phone does when the car stops serving the link after a late start: the write watchdog and the restarts that get no answer. |
 
 Options for every scenario:
 
@@ -60,6 +60,8 @@ Options for every scenario:
 | `--verbose` | Print every message with its JSON text. |
 | `--stay` | Leave the phone in accessory mode at the end. |
 | `--wait S` | How long the tool waits for the phone to come back as an accessory. The default is 10 s. |
+
+A time or a count must be a number that is 0 or more. The tool refuses any other value.
 
 ## The report
 
@@ -75,6 +77,7 @@ Fake car report: normal
   pictures               1043 (2 key frames)
   frames per second      57.1 (over 18.2 s of video)
   longest gap            0.102 s, after 9.371 s
+  last picture           19.988 s, 0.012 s before the end
   video bytes            4301220 (1.89 Mbit/s)
   USB bytes              5412864 read, 6144 written, 0 junk
   phone starts           1
@@ -90,9 +93,10 @@ Fake car report: normal
 The numbers in this example are made up.
 
 - **First phone message** is the time from the accessory start to the phone's AppStatus block. On the test phone it was about 1 s, and 2 s when the app was not running.
-- **First picture** is the first video frame of any content. The app first sends its own "Starting Android Auto" page. On the test phone that came 0.2 to 0.6 s after the first message, and the Android Auto screen 2 to 3 s later. The tool cannot tell the two apart. Look at the saved video.
+- **First picture** is the first video frame of any content. The app first sends its own "Starting Android Auto" page. On the test phone that came 0.2 to 0.6 s after the first message, and the Android Auto screen 3 to 4 s after that. The tool cannot tell the two apart. Look at the saved video.
 - **A picture** is one video frame with an access unit. The phone sends a config frame (SPS and PPS) before each one. The report counts the config frames apart.
 - **Frames per second** and **longest gap** come from the times at which the pictures reach the laptop. A pause before a new phone start is not a gap.
+- **Last picture** is the time of the last picture, and the time from it to the end of the run. When the car stops reading, the time counts to that stop. The frame rate and the longest gap come only from the pictures that came. A long time here shows a video that stopped and did not start again.
 - **Phone starts** counts the AppStatus blocks. A second start means that the phone closed its session and opened the link again.
 - **Writes not taken** counts car messages that the phone did not read in 0.25 s. This happens while the app has no open session.
 - **End** is the reason why the run of the car ended: the time was over, the USB link went away, or you stopped the tool. The car cannot see why the phone closed a session. The app's log has that reason.
@@ -106,6 +110,8 @@ ffmpeg -i /tmp/car.h264 -frames:v 1 /tmp/car.png
 ```
 
 The file is the raw H.264 stream in Annex-B form, as the car gets it. `ffprobe`, `ffmpeg` and `ffplay` read it.
+
+A saved video can show the map and the position of the phone. The output of `--verbose` has the brand and the model of the phone. Do not put them in the repo or in an issue. Git ignores `*.h264` files in this repo.
 
 ## What the fake car cannot prove
 

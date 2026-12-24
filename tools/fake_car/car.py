@@ -334,12 +334,14 @@ class FakeCar:
         if first_of_run:
             self._event(now, "first picture")
             self._plan_scenario(now)
-        if self._start_pictures == 1 and self.sc.page_opens is not None and not self._page_planned:
+        # A late car never shows the picture: the recorded one sent no KEY_FRAME_REQ and no BT_ADDR.
+        if self._start_pictures == 1 and not self.late and self.sc.page_opens is not None and not self._page_planned:
             self._page_planned = True
             self._after(now, KEY_FRAME_S if self._page_open or not self.sc.page_opens else self.sc.page_opens, self._open_page)
         if self.late and self._start_pictures == self.sc.late_pictures:
             self.reading = False
             self.sending = False
+            st.reading_stopped = now
             self._event(now, f"the car took {self.sc.late_pictures} pictures, then it stopped reading and sending")
 
     # --- the scenario ---
@@ -364,6 +366,7 @@ class FakeCar:
 
     def _stop_reading(self, now):
         self.reading = False
+        self.stats.reading_stopped = now
         self.sending = self.sending and self.sc.heartbeats_after_stop
         self._event(now, "the car stopped reading. " + ("It still sends heartbeats" if self.sending else "It sends nothing"))
 

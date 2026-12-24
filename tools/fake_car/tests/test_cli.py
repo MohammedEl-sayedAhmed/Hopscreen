@@ -97,6 +97,24 @@ class Scenarios(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=str(argv)), contextlib.redirect_stderr(io.StringIO()):
                 parse(*argv)
 
+    def test_a_time_or_a_count_that_is_no_finite_number_from_0_up_is_refused(self):
+        # float() takes "nan" and "inf". A run with such a duration never ends, and a wait with one has no limit.
+        for argv in (
+            ["normal", "--duration", "nan"], ["normal", "--duration", "inf"], ["normal", "--duration", "-1"],
+            ["normal", "--wait", "nan"], ["normal", "--wait", "-1"], ["normal", "--page", "nan"], ["normal", "--page", "-1"],
+            ["replug", "--times", "-1"], ["replug", "--times", "1.5"], ["replug", "--after", "nan"], ["replug", "--gap", "-1"],
+            ["silent", "--after", "inf"], ["stops-reading", "--after", "-2"], ["touch", "--touch-after", "nan"],
+            ["touch", "--tap", "nan,1"], ["touch", "--drag", "1,2,3,-4"], ["late-answer", "--limit", "-1"],
+        ):
+            with self.assertRaises(SystemExit, msg=str(argv)), contextlib.redirect_stderr(io.StringIO()):
+                parse(*argv)
+
+    def test_0_is_a_time_and_a_count(self):
+        args = parse("replug", "--duration", "0", "--wait", "0", "--after", "0", "--gap", "0", "--times", "0")
+
+        self.assertEqual((0.0, 0.0, 0.0, 0.0, 0), (args.duration, args.wait, args.after, args.gap, args.times))
+        self.assertEqual(0.0, parse("late-answer", "--limit", "0").limit)
+
 
 class Link:
     """A made-up link: the pipe is a made-up phone."""
@@ -109,6 +127,8 @@ class Link:
 
     def cut(self, clock=None, sleep=None):
         self.calls.append("cut")
+        if isinstance(self.after_cut, BaseException):
+            raise self.after_cut  # Ctrl+C in the wait for the phone: by then the real link is reset and closed
         return self.after_cut
 
     def close(self):
@@ -225,6 +245,27 @@ class Runs(unittest.TestCase):
         self.assertEqual(130, code)
         self.assertIn("  end                    stopped by the user, at 3.000 s", text)
         self.assertEqual(["cut"], link.calls)
+
+    def test_ctrl_c_in_the_cut_of_a_replug_gives_the_report_and_no_second_cut(self):
+        # A second cut would reset a closed USB handle, and libusb ends the process when it gets no handle.
+        for extra in ([], ["--stay"]):
+            self.links, self.lines = [], []
+            code, text = self.run_cli("replug", "--after", "3", "--times", "2", *extra, connect=self.connect(after_cut=KeyboardInterrupt()))
+
+            self.assertEqual(130, code, extra)
+            self.assertEqual([["cut"]], [link.calls for link in self.links], extra)
+            self.assertIn("Fake car report: replug, link 1 of 3\n", text)
+            self.assertIn("  after the reset, the user stopped the tool before the phone came back\n", text)
+            self.assertIn("  end                    replug: the tool cut the USB link with a port reset, at 3.000 s", text)
+            self.assertNotIn("end: USB port reset", text)
+
+    def test_ctrl_c_in_the_cut_at_the_end_of_a_run_exits_with_130_after_the_report(self):
+        code, text = self.run_cli("normal", "--duration", "3", connect=self.connect(after_cut=KeyboardInterrupt()))
+
+        self.assertEqual(130, code)
+        self.assertEqual([["cut"]], [link.calls for link in self.links])
+        self.assertIn("  end                    duration reached (3 s), at 3.000 s", text)
+        self.assertTrue(text.endswith("end: USB port reset, the user stopped the tool before the phone came back"))
 
     def test_the_other_scenarios_run_from_the_command_line(self):
         for argv, wanted in (

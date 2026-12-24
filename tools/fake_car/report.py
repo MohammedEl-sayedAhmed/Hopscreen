@@ -21,6 +21,8 @@ class Stats:
         self.longest_gap = 0.0
         self.longest_gap_at = None
         self.last_picture = None
+        self._gap_from = None  # the picture before, in the same phone start
+        self.reading_stopped = None  # when the car stopped reading, if the scenario made it stop
         self.video_bytes = 0
         self.bytes_read = 0
         self.bytes_written = 0
@@ -41,21 +43,28 @@ class Stats:
         self.key_pictures += key
         if self.first_picture is None:
             self.first_picture = now
-        if self.last_picture is not None:
-            gap = now - self.last_picture
+        if self._gap_from is not None:
+            gap = now - self._gap_from
             self.intervals += 1
             self.interval_sum += gap
             if gap > self.longest_gap:
-                self.longest_gap, self.longest_gap_at = gap, self.last_picture
-        self.last_picture = now
+                self.longest_gap, self.longest_gap_at = gap, self._gap_from
+        self.last_picture = self._gap_from = now
 
     def new_phone_start(self):
         """A gap is counted inside one phone start only: the pause before a restart is not a gap in the video."""
         self.phone_starts += 1
-        self.last_picture = None
+        self._gap_from = None
 
     def frames_per_second(self):
         return self.intervals / self.interval_sum if self.interval_sum > 0 else 0.0
+
+    def no_picture_at_end(self):
+        """Seconds from the last picture to the moment the car read last: the end of the run, or the stop of
+        its reading. The frame rate and the longest gap cannot show a video that stopped for good. This can."""
+        if self.last_picture is None or self.ended is None:
+            return None
+        return (self.ended if self.reading_stopped is None else self.reading_stopped) - self.last_picture
 
     def rel(self, t):
         return t - self.zero
@@ -63,6 +72,14 @@ class Stats:
 
 def _at(stats, t):
     return "none" if t is None else f"{stats.rel(t):.3f} s"
+
+
+def _last_picture(stats):
+    tail = stats.no_picture_at_end()
+    if tail is None:
+        return _at(stats, stats.last_picture)
+    until = "the end" if stats.reading_stopped is None else "the car stopped reading"
+    return f"{_at(stats, stats.last_picture)}, {tail:.3f} s before {until}"
 
 
 def _counts(counter, order):
@@ -100,6 +117,7 @@ def render(stats, scenario_name):
         f"  pictures               {s.pictures} ({s.key_pictures} key frames)",
         f"  frames per second      {s.frames_per_second():.1f} (over {seconds:.1f} s of video)",
         f"  longest gap            {s.longest_gap:.3f} s" + (f", after {_at(s, s.longest_gap_at)}" if s.longest_gap_at is not None else ""),
+        f"  last picture           {_last_picture(s)}",
         f"  video bytes            {s.video_bytes}" + (f" ({s.video_bytes * 8 / seconds / 1e6:.2f} Mbit/s)" if seconds > 0 else ""),
         f"  USB bytes              {s.bytes_read} read, {s.bytes_written} written, {s.junk_bytes} junk",
         f"  phone starts           {s.phone_starts}",
