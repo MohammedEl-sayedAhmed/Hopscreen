@@ -56,6 +56,7 @@ app/src/play/              only the play flavor: AppUpdates, a seam that does no
 app/src/test/kotlin/       unit tests of both flavors
 app/src/testGithub/kotlin/ unit tests of the update code
 docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Direct, QDLink over USB
+tools/fake_car/            laptop tool that plays a QDLink car over USB, to test the car link on a phone with no car (docs/fake-car.md)
 ```
 
 ## Conventions
