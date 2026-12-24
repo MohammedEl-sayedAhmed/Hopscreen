@@ -41,6 +41,13 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(12.0, plan("normal", "--page", "12").page_opens)
         self.assertEqual(0.0, plan("normal", "--page", "open").page_opens)
 
+    def test_the_bluetooth_numbers_of_bt_addr(self):
+        self.assertEqual((0, 1), (plan("normal").bluetooth_status, plan("normal").need_auto_connect))
+
+        sc = plan("normal", "--bt-status", "1", "--need-auto-connect", "0")
+
+        self.assertEqual((1, 0), (sc.bluetooth_status, sc.need_auto_connect))
+
     def test_stops_reading(self):
         sc = plan("stops-reading")
 
@@ -85,7 +92,7 @@ class Scenarios(unittest.TestCase):
         for argv in (
             [], ["drive"], ["normal", "--size", "1760"], ["normal", "--size", "0x720"], ["normal", "--usb", "zz:1"],
             ["normal", "--page", "soon"], ["touch", "--tap", "1"], ["touch", "--drag", "1,2,3"], ["normal", "--after", "3"],
-            ["silent", "--limit", "3"],
+            ["silent", "--limit", "3"], ["normal", "--need-auto-connect", "2"],
         ):
             with self.assertRaises(SystemExit, msg=str(argv)), contextlib.redirect_stderr(io.StringIO()):
                 parse(*argv)

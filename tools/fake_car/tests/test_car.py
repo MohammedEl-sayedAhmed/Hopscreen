@@ -96,6 +96,16 @@ class NormalSession(unittest.TestCase):
         self.assertEqual([round(first + 0.11, 3)], times(phone, "KEY_FRAME_REQ"))
         self.assertEqual([round(first + 0.116, 3)], times(phone, "BT_ADDR"))
 
+    def test_bt_addr_carries_the_two_numbers_of_the_scenario_and_a_made_up_address(self):
+        def para(**numbers):
+            phone, _ = drive(Scenario(duration=2, **numbers))
+            return next(json.loads(f.payload)["PARA"] for _, f in phone.car_frames if b"BT_ADDR" in f.payload)
+
+        self.assertEqual({"BluetoothStatus": 0, "BluetoothAddr": "02:00:00:00:00:01", "NeedAutoConnect": 1}, para())
+        self.assertEqual({"BluetoothStatus": 1, "BluetoothAddr": "02:00:00:00:00:01", "NeedAutoConnect": 0},
+                         para(bluetooth_status=1, need_auto_connect=0))
+        self.assertEqual(["BluetoothStatus", "BluetoothAddr", "NeedAutoConnect"], list(para()))
+
     def test_a_page_that_never_opens_sends_no_key_frame_request(self):
         phone, _ = drive(Scenario(duration=8, page_opens=None))
 

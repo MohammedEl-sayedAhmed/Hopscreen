@@ -89,6 +89,9 @@ class Scenario:
     late_pictures: int = 3
     touches: tuple = ()
     touch_after: float = 2.0
+    # The two numbers of BT_ADDR. The recorded car sends 0 or 1 in each.
+    bluetooth_status: int = 0
+    need_auto_connect: int = 1
 
 
 def car_info(scenario):
@@ -105,8 +108,10 @@ def video_args(scenario):
             "BitRate": scenario.bit_rate, "FrameInterval": scenario.frame_interval}
 
 
-# A made-up Bluetooth address, with the locally administered bit set.
-BT_ADDR = {"BluetoothStatus": 0, "BluetoothAddr": "02:00:00:00:00:01", "NeedAutoConnect": 1}
+def bt_addr(scenario):
+    """BT_ADDR with a made-up address (the locally administered bit is set). The meaning of the two numbers is not known (#131)."""
+    return {"BluetoothStatus": scenario.bluetooth_status, "BluetoothAddr": "02:00:00:00:00:01",
+            "NeedAutoConnect": scenario.need_auto_connect}
 
 
 def gesture_steps(gesture):
@@ -226,7 +231,7 @@ class FakeCar:
         self._page_open = True
         self._page_planned = False
         self._command(now, "KEY_FRAME_REQ")
-        self._after(now, BT_ADDR_S, lambda t: self._command(t, "BT_ADDR", BT_ADDR))
+        self._after(now, BT_ADDR_S, lambda t: self._command(t, "BT_ADDR", bt_addr(self.sc)))
         if self._heartbeat_due is not None:
             self._heartbeat_due = now + HEARTBEAT_S
 

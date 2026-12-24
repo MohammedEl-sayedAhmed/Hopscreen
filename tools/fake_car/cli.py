@@ -70,6 +70,8 @@ def parser():
     common.add_argument("--bitrate", type=int, default=3_801_600, help="the bit rate that the car asks for (default 3801600)")
     common.add_argument("--page", type=_page, default=0.0, metavar="open|never|S",
                         help="the QDLink page on the car: open at link-up (default), never, or opened S seconds after the first picture")
+    common.add_argument("--bt-status", type=int, default=0, metavar="N", help="BluetoothStatus in the car's BT_ADDR message (default 0)")
+    common.add_argument("--need-auto-connect", type=int, choices=(0, 1), default=1, help="NeedAutoConnect in the car's BT_ADDR message (default 1)")
     common.add_argument("--save-video", metavar="FILE", help="write the H.264 stream to this file")
     common.add_argument("--stay", action="store_true", help="leave the phone in accessory mode at the end")
     common.add_argument("--wait", type=float, default=10.0, metavar="S", help="how long to wait for the accessory device (default 10)")
@@ -102,7 +104,8 @@ def scenario(args):
     """The car's plan for the parsed command line."""
     width, height = args.size
     sc = Scenario(name=args.scenario, duration=args.duration if args.duration is not None else DURATIONS[args.scenario],
-                  width=width, height=height, frame_rate=args.fps, bit_rate=args.bitrate, page_opens=args.page)
+                  width=width, height=height, frame_rate=args.fps, bit_rate=args.bitrate, page_opens=args.page,
+                  bluetooth_status=args.bt_status, need_auto_connect=args.need_auto_connect)
     if args.scenario == "stops-reading":
         sc.stop_reading_after = args.after
         sc.heartbeats_after_stop = not args.no_heartbeats
