@@ -34,7 +34,7 @@
 
 ## Decision
 
-**Job.** One periodic `JobScheduler` job, `UpdateJobService`, id 3601, once a day (`setPeriodic` 24 h), network required (`NETWORK_TYPE_ANY`), persisted. The job exists only in the `github` flavor. The manifest has the service with `BIND_JOB_SERVICE`, `exported="false"`.
+**Job.** One periodic `JobScheduler` job, `UpdateJobService`, id 3601, once a day (`setPeriodic` 24 h), network required (`NETWORK_TYPE_ANY`), persisted. The job exists only in the `github` flavor. The manifest has the service with `BIND_JOB_SERVICE`, `exported="false"`. A run ends itself after 5 s (`JOB_LIMIT_MS`), or when the platform stops it (#188). Both close the connection. An app start that runs its own check has no such limit. An app start that has just scheduled the job leaves its check to the job, so the limit holds for that check too. The cost: a check that needs more than 5 s is cut, and made again at the next app start or on the next day. The slowest good check in our logs took 4.7 s.
 
 - `setPersisted(true)` needs `RECEIVE_BOOT_COMPLETED`. The `github` manifest declares the permission. It declares no boot receiver: the system brings a persisted job back.
 - `UpdateJobs.sync` makes the job match the setting "Check for updates automatically". It runs at app start and when the user flips the switch. On means schedule (and keep an existing job that matches), off means cancel. Calling it again changes nothing.
