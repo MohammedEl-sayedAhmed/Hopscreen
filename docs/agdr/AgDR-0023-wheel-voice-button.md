@@ -64,14 +64,18 @@
 - Android drops the saved choice when another voice app is added, and removing that app does not bring it back. Then the wheel opens the phone's own voice app, until the user makes the choice again on the setting's screen.
 - During an Android Auto session, the voice button of a headset also opens the assistant in Android Auto.
 - Xiaomi phones have their own switch, "Show on Lock screen" (app-op 10020), and it is off for a new app. Then the phone ignores the request to show over the lock screen. This matters only when the service has no microphone. Point 4 then sends the key at once. On Android 14 and later we expect that Android Auto hears silence in that case; no such phone was tested.
-- Checked on a Xiaomi phone with MIUI 14 (Android 12), locked, with Hopscreen as the saved choice, one real Bluetooth press each. The table has the time from the press to the open microphone. In all four, the microphone stayed open for about 10 seconds and was not silenced.
+- Checked on a Xiaomi phone with MIUI 14 (Android 12), locked, with Hopscreen as the saved choice, one real Bluetooth press each, with the build before the last change of point 4. The table has the time from the press to the open microphone. In all four, the microphone stayed open for about 10 seconds and was not silenced.
 
   | "Show on Lock screen" | Screen on | Screen off |
   |---|---|---|
   | On | 0.9 s (microphone type added after 159 ms) | 1.2 s (after 257 ms) |
   | Off | 2.3 s (no answer after 1509 ms, `visible=false`) | 2.0 s (no answer after 1510 ms) |
 
-  With the switch off, the press waited 1.5 seconds for a screen that never showed, and the microphone worked anyway. So point 4 does not wait there now. The times with this change were not measured.
+  With the switch off, the press waited 1.5 seconds for a screen that never showed, and the microphone worked anyway. So point 4 does not wait there now.
+- The same presses with that change, one run each. The microphone was not silenced in any of them.
+  - Switch off: 1.02 seconds with the screen off (open for 10.4 seconds), and 0.62 seconds with the screen on (open for 10.2 seconds). The key went out at once.
+  - Switch on, screen off: 1.13 seconds, open for 10.1 seconds. The microphone type was added after 250 ms.
+- Checked on the same phone, locked, with Google as the saved choice among two other apps. The press woke the phone and opened Gemini on the phone. Android Auto asked for no microphone, and Hopscreen stayed off in the session, as point 7 says.
 - **A chooser with no "Always".** Tested on a Xiaomi phone with MIUI 14 (Android 12): its app list for the voice request offers neither "Always" nor "Remember my choice", and only "Cancel" closes it. So the setup check there must end in "still asks": the setting goes off and says why. The emulator shows this end with "Just once"; the setting itself was not run on that phone.
 - **Next step for such a phone, not built:** let Google open, put an opaque Hopscreen screen in front of it, and then send the key. In the same test, a real Bluetooth press opened Google and key 84 went out after it. With Google's window in front, Android Auto closed the microphone again after 0.5 seconds. With the Hopscreen screen in front, the microphone stayed open and was not silenced. To come to the front by itself, the app needs a permission from the user, so this needs its own decision.
 - Checked on the same Xiaomi phone, unlocked, with a test program in place of the car. A real Bluetooth press, with Hopscreen chosen by hand in the app list, sent the key at once. Android Auto opened the microphone 0.73 seconds later, kept it open for 10 seconds, and it was not silenced. The car side got `ERROR` 5 seconds after the press, as point 8 says.
