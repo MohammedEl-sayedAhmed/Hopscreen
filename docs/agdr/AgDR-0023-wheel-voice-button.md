@@ -2,7 +2,7 @@
 
 **Ticket**: #141
 **Date**: 2026-12-24
-**Status**: proposed. The owner picks the look of the setting before the merge. Still open: a test in a real car, Android 13 to 15, Android 17, and the setting on a phone whose chooser has no "Always".
+**Status**: proposed. The owner approved the look of the setting on 2026-12-25. Still open: a test in a real car, Android 13 to 15, Android 17, and the setting on a phone whose chooser has no "Always".
 
 ## Context
 
