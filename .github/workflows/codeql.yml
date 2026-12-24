@@ -58,9 +58,9 @@ jobs:
 
       # Gradle cache (#194): this job has its own key, apart from the app build (android-ci.yml), so that its entry
       # holds all the dependencies that the job uses. A changed Gradle file restores the newest entry of the job
-      # through the fallback key, and Gradle downloads only the difference. Only a successful run on main saves,
-      # so a pull request never writes an entry that main or a release restores. setup-gradle leaves the cache to
-      # these steps (external).
+      # through the fallback key, and Gradle downloads only the difference. Only a run on main saves, after its
+      # build step passed and before the analysis, so a pull request never writes an entry that main restores.
+      # setup-gradle leaves the cache to these steps (external).
       - name: Restore the Gradle cache
         id: gradle-cache
         if: matrix.build-mode == 'manual'

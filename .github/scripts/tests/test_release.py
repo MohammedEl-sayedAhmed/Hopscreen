@@ -521,6 +521,42 @@ class WorkflowTests(unittest.TestCase):
                 self.assertNotIn("actions/cache", other)
                 self.assertNotRegex(other, r"\n\s+cache(-provider)?: ")
 
+    def test_the_android_setup_action_uses_no_cache(self):
+        """#194: the signed build runs this action, and `cache: gradle` of setup-java would restore a cache in it."""
+        text = (self.ROOT / ".github/actions/setup-android/action.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: actions/setup-java@", text)
+        self.assertNotRegex(text, r"(?m)^\s*[\"']?cache[\w-]*[\"']?\s*:")
+        self.assertNotIn("actions/cache", text)
+
+    def test_each_saving_workflow_has_its_own_cache_key(self):
+        """#194: with a shared key, the first job to save wins and the others miss part of their dependencies."""
+        import re
+        prefixes = {}
+        for path in sorted((self.ROOT / ".github/workflows").glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            if "uses: actions/cache/save@" not in text:
+                continue
+            with self.subTest(path.name):
+                keys = re.findall(r"\n +key: (gradle-[\w-]+-)\$\{\{ runner\.os \}\}", text)
+                fallbacks = re.findall(r"\n +restore-keys: (gradle-[\w-]+-)\$\{\{ runner\.os \}\}", text)
+                self.assertEqual(len(keys), 1)
+                self.assertEqual(fallbacks, keys)
+                prefixes[path.name] = keys[0]
+        self.assertEqual(set(prefixes), {"android-ci.yml", "codeql.yml", "dependency-review.yml"})
+        self.assertEqual(len(set(prefixes.values())), len(prefixes), prefixes)
+
+    def test_only_the_dry_run_builds_unsigned(self):
+        """#194: an unsigned build may restore a cache, so a tag push and a preview must always sign."""
+        import re
+        for name, sign in (("release.yml", "${{ github.event_name == 'push' }}"), ("preview.yml", "true")):
+            with self.subTest(name):
+                calls = [j for j in self.jobs(name) if "uses: ./.github/workflows/build-apk.yml" in j]
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(re.findall(r"\n      sign: (.*?)(?:  #.*)?\n", calls[0]), [sign])
+        # the release workflow has two triggers: a tag push, which signs, and a run by hand, the dry run
+        triggers = self.text("release.yml").split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertEqual(re.findall(r"(?m)^  (\w+):", triggers), ["push", "workflow_dispatch"])
+
     def test_only_a_run_on_main_saves_a_gradle_cache(self):
         """#194: setup-gradle caches nothing itself, and each save step runs on main only, under the key it restored."""
         import re
