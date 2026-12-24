@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
+import io.github.mohammedelsayedahmed.hopscreen.service.LockScreenAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,28 +16,54 @@ class VoiceDecisionsTest {
     private val maker = VoiceApp("app.maker", "Voice")
     private val chooser = VoiceApp("android", "Resolver")
 
+    private fun plan(
+        setupCheck: Boolean,
+        sessionTakesKeys: Boolean,
+        mic: VoiceMic,
+        covered: Boolean = false,
+        lockScreen: () -> LockScreenAccess.State = { error("the switch was read") },
+    ) = VoiceDecisions.plan(setupCheck, sessionTakesKeys, mic, covered, lockScreen)
+
     @Test
     fun `a press with a session sends the key`() {
-        assertEquals(PressPlan.SEND_KEY, VoiceDecisions.plan(setupCheck = false, sessionTakesKeys = true, mic = VoiceMic.READY))
+        assertEquals(PressPlan.SEND_KEY, plan(setupCheck = false, sessionTakesKeys = true, mic = VoiceMic.READY))
         // Nothing can add the microphone here, so the key does not wait.
-        assertEquals(PressPlan.SEND_KEY, VoiceDecisions.plan(false, true, VoiceMic.NOT_ALLOWED))
-        assertEquals(PressPlan.SEND_KEY, VoiceDecisions.plan(false, true, VoiceMic.NO_SERVICE))
+        assertEquals(PressPlan.SEND_KEY, plan(false, true, VoiceMic.NOT_ALLOWED))
+        assertEquals(PressPlan.SEND_KEY, plan(false, true, VoiceMic.NO_SERVICE))
     }
 
     @Test
     fun `a missing microphone comes before the key`() {
-        assertEquals(PressPlan.MICROPHONE_FIRST, VoiceDecisions.plan(false, true, VoiceMic.MISSING))
+        assertEquals(PressPlan.MICROPHONE_FIRST, plan(false, true, VoiceMic.MISSING))
+    }
+
+    @Test
+    fun `behind the lock screen a missing microphone waits only when the screen can show`() {
+        fun covered(access: LockScreenAccess.State) = plan(false, true, VoiceMic.MISSING, covered = true) { access }
+        assertEquals(PressPlan.SEND_KEY, covered(LockScreenAccess.State.OFF))
+        assertEquals(PressPlan.MICROPHONE_FIRST, covered(LockScreenAccess.State.ALLOWED))
+        assertEquals(PressPlan.MICROPHONE_FIRST, covered(LockScreenAccess.State.UNKNOWN))
+        assertEquals(PressPlan.MICROPHONE_FIRST, covered(LockScreenAccess.State.NOT_XIAOMI))
+    }
+
+    @Test
+    fun `the lock screen switch is read only when the plan needs it`() {
+        // The switch of plan() fails when it is read.
+        assertEquals(PressPlan.MICROPHONE_FIRST, plan(false, true, VoiceMic.MISSING, covered = false))
+        assertEquals(PressPlan.SEND_KEY, plan(false, true, VoiceMic.READY, covered = true))
+        assertEquals(PressPlan.NO_SESSION, plan(false, false, VoiceMic.MISSING, covered = true))
+        assertEquals(PressPlan.SETUP_CHECK, plan(true, true, VoiceMic.MISSING, covered = true))
     }
 
     @Test
     fun `a press without a session sends nothing`() {
-        VoiceMic.values().forEach { assertEquals(PressPlan.NO_SESSION, VoiceDecisions.plan(false, false, it)) }
+        VoiceMic.values().forEach { assertEquals(PressPlan.NO_SESSION, plan(false, false, it)) }
     }
 
     @Test
     fun `the request of the setting does nothing else, with or without a session`() {
-        assertEquals(PressPlan.SETUP_CHECK, VoiceDecisions.plan(true, true, VoiceMic.MISSING))
-        assertEquals(PressPlan.SETUP_CHECK, VoiceDecisions.plan(true, false, VoiceMic.NO_SERVICE))
+        assertEquals(PressPlan.SETUP_CHECK, plan(true, true, VoiceMic.MISSING))
+        assertEquals(PressPlan.SETUP_CHECK, plan(true, false, VoiceMic.NO_SERVICE))
     }
 
     @Test

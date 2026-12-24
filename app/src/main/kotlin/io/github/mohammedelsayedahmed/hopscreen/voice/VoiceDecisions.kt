@@ -1,5 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
+import io.github.mohammedelsayedahmed.hopscreen.service.LockScreenAccess
+
 /** One activity that answers the voice request (`ACTION_VOICE_COMMAND`). */
 internal data class VoiceApp(val packageName: String, val className: String)
 
@@ -77,12 +79,23 @@ internal enum class VoiceSetup {
 /** The decisions of the voice button (#141, AgDR-0023), with no Android in them. */
 internal object VoiceDecisions {
 
-    /** [setupCheck] is true for the request that the setting itself makes. */
-    fun plan(setupCheck: Boolean, sessionTakesKeys: Boolean, mic: VoiceMic): PressPlan = when {
+    /**
+     * [setupCheck] is true for the request that the setting itself makes. [covered] is a locked phone or
+     * a dark screen. [lockScreen] is asked only when a missing microphone needs a screen on such a phone:
+     * when the phone never shows that screen, the key does not wait for it.
+     */
+    fun plan(
+        setupCheck: Boolean,
+        sessionTakesKeys: Boolean,
+        mic: VoiceMic,
+        covered: Boolean,
+        lockScreen: () -> LockScreenAccess.State,
+    ): PressPlan = when {
         setupCheck -> PressPlan.SETUP_CHECK
         !sessionTakesKeys -> PressPlan.NO_SESSION
-        mic == VoiceMic.MISSING -> PressPlan.MICROPHONE_FIRST
-        else -> PressPlan.SEND_KEY
+        mic != VoiceMic.MISSING -> PressPlan.SEND_KEY
+        covered && lockScreen() == LockScreenAccess.State.OFF -> PressPlan.SEND_KEY
+        else -> PressPlan.MICROPHONE_FIRST
     }
 
     /**
