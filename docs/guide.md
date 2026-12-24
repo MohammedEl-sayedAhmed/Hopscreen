@@ -403,6 +403,11 @@ Did Hopscreen turn the setting off again?
 Then the phone did not save your choice.
 If the phone's list has no **Always**, the voice button cannot work on this phone.
 
+### "Hey Google" stops early when the phone is locked
+
+When the phone's own assistant stops early, Hopscreen opens Android Auto's assistant on the car screen, and you say your request again.
+This needs Android 16 with the December 2025 update or newer, and Hopscreen 1.2.0 or later.
+
 ### Start again
 
 1. Open **Settings**, then **Help**.
