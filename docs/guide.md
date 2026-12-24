@@ -206,7 +206,8 @@ This also works when the phone is locked.
 The phone must be on the car's Bluetooth, and the car must send the button over Bluetooth.
 Not every car does that.
 
-When Hopscreen is not connected to the car, the button works as before.
+When Hopscreen is not connected to the car, the voice button of a headset opens the phone's own voice app.
+If your phone has two or more other voice apps, it can ask which one to open.
 
 ### Turn on the voice button
 
@@ -398,7 +399,7 @@ To pick a different car, tap **Choose another car**.
 2. If the car screen says "Android Auto is closed", tap **Open Android Auto** there.
 3. In Hopscreen, open **Settings**, then **Advanced**, then **Sound and mic**.
 4. Make sure that **Voice button opens Android Auto** is on.
-5. If Hopscreen asks you to choose, choose **Hopscreen**, then **Always**. The phone can forget your choice when you install another voice app.
+5. If Hopscreen asks you to choose, choose **Hopscreen**, then **Always**. The phone can forget your choice when you install another voice app. Until you choose again, the button can open the phone's list of apps.
 
 Did Hopscreen turn the setting off again?
 Then the phone did not save your choice.
