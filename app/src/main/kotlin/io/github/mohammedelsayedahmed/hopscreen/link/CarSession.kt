@@ -63,9 +63,11 @@ class CarSession(
     private var pendingRequests = 0
     private var waitingForKey = true
 
-    /** The build line at the start of each car connection, so a part cut from a long log still names its build. */
-    private fun logBuild() =
+    /** The build line at the start of each car connection, so a part cut from a long log still names its build; then who answers the voice button. */
+    private fun logBuild() {
         logger.log("car connection start ${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()}")
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.logAnswering(context)
+    }
 
     fun start(): Boolean {
         val accessory = accessory ?: return false

@@ -2,8 +2,6 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The voice key toward Android Auto (#141). All bytes are made up in the shapes of aasdk's protos. */
@@ -59,7 +57,7 @@ class AaKeysTest {
     fun `a request sends key-down and then key-up`() {
         val session = FakeSession()
         val lines = mutableListOf<String>()
-        assertTrue(AssistantKey(now = { 0L }).request("test", 84, session.send, lines::add))
+        assertEquals(AssistantResult.SENT, AssistantKey(now = { 0L }).request("test", 84, session.send, lines::add))
         assertEquals(listOf(84 to true, 84 to false), session.sent)
         assertEquals(listOf("assistant request from test: key 84 (SEARCH) down+up sent"), lines)
     }
@@ -67,7 +65,7 @@ class AaKeysTest {
     @Test
     fun `without a session no key goes out and one line is logged`() {
         val lines = mutableListOf<String>()
-        assertFalse(AssistantKey(now = { 0L }).request("bluetooth", 84, null, lines::add))
+        assertEquals(AssistantResult.NO_SESSION, AssistantKey(now = { 0L }).request("bluetooth", 84, null, lines::add))
         assertEquals(listOf("assistant request from bluetooth: no Android Auto session, key 84 (SEARCH) not sent"), lines)
     }
 
@@ -77,12 +75,12 @@ class AaKeysTest {
         val key = AssistantKey(now = { clock })
         val session = FakeSession()
         val lines = mutableListOf<String>()
-        assertTrue(key.request("a", 84, session.send, lines::add))
+        assertEquals(AssistantResult.SENT, key.request("a", 84, session.send, lines::add))
         clock += 999
-        assertFalse(key.request("b", 84, session.send, lines::add))
+        assertEquals(AssistantResult.IGNORED, key.request("b", 84, session.send, lines::add))
         assertEquals("assistant request from b: ignored, 999 ms after the last key", lines.last())
         clock += 1
-        assertTrue(key.request("c", 84, session.send, lines::add))
+        assertEquals(AssistantResult.SENT, key.request("c", 84, session.send, lines::add))
         assertEquals(4, session.sent.size)
     }
 
@@ -90,15 +88,15 @@ class AaKeysTest {
     fun `a request without a session does not start the 1 second guard`() {
         val key = AssistantKey(now = { 0L })
         val session = FakeSession()
-        assertFalse(key.request("a", 84, null) {})
-        assertTrue(key.request("b", 84, session.send) {})
+        assertEquals(AssistantResult.NO_SESSION, key.request("a", 84, null) {})
+        assertEquals(AssistantResult.SENT, key.request("b", 84, session.send) {})
     }
 
     @Test
-    fun `a failed send is logged and returns false`() {
+    fun `a failed send is logged and is reported`() {
         val session = FakeSession(ok = false)
         val lines = mutableListOf<String>()
-        assertFalse(AssistantKey(now = { 0L }).request("debug", 231, session.send, lines::add))
+        assertEquals(AssistantResult.FAILED, AssistantKey(now = { 0L }).request("debug", 231, session.send, lines::add))
         assertEquals(listOf(231 to true), session.sent)
         assertEquals("assistant request from debug: key 231 (VOICE_ASSIST) down+up send failed", lines.single())
     }

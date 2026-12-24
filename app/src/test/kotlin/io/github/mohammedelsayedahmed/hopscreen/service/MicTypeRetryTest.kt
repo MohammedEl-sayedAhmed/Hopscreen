@@ -10,8 +10,11 @@ class MicTypeRetryTest {
     private val connectedOnly = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
     private val unlockedInFront = MicTypeRetry.State(
         sdkInt = 37, micGranted = true, currentTypes = connectedOnly, activityInFront = true, keyguardLocked = false,
+        appOnTop = true,
     )
-    private val lockedAtPlugIn = unlockedInFront.copy(activityInFront = false, keyguardLocked = true)
+    private val lockedAtPlugIn = unlockedInFront.copy(activityInFront = false, keyguardLocked = true, appOnTop = false)
+    private val resumedBehindTheLockScreen = lockedAtPlugIn.copy(activityInFront = true)
+    private val shownOverTheLockScreen = resumedBehindTheLockScreen.copy(appOnTop = true)
 
     private fun refused() = MicTypeRetry().apply { refusedAtStart() }
 
@@ -28,8 +31,29 @@ class MicTypeRetryTest {
     fun anActivityResumedBehindTheLockScreenDoesNotUseTheOneCall() {
         val retry = refused()
         // The log of the issue: MainActivity resumed 13 ms before "phone unlocked".
-        assertFalse(retry.take(unlockedInFront.copy(keyguardLocked = true)))
+        assertFalse(retry.take(resumedBehindTheLockScreen))
         assertTrue(retry.take(unlockedInFront))
+    }
+
+    @Test
+    fun anActivityOverTheLockScreenAsksWithNoUnlock() {
+        // Without the type, Android Auto's assistant hears silence for the whole drive on a locked phone.
+        val retry = refused()
+        assertTrue(retry.take(shownOverTheLockScreen))
+        assertFalse(retry.take(unlockedInFront))
+    }
+
+    @Test
+    fun aPhoneThatIgnoresTheScreenOverTheLockScreenKeepsTheCallForTheUnlock() {
+        // Xiaomi's "Show on Lock screen" switch is off: the activity stays behind the lock screen.
+        val retry = refused()
+        assertFalse(retry.take(resumedBehindTheLockScreen))
+        assertTrue(retry.take(unlockedInFront))
+    }
+
+    @Test
+    fun aServiceOnTopWithNoAppScreenDoesNotAsk() {
+        assertFalse(MicTypeRetry.canAsk(shownOverTheLockScreen.copy(activityInFront = false)))
     }
 
     @Test

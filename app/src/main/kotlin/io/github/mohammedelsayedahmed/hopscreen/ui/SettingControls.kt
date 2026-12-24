@@ -158,13 +158,13 @@ fun ChoiceCard(items: List<ChoiceItem>, selected: Int, log: String, onSelect: (I
 
 /** A row with a switch. The whole row takes the tap. */
 @Composable
-fun SwitchRow(title: String, summary: String?, checked: Boolean, log: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, summary: String?, checked: Boolean, log: String, enabled: Boolean = true, start: Dp = 20.dp, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { on -> ActivityLog.tap(log, "on=$on"); onChange(on) })
-            .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = start, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

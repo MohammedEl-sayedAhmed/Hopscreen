@@ -158,6 +158,10 @@ fun SoundMicScreen(onBack: () -> Unit) {
                 AppSettings.putString(context, "aa_audio_route", routes[it].stored)
             }
         }
+
+        SettingBlock(stringResource(R.string.adv_group_wheel)) {
+            DashGroup(inset = 0.dp) { VoiceButtonRow() }
+        }
     }
 }
 

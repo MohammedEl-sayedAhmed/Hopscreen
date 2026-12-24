@@ -100,13 +100,16 @@ class HopscreenApplication : Application() {
                     inForeground = true
                     ActivityLog.appVisible(true)
                     // Counts one start for each process that showed a screen; the work runs on the usage thread.
-                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    // A press of the car's voice button shows none.
+                    if (a !is io.github.mohammedelsayedahmed.hopscreen.voice.VoiceCommandActivity) {
+                        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    }
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {
                 inFront = true
                 ActivityLog.activityResumed(a.javaClass.simpleName)
-                frontListeners.forEach { it() }
+                screenShows()
             }
             override fun onActivityPaused(a: android.app.Activity) {
                 inFront = false
@@ -191,5 +194,11 @@ class HopscreenApplication : Application() {
         fun removeFrontListener(listener: () -> Unit) {
             frontListeners.remove(listener)
         }
+
+        /**
+         * Calls the front listeners now. A screen that asks to show over the lock screen resumes before it
+         * shows, so it calls this once its window shows.
+         */
+        fun screenShows() = frontListeners.forEach { it() }
     }
 }

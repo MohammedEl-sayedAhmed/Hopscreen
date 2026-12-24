@@ -10,7 +10,8 @@ import android.content.pm.ServiceInfo
  * visible, for example when the cable goes in on a locked phone. The service then runs with the
  * connected-device type only. A later startForeground() call with the type added is allowed once an
  * app screen is in front. This class allows exactly one such call for each refused start, and only
- * when an app screen is in front and the phone is unlocked, so the call is not wasted behind the lock screen.
+ * when an app screen is really in front, so the call is not wasted behind the lock screen: the phone is
+ * unlocked, or the screen shows over the lock screen.
  */
 internal class MicTypeRetry {
 
@@ -23,6 +24,11 @@ internal class MicTypeRetry {
         /** True while an activity of this app is resumed. */
         val activityInFront: Boolean,
         val keyguardLocked: Boolean,
+        /**
+         * True when Android counts this app as the one on top. Behind the lock screen a resumed activity
+         * is only "top sleeping"; an activity that shows over the lock screen is on top.
+         */
+        val appOnTop: Boolean,
     )
 
     private var armed = false
@@ -62,6 +68,6 @@ internal class MicTypeRetry {
                 (state.currentTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) != 0 &&
                 (state.currentTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) == 0 &&
                 state.activityInFront &&
-                !state.keyguardLocked
+                (!state.keyguardLocked || state.appOnTop)
     }
 }

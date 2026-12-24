@@ -85,6 +85,18 @@ internal object AaKeys {
     }
 }
 
+/** What became of one assistant request. */
+enum class AssistantResult {
+    /** The key went out. */
+    SENT,
+    /** Too soon after the last key, so nothing went out. */
+    IGNORED,
+    /** No Android Auto session with an open input channel. */
+    NO_SESSION,
+    /** The session ended while the key went out. */
+    FAILED,
+}
+
 /**
  * Sends the voice key to Android Auto for one assistant request (#141): key-down, then key-up. A
  * request within [minGapMs] of the last sent key is ignored, so one button press that reaches the
@@ -99,25 +111,25 @@ internal class AssistantKey(
 
     /**
      * [send] sends one key event and returns true when it went out; it is null when no Android Auto
-     * session with an open input channel runs. Returns true when the key-down and the key-up went out.
+     * session with an open input channel runs.
      */
     @Synchronized
-    fun request(source: String, keycode: Int, send: ((keycode: Int, down: Boolean) -> Boolean)?, log: (String) -> Unit): Boolean {
+    fun request(source: String, keycode: Int, send: ((keycode: Int, down: Boolean) -> Boolean)?, log: (String) -> Unit): AssistantResult {
         val key = AaKeys.keyName(keycode.toLong())
         if (send == null) {
             log("assistant request from $source: no Android Auto session, key $key not sent")
-            return false
+            return AssistantResult.NO_SESSION
         }
         val at = now()
         val last = lastSentAt
         if (last != null && at - last < minGapMs) {
             log("assistant request from $source: ignored, ${at - last} ms after the last key")
-            return false
+            return AssistantResult.IGNORED
         }
         lastSentAt = at
         val sent = send(keycode, true) && send(keycode, false)
         log("assistant request from $source: key $key down+up ${if (sent) "sent" else "send failed"}")
-        return sent
+        return if (sent) AssistantResult.SENT else AssistantResult.FAILED
     }
 
     companion object {
