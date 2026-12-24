@@ -242,25 +242,33 @@ class CarSession(
     /** Server listening but every handshake failed: tell the driver, keep retrying. */
     private fun onAaNotResponding() {
         if (!mayAutoOpenAa(released, display.screen)) return
+        inactiveSince = 0L
         logger.log("Android Auto handshake retries used up -- server not responding")
         // The usage thread counts this at most once in each car session, however many retry cycles the stall has.
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaNotResponding()
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
-        startServerPoll(NOT_RESPONDING_RETRY_MS)
+        // From here on, the poll looks for a restart of the server (#216). It starts behind the posted hint,
+        // so that it cannot read the old screen and end.
+        main.post { startServerPoll(RESTART_POLL_MS) }
     }
 
     /** While the car waits on the server, check it off the main thread and reopen Android Auto once it's up. */
     private fun startServerPoll(intervalMs: Long) {
         if (released || pollThread?.isAlive == true) return
         pollThread = Thread({
+            val restart = ServerRestartWatch(android.os.SystemClock.elapsedRealtime())
             try {
                 while (true) {
                     Thread.sleep(intervalMs)
                     val screen = display.screen
                     val waiting = screen == CarScreen.WAITING || screen == CarScreen.NOT_RESPONDING
                     if (display.mode != CarDisplay.Mode.STATUS || !waiting) return@Thread
-                    if (AndroidAutoServer.shouldAutoOpen(screen, AndroidAutoServer.isRunning())) {
+                    val serverRunning = AndroidAutoServer.isRunning()
+                    // After the hint, a taken port alone is not enough: it can still be the server that did not answer.
+                    val worthATry = screen != CarScreen.NOT_RESPONDING ||
+                        restart.shouldOpen(serverRunning, android.os.SystemClock.elapsedRealtime())
+                    if (worthATry && AndroidAutoServer.shouldAutoOpen(screen, serverRunning)) {
                         main.post {
                             if (!released && display.mode == CarDisplay.Mode.STATUS &&
                                 AndroidAutoServer.shouldAutoOpen(display.screen, true)
@@ -399,6 +407,8 @@ class CarSession(
         // A restart dismisses the old presentation while staying in AA; only a real exit
         // (showStatus sets mode away from AA first) should stop the probe in onSurface(null).
         val myProbe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
+        // A session taken over from an earlier link must show the hint on this one.
+        myProbe?.onGaveUp = { main.post { onAaNotResponding() } }
         display.showAa(
             videoWidth = config.resolution.width,
             videoHeight = config.resolution.height,
@@ -622,7 +632,7 @@ class CarSession(
         private const val AA_WATCHDOG_STALL_MAX_MS = 60_000L
         private const val AA_VIDEO_STALL_MS = 90_000L
         private const val SERVER_POLL_MS = 2_000L
-        private const val NOT_RESPONDING_RETRY_MS = 5_000L
+        private const val RESTART_POLL_MS = 1_000L
 
         private const val LOST_SERVER_MS = 30_000L
 

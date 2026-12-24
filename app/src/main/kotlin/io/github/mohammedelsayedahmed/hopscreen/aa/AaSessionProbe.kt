@@ -49,6 +49,9 @@ class AaSessionProbe(
         val port: Int = 5277,
         val connectTimeoutMs: Int = 5_000,
         val readTimeoutMs: Int = 15_000,
+        // #216: in 97 answers from real drives the slowest took 0.71 s. All 3 tries that got none in 15 s
+        // were on one server, which answered only after the driver restarted it.
+        val versionTimeoutMs: Int = 5_000,
         // Discovery + audio focus + one CHANNEL_OPEN_REQUEST per registered
         // service already uses ~10 messages before any media setup happens;
         // the old default of 10 made the probe hang up on itself (closing the
@@ -113,7 +116,7 @@ class AaSessionProbe(
     /** Called each time the phone reaches service discovery, i.e. a session is up. */
     @Volatile
     var onEstablished: (() -> Unit)? = null
-    /** Called when the initial retries ran out without a session (not after stop()). */
+    /** Called when the initial retries ran out without a session, or the server is silent (not after stop()). */
     @Volatile
     var onGaveUp: (() -> Unit)? = null
     private var socket: Socket? = null
@@ -502,6 +505,9 @@ class AaSessionProbe(
     @Volatile
     private var everEstablished = false
 
+    /** Set when the server took the connection but sent no version answer. Session thread only. */
+    private var silentServer = false
+
     private fun run() {
         // The gearhead's head unit server appears to service one connection at
         // a time and goes deaf to the next one after a session dies uncleanly
@@ -518,6 +524,10 @@ class AaSessionProbe(
                 )
                 attemptOnce()
                 if (!running.get()) return
+                if (silentServer) {
+                    logger.log("no version answer in ${config.versionTimeoutMs} ms -- silent server, no more tries on it")
+                    break
+                }
                 if (everEstablished) attempt = 0
                 // stop() interrupts this worker thread -- if that lands
                 // while it's sleeping here between retries, Thread.sleep()
@@ -566,7 +576,14 @@ class AaSessionProbe(
             logger.logBytes("TX", request, request.size)
             output.write(request); output.flush()
 
-            val response = readFrame(input)
+            s.soTimeout = config.versionTimeoutMs
+            val response = try {
+                readFrame(input)
+            } catch (e: java.net.SocketTimeoutException) {
+                silentServer = true
+                throw e
+            }
+            s.soTimeout = config.readTimeoutMs
             logFrame(1, response)
             val versionId = AaFraming.controlMessageId(response.payload)
             if (versionId != AaFraming.MSG_VERSION_RESPONSE) {
