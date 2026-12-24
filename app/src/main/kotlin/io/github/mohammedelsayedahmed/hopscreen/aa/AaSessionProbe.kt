@@ -898,9 +898,9 @@ class AaSessionProbe(
                         // onMediaSourceOpenSuccess() flow.
                         val open = AaProtobuf.parse(chBody).firstOrNull { it.number == 1 }?.varint == 1L
                         logger.log(AaKeys.microphoneRequestLine(chBody))
-                        LockedAssistantWatch.onMicrophoneRequest()
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
+                        LockedAssistantWatch.onMicrophoneRequest()
                         if (open) {
                             micCapture?.stop()
                             micCapture = AaMicCapture(context) { pcm ->
