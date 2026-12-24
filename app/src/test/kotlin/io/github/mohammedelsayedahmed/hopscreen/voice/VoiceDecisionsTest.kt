@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.voice
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -28,8 +29,8 @@ class VoiceDecisionsTest {
     }
 
     @Test
-    fun `a press without a session goes on to another app`() {
-        VoiceMic.values().forEach { assertEquals(PressPlan.PASS_ON, VoiceDecisions.plan(false, false, it)) }
+    fun `a press without a session sends nothing`() {
+        VoiceMic.values().forEach { assertEquals(PressPlan.NO_SESSION, VoiceDecisions.plan(false, false, it)) }
     }
 
     @Test
@@ -39,23 +40,56 @@ class VoiceDecisionsTest {
     }
 
     @Test
-    fun `a press goes on to the one other app`() {
-        assertEquals(PassOn.Nobody, VoiceDecisions.passOn(emptyList(), "app.google"))
-        assertEquals(PassOn.To(google), VoiceDecisions.passOn(listOf(google), null))
-        assertEquals(PassOn.To(google), VoiceDecisions.passOn(listOf(google), "app.maker"))
+    fun `Hopscreen answers only with the setting on and a session`() {
+        val drive = VoiceSwitch().connected()
+        assertTrue(drive.answers(setting = true))
+        assertFalse(drive.answers(setting = false))
+        assertFalse(drive.linkEnded().answers(true))
     }
 
     @Test
-    fun `with more apps the assistant gets the press, else the chooser`() {
-        assertEquals(PassOn.To(maker), VoiceDecisions.passOn(listOf(google, maker), "app.maker"))
-        assertEquals(PassOn.Chooser, VoiceDecisions.passOn(listOf(google, maker), null))
-        assertEquals(PassOn.Chooser, VoiceDecisions.passOn(listOf(google, maker), "app.third"))
+    fun `at the start of the process it does not answer`() {
+        assertFalse(VoiceSwitch().answers(true))
+        assertFalse(VoiceSwitch().answers(false))
     }
 
     @Test
-    fun `only the apps with the highest priority count, as in Android`() {
-        val high = maker.copy(priority = 1)
-        assertEquals(PassOn.To(high), VoiceDecisions.passOn(listOf(google, high), "app.google"))
+    fun `when another app wins it does not answer until the next car link`() {
+        listOf(VoiceSetup.OTHER_APP, VoiceSetup.STILL_ASKS).forEach { result ->
+            val lost = VoiceSwitch().connected().looked(result)
+            assertFalse(lost.answers(true))
+            assertTrue(lost.linkEnded().connected().answers(true))
+            // The driver repaired the choice during the drive.
+            assertTrue(lost.looked(VoiceSetup.READY).answers(true))
+        }
+    }
+
+    @Test
+    fun `the setup step answers without a session, and only until it ends`() {
+        val step = VoiceSwitch().looked(VoiceSetup.CHOOSE)
+        assertTrue(step.answers(true))
+        assertFalse(step.answers(false))
+        assertFalse(step.copy(setup = false).answers(true))
+        // Ready, but no car: the phone works as without Hopscreen.
+        assertFalse(step.looked(VoiceSetup.READY).answers(true))
+        // The driver left the step undone during a drive: the chooser would still win.
+        assertFalse(VoiceSwitch().connected().looked(VoiceSetup.CHOOSE).copy(setup = false).answers(true))
+    }
+
+    @Test
+    fun `a car link that starts or ends does not stop the setup step`() {
+        val step = VoiceSwitch().looked(VoiceSetup.CHOOSE)
+        assertTrue(step.connected().answers(true))
+        assertTrue(step.connected().linkEnded().answers(true))
+    }
+
+    @Test
+    fun `the user's own choice of one of several apps stays`() {
+        assertTrue(VoiceDecisions.userChoseOther(VoiceWinner.Other("app.google"), otherApps = 2))
+        // The only app wins with no choice of the user, and a chooser means that there is none.
+        assertFalse(VoiceDecisions.userChoseOther(VoiceWinner.Other("app.google"), otherApps = 1))
+        assertFalse(VoiceDecisions.userChoseOther(VoiceWinner.Chooser, otherApps = 2))
+        assertFalse(VoiceDecisions.userChoseOther(VoiceWinner.None, otherApps = 0))
     }
 
     @Test
@@ -69,13 +103,12 @@ class VoiceDecisionsTest {
 
     @Test
     fun `the setting after each result`() {
-        assertEquals(VoiceSetup.OFF, VoiceDecisions.setup(on = false, winner = VoiceWinner.Chooser, choseHopscreen = true))
-        assertEquals(VoiceSetup.READY, VoiceDecisions.setup(true, VoiceWinner.Hopscreen, choseHopscreen = true))
-        assertEquals(VoiceSetup.READY, VoiceDecisions.setup(true, VoiceWinner.Hopscreen, choseHopscreen = false))
-        assertEquals(VoiceSetup.OTHER_APP, VoiceDecisions.setup(true, VoiceWinner.Other("app.google"), choseHopscreen = false))
+        assertEquals(VoiceSetup.READY, VoiceDecisions.setup(VoiceWinner.Hopscreen, choseHopscreen = true))
+        assertEquals(VoiceSetup.READY, VoiceDecisions.setup(VoiceWinner.Hopscreen, choseHopscreen = false))
+        assertEquals(VoiceSetup.OTHER_APP, VoiceDecisions.setup(VoiceWinner.Other("app.google"), choseHopscreen = false))
         // The user left the chooser: still one step to do. The user chose Hopscreen and it asks again: no "Always" was saved.
-        assertEquals(VoiceSetup.CHOOSE, VoiceDecisions.setup(true, VoiceWinner.Chooser, choseHopscreen = false))
-        assertEquals(VoiceSetup.STILL_ASKS, VoiceDecisions.setup(true, VoiceWinner.Chooser, choseHopscreen = true))
+        assertEquals(VoiceSetup.CHOOSE, VoiceDecisions.setup(VoiceWinner.Chooser, choseHopscreen = false))
+        assertEquals(VoiceSetup.STILL_ASKS, VoiceDecisions.setup(VoiceWinner.Chooser, choseHopscreen = true))
     }
 
     @Test

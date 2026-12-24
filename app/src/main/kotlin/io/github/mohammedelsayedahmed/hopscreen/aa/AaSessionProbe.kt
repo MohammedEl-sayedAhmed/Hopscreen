@@ -103,7 +103,7 @@ class AaSessionProbe(
         var active: AaSessionProbe? = null
             private set
 
-        private val assistantKey = AssistantKey()
+        internal val assistantKey = AssistantKey()
 
         /** The session that can take a key now, or null. */
         private fun keySession() = active?.takeIf { it.isConnectionActive && it.inputChannelOpen }

@@ -85,6 +85,10 @@ object AppSettings {
         return { p.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
+    /** The car's voice button opens the assistant in Android Auto (docs/agdr/AgDR-0023-wheel-voice-button.md). */
+    fun wheelVoiceButton(context: Context): Boolean = prefs(context).getBoolean("wheel_voice_button", false)
+    fun setWheelVoiceButton(context: Context, on: Boolean) = prefs(context).edit().putBoolean("wheel_voice_button", on).apply()
+
     fun wirelessCar(context: Context): RememberedCar? {
         val p = prefs(context)
         val address = p.getString("wireless_car_address", null) ?: return null

@@ -1,7 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
 /** One activity that answers the voice request (`ACTION_VOICE_COMMAND`). */
-internal data class VoiceApp(val packageName: String, val className: String, val priority: Int = 0)
+internal data class VoiceApp(val packageName: String, val className: String)
 
 /** Who gets the voice request when the button is pressed. */
 internal sealed interface VoiceWinner {
@@ -32,13 +32,34 @@ internal enum class MicAnswer {
 }
 
 /** What one press does. */
-internal enum class PressPlan { SETUP_CHECK, SEND_KEY, MICROPHONE_FIRST, PASS_ON }
+internal enum class PressPlan {
+    SETUP_CHECK,
+    SEND_KEY,
+    MICROPHONE_FIRST,
+    /** No Android Auto session: stop answering, so that the next press goes to the phone's own voice app. */
+    NO_SESSION,
+}
 
-/** Where a press goes that Hopscreen does not answer. */
-internal sealed interface PassOn {
-    object Nobody : PassOn
-    data class To(val app: VoiceApp) : PassOn
-    object Chooser : PassOn
+/**
+ * When Hopscreen answers the voice request (#141, AgDR-0023). Outside these times the phone works as
+ * without Hopscreen. The default is the state at the start of the process: a crash can leave the
+ * activity on, and nothing here says so.
+ */
+internal data class VoiceSwitch(
+    /** Android Auto connected in this car link, and the link has not ended. A gap inside the link does not count. */
+    val session: Boolean = false,
+    /** Another app or the chooser won the request in this car link. */
+    val lost: Boolean = false,
+    /** The setting's screen shows the step in Android's chooser. */
+    val setup: Boolean = false,
+) {
+    fun answers(setting: Boolean): Boolean = setting && (setup || (session && !lost))
+
+    fun connected() = copy(session = true, lost = false)
+
+    fun linkEnded() = copy(session = false, lost = false)
+
+    fun looked(result: VoiceSetup) = copy(setup = result == VoiceSetup.CHOOSE, lost = result != VoiceSetup.READY)
 }
 
 /** What the setting shows after a look at [VoiceWinner]. */
@@ -59,21 +80,17 @@ internal object VoiceDecisions {
     /** [setupCheck] is true for the request that the setting itself makes. */
     fun plan(setupCheck: Boolean, sessionTakesKeys: Boolean, mic: VoiceMic): PressPlan = when {
         setupCheck -> PressPlan.SETUP_CHECK
-        !sessionTakesKeys -> PressPlan.PASS_ON
+        !sessionTakesKeys -> PressPlan.NO_SESSION
         mic == VoiceMic.MISSING -> PressPlan.MICROPHONE_FIRST
         else -> PressPlan.SEND_KEY
     }
 
     /**
-     * Picks from [others], the apps that answer apart from Hopscreen. As Android does, only those with
-     * the highest priority count. [assistant] is the package of the phone's assistant app, if known.
+     * True when the user saved one of several other apps as the choice, while Hopscreen did not answer.
+     * Android drops that choice as soon as Hopscreen answers, so Hopscreen must not start to.
      */
-    fun passOn(others: List<VoiceApp>, assistant: String?): PassOn {
-        val top = others.maxOfOrNull { it.priority } ?: return PassOn.Nobody
-        val first = others.filter { it.priority == top }
-        val app = first.singleOrNull() ?: first.firstOrNull { it.packageName == assistant }
-        return if (app == null) PassOn.Chooser else PassOn.To(app)
-    }
+    fun userChoseOther(winnerWithoutHopscreen: VoiceWinner, otherApps: Int): Boolean =
+        winnerWithoutHopscreen is VoiceWinner.Other && otherApps > 1
 
     /**
      * [resolved] is the activity that Android would start now, and [answering] all that answer. An
@@ -88,8 +105,7 @@ internal object VoiceDecisions {
     }
 
     /** [choseHopscreen] is true when the user chose Hopscreen in the chooser that the setting opened. */
-    fun setup(on: Boolean, winner: VoiceWinner, choseHopscreen: Boolean): VoiceSetup = when {
-        !on -> VoiceSetup.OFF
+    fun setup(winner: VoiceWinner, choseHopscreen: Boolean): VoiceSetup = when {
         winner == VoiceWinner.Hopscreen -> VoiceSetup.READY
         winner is VoiceWinner.Other -> VoiceSetup.OTHER_APP
         choseHopscreen -> VoiceSetup.STILL_ASKS

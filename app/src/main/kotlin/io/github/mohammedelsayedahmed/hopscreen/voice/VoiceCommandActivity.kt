@@ -13,14 +13,14 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 
 /**
- * Answers the car's voice button (#141, AgDR-0023). It shows nothing. With an Android Auto session it
- * sends the voice key and closes; without one it gives the request to the phone's own voice app.
+ * Answers the car's voice button (#141, AgDR-0023). It shows nothing: it sends the voice key to Android
+ * Auto and closes. [VoiceButton] turns it on only while a car session runs.
  *
  * When the link service has no microphone (it started on a locked phone), Android Auto would hear
  * silence. Only then does this activity show over the lock screen for a moment, because Android gives
  * a service the microphone only while the app has a visible screen.
  *
- * Any app on the phone can start it, so it does nothing else, and it logs nothing from the intent.
+ * While it is on, any app on the phone can start it. So it does nothing else, and it logs nothing from the intent.
  */
 class VoiceCommandActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -51,8 +51,8 @@ class VoiceCommandActivity : Activity() {
                 VoiceButton.hopscreenChosen()
                 finish()
             }
-            PressPlan.SEND_KEY -> sendKeyOrPassOn()
-            PressPlan.PASS_ON -> passOn()
+            PressPlan.SEND_KEY -> sendKey()
+            PressPlan.NO_SESSION -> endWithoutSession()
             PressPlan.MICROPHONE_FIRST -> {
                 waiting = true
                 if (locked || !screenOn) {
@@ -105,19 +105,19 @@ class VoiceCommandActivity : Activity() {
         waiting = false
         handler.removeCallbacks(giveUp)
         log.log("voice button: microphone $microphone after ${SystemClock.elapsedRealtime() - startedAt} ms, visible=${UsbLinkForegroundService.appOnTop()}")
-        sendKeyOrPassOn()
+        sendKey()
     }
 
-    private fun sendKeyOrPassOn() {
+    private fun sendKey() {
         when (AaSessionProbe.requestAssistant(this, "wheel")) {
             // IGNORED is the same press again: the assistant is opening.
             AssistantResult.SENT, AssistantResult.IGNORED -> finish()
-            AssistantResult.NO_SESSION, AssistantResult.FAILED -> passOn()
+            AssistantResult.NO_SESSION, AssistantResult.FAILED -> endWithoutSession()
         }
     }
 
-    private fun passOn() {
-        log.log("voice button: ${VoiceButton.passOn(this, intent)}")
+    private fun endWithoutSession() {
+        VoiceButton.pressedWithoutSession(this)
         finish()
     }
 

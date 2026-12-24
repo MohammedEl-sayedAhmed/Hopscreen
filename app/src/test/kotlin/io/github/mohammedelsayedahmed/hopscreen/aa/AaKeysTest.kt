@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The voice key toward Android Auto (#141). All bytes are made up in the shapes of aasdk's protos. */
@@ -82,6 +83,22 @@ class AaKeysTest {
         clock += 1
         assertEquals(AssistantResult.SENT, key.request("c", 84, session.send, lines::add))
         assertEquals(4, session.sent.size)
+    }
+
+    @Test
+    fun `the age of the last key counts only a key that went out`() {
+        var clock = 10_000L
+        val key = AssistantKey(now = { clock })
+        assertNull(key.msSinceLastKey())
+        key.request("a", 84, null) {}
+        key.request("a", 84, FakeSession(ok = false).send) {}
+        assertNull(key.msSinceLastKey())
+        key.request("a", 84, FakeSession().send) {}
+        assertEquals(0L, key.msSinceLastKey())
+        clock += 700
+        // Ignored, so it does not start the time again.
+        key.request("b", 84, FakeSession().send) {}
+        assertEquals(700L, key.msSinceLastKey())
     }
 
     @Test

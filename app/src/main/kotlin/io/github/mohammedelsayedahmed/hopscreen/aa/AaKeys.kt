@@ -109,6 +109,10 @@ internal class AssistantKey(
 ) {
     private var lastSentAt: Long? = null
 
+    /** The time since the last key that went out, or null when none did. */
+    @Synchronized
+    fun msSinceLastKey(): Long? = lastSentAt?.let { now() - it }
+
     /**
      * [send] sends one key event and returns true when it went out; it is null when no Android Auto
      * session with an open input channel runs.
@@ -120,14 +124,15 @@ internal class AssistantKey(
             log("assistant request from $source: no Android Auto session, key $key not sent")
             return AssistantResult.NO_SESSION
         }
-        val at = now()
-        val last = lastSentAt
-        if (last != null && at - last < minGapMs) {
-            log("assistant request from $source: ignored, ${at - last} ms after the last key")
+        val age = msSinceLastKey()
+        if (age != null && age < minGapMs) {
+            log("assistant request from $source: ignored, $age ms after the last key")
             return AssistantResult.IGNORED
         }
-        lastSentAt = at
-        val sent = send(keycode, true) && send(keycode, false)
+        val at = now()
+        val down = send(keycode, true)
+        if (down) lastSentAt = at
+        val sent = down && send(keycode, false)
         log("assistant request from $source: key $key down+up ${if (sent) "sent" else "send failed"}")
         return if (sent) AssistantResult.SENT else AssistantResult.FAILED
     }

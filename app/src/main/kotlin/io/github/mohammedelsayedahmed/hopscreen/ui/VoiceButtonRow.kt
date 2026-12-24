@@ -17,9 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.tracked
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton
 import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceSetup
@@ -34,17 +36,12 @@ import io.github.mohammedelsayedahmed.hopscreen.voice.VoiceWinner
 @Composable
 internal fun VoiceButtonRow() {
     val context = LocalContext.current
-    var look by remember { mutableStateOf(VoiceButton.look(context)) }
+    var look by remember { mutableStateOf<Pair<VoiceSetup, VoiceWinner>>(stored(context) to VoiceWinner.None) }
     var stillAsks by remember { mutableStateOf(false) }
 
     fun lookAgain() {
         look = VoiceButton.look(context)
-        if (look.first == VoiceSetup.STILL_ASKS) {
-            // A chooser at each press is worse than no setting.
-            VoiceButton.turn(context, false)
-            look = VoiceButton.look(context)
-            stillAsks = true
-        }
+        if (look.first == VoiceSetup.STILL_ASKS) stillAsks = true
     }
 
     fun turn(on: Boolean) {
@@ -57,11 +54,14 @@ internal fun VoiceButtonRow() {
         lookAgain()
         onPauseOrDispose { }
     }
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose { VoiceButton.leftSetup(context) }
+    }
 
     val (setup, winner) = look
     SwitchRow(
         stringResource(R.string.adv_voice), stringResource(R.string.adv_voice_body),
-        setup != VoiceSetup.OFF, "advanced.voice_button", start = 16.dp, // as the choices above it
+        setup != VoiceSetup.OFF && setup != VoiceSetup.STILL_ASKS, "advanced.voice_button", start = 16.dp, // as the choices above it
     ) { turn(it) }
 
     if (stillAsks) {
@@ -78,6 +78,9 @@ internal fun VoiceButtonRow() {
             onCancel = { turn(false) })
     }
 }
+
+/** What the switch shows before the first look, so that it does not move when the screen opens. */
+private fun stored(context: Context) = if (AppSettings.wheelVoiceButton(context)) VoiceSetup.READY else VoiceSetup.OFF
 
 /** [onCancel] is null for a dialog with one button; then a tap outside closes it with [onDismiss]. */
 @Composable
