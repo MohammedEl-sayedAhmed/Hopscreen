@@ -38,13 +38,13 @@ internal enum class PressPlan {
     SETUP_CHECK,
     SEND_KEY,
     MICROPHONE_FIRST,
-    /** No Android Auto session: stop answering, so that the next press goes to the phone's own voice app. */
+    /** No Android Auto session: stop answering, so that the next press goes to the other voice apps. */
     NO_SESSION,
 }
 
 /**
- * When Hopscreen answers the voice request (#141, AgDR-0023). Outside these times the phone works as
- * without Hopscreen. The default is the state at the start of the process: a crash can leave the
+ * When Hopscreen answers the voice request (#141, AgDR-0023). Outside these times only the other voice
+ * apps of the phone answer it. The default is the state at the start of the process: a crash can leave the
  * activity on, and nothing here says so.
  */
 internal data class VoiceSwitch(
@@ -146,15 +146,20 @@ internal object VoiceDecisions {
         else -> VoiceMic.MISSING
     }
 
-    /** The log line at the start of a car session. Package names only. */
-    fun answeringLine(answering: List<VoiceApp>, winner: VoiceWinner): String {
-        val packages = answering.map { it.packageName }.distinct()
+    /** The log line at the start of a car session. It has only the kind of each app: which apps a user has is private. */
+    fun answeringLine(answering: List<VoiceApp>, winner: VoiceWinner, ownPackage: String): String {
+        fun kind(packageName: String) = when {
+            packageName == ownPackage -> "Hopscreen"
+            packageName.startsWith("com.google.android.") -> "Google"
+            else -> "another app"
+        }
+        val apps = answering.map { it.packageName }.distinct().map(::kind)
         val name = when (winner) {
             VoiceWinner.None -> "nobody"
             VoiceWinner.Hopscreen -> "Hopscreen"
-            VoiceWinner.Chooser -> "the chooser"
-            is VoiceWinner.Other -> winner.packageName
+            VoiceWinner.Chooser -> "the app list"
+            is VoiceWinner.Other -> kind(winner.packageName)
         }
-        return "voice request: ${packages.size} app(s) answer $packages, winner: $name"
+        return "voice request: ${apps.size} app(s) answer $apps, winner: $name"
     }
 }

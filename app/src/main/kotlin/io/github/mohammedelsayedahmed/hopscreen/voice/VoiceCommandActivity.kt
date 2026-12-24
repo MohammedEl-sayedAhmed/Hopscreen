@@ -21,7 +21,8 @@ import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
  * silence. Only then does this activity show over the lock screen for a moment, because Android gives
  * a service the microphone only while the app has a visible screen.
  *
- * While it is on, any app on the phone can start it. So it does nothing else, and it logs nothing from the intent.
+ * While it is on, any app on the phone can start it. So it does nothing else, and it logs nothing from the
+ * intent. The log only says if the sender is Android's Bluetooth app.
  */
 class VoiceCommandActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -49,7 +50,7 @@ class VoiceCommandActivity : Activity() {
         val plan = VoiceDecisions.plan(VoiceButton.isSetup(intent), session, mic, covered = locked || !screenOn) {
             LockScreenAccess.state(this).also { access = " showOnLockScreen=${it.logName}" }
         }
-        log.log("voice button: locked=$locked screenOn=$screenOn session=$session microphone=$mic$access -> $plan")
+        log.log("voice button: fromBluetooth=${VoiceButton.fromBluetoothApp(this)} locked=$locked screenOn=$screenOn session=$session microphone=$mic$access -> $plan")
         when (plan) {
             PressPlan.SETUP_CHECK -> {
                 VoiceButton.hopscreenChosen()

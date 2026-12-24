@@ -189,7 +189,7 @@
     <string name="adv_voice_still_asks_body">Your phone would still ask for an app at each press, so Hopscreen turned this off. If your phone shows Always, turn this on again and choose it.</string>
     <string name="adv_voice_ok">OK</string>
     <string name="adv_voice_other">%1$s answers the voice button</string>
-    <string name="adv_voice_other_body">To change that, open the settings of that app, tap Open by default, then Clear default preferences. Then come back here.</string>
+    <string name="adv_voice_other_body">To change that, open the settings of that app, tap Open by default, then Clear default preferences. Then come back here. Outside the car, the voice button of a headset can then ask which app to open.</string>
     <string name="adv_voice_other_go">Open settings</string>
 
     <string name="profiles_title">Car profiles</string>

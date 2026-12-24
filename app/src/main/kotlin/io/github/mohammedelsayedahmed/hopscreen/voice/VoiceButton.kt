@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,7 +10,7 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 
 /**
- * The car's voice button (#141, AgDR-0023). The car sends it over Bluetooth, and Android then starts
+ * The car's voice button (#141, AgDR-0023). When the car sends it over Bluetooth, Android starts
  * an activity with `ACTION_VOICE_COMMAND`. [VoiceCommandActivity] answers that, but only while
  * [VoiceSwitch] says so: Google refuses a voice request that comes from another app, so Hopscreen
  * cannot take a press and give it back.
@@ -17,6 +18,13 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 internal object VoiceButton {
     /** Marks the request that the setting makes, so the driver can choose Hopscreen without a press. */
     private const val EXTRA_SETUP = "io.github.mohammedelsayedahmed.hopscreen.extra.VOICE_SETUP"
+
+    /** Android's Bluetooth app: the name in plain Android, and the one on phones that get it from Google. */
+    private val BLUETOOTH_APPS = setOf("com.android.bluetooth", "com.google.android.bluetooth")
+
+    /** The user id that Android gives to its Bluetooth app, whatever its name is. */
+    private const val BLUETOOTH_UID = 1002
+    private const val UIDS_PER_USER = 100_000
 
     private var switch = VoiceSwitch()
 
@@ -43,7 +51,7 @@ internal object VoiceButton {
         if (!first && (!setting || switch.lost || isOn(context))) return@guarded
         val winner = if (setting) winnerWhenOn(context, "car session") else winner(context, answering(context))
         if (setting) switch = switch.copy(lost = winner != VoiceWinner.Hopscreen)
-        logger(context).log("${VoiceDecisions.answeringLine(answering(context), winner)}, setting on=$setting")
+        logger(context).log("${VoiceDecisions.answeringLine(answering(context), winner, context.packageName)}, setting on=$setting")
         apply(context, "another app gets the press")
     }
 
@@ -104,6 +112,22 @@ internal object VoiceButton {
 
     /** Any app can send broken extras; reading them then throws, and it is no request of ours. */
     fun isSetup(intent: Intent): Boolean = runCatching { intent.getBooleanExtra(EXTRA_SETUP, false) }.getOrDefault(false)
+
+    /**
+     * For the log only: did Android's Bluetooth app start [activity]? "yes", "no" or "unknown". A sender can
+     * write any name into the two extras, so a request with one of them is unknown. So is a sender that
+     * Android hides from this app.
+     */
+    fun fromBluetoothApp(activity: Activity): String = runCatching {
+        val named = activity.intent.hasExtra(Intent.EXTRA_REFERRER) || activity.intent.hasExtra(Intent.EXTRA_REFERRER_NAME)
+        val sender = if (named) null else activity.referrer?.host
+        when {
+            sender == null -> "unknown"
+            sender in BLUETOOTH_APPS -> "yes"
+            activity.packageManager.getPackageUid(sender, 0) % UIDS_PER_USER == BLUETOOTH_UID -> "yes"
+            else -> "no"
+        }
+    }.getOrDefault("unknown")
 
     @Synchronized
     fun hopscreenChosen() {

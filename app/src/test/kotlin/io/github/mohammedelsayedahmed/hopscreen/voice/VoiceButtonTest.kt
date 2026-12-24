@@ -1,11 +1,13 @@
 package io.github.mohammedelsayedahmed.hopscreen.voice
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.net.Uri
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.settings.FakeSharedPreferences
@@ -107,6 +109,36 @@ class VoiceButtonTest {
         assertEquals(GOOGLE, phone.press())
         session.inputChannelOpened()
         assertEquals(OWN, phone.press())
+    }
+
+    @Test
+    fun `the log says if the Bluetooth app started the activity`() {
+        assertEquals("yes", sender("com.android.bluetooth"))
+        assertEquals("yes", sender("com.google.android.bluetooth"))
+        assertEquals("yes", sender("maker.bluetooth", uid = 1002))
+        assertEquals("yes, for the second user of the phone", "yes", sender("maker.bluetooth", uid = 1_001_002))
+        assertEquals("no", sender("app.other", uid = 10_123))
+        assertEquals("hidden by Android", "unknown", sender(null))
+        assertEquals("no such app for us", "unknown", sender("app.hidden"))
+    }
+
+    @Test
+    fun `a sender that names itself or sends a broken request is unknown`() {
+        assertEquals("unknown", sender("com.android.bluetooth") { Mockito.`when`(it.hasExtra(Intent.EXTRA_REFERRER)).thenReturn(true) })
+        assertEquals("unknown", sender("com.android.bluetooth") { Mockito.`when`(it.hasExtra(Intent.EXTRA_REFERRER_NAME)).thenReturn(true) })
+        assertEquals("unknown", sender("com.android.bluetooth") { Mockito.`when`(it.hasExtra(Mockito.any())).thenThrow(IllegalStateException("broken")) })
+    }
+
+    /** Without a [uid], Android does not find the app. */
+    private fun sender(name: String?, uid: Int? = null, request: (Intent) -> Unit = {}): String {
+        val intent = Mockito.mock(Intent::class.java).also(request)
+        val from = name?.let { host -> Mockito.mock(Uri::class.java).also { Mockito.`when`(it.host).thenReturn(host) } }
+        val packages = Mockito.mock(PackageManager::class.java) { uid ?: throw PackageManager.NameNotFoundException() }
+        val activity = Mockito.mock(Activity::class.java)
+        Mockito.`when`(activity.intent).thenReturn(intent)
+        Mockito.`when`(activity.referrer).thenReturn(from)
+        Mockito.`when`(activity.packageManager).thenReturn(packages)
+        return VoiceButton.fromBluetoothApp(activity)
     }
 
     /**
