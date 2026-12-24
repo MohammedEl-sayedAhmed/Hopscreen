@@ -98,9 +98,11 @@ object UpdateChecker {
      *
      * Only one check runs at a time. A check that finds another one running logs that and returns, unless
      * [manual] or [wait] is set: those wait for their turn, because the user or the end of a car session asked for them.
+     *
+     * The daily job gives a [stop], which closes the connection to GitHub when the job ends early (see [JobRun]).
      */
-    internal fun runBackgroundCheck(context: Context, manual: Boolean = false, wait: Boolean = manual) {
-        val body = { guarded({ logger(context).log(it) }, "update check") { runBackgroundCheckUnsafe(context, manual) } }
+    internal fun runBackgroundCheck(context: Context, manual: Boolean = false, wait: Boolean = manual, stop: CheckStop = CheckStop()) {
+        val body = { guarded({ logger(context).log(it) }, "update check") { runBackgroundCheckUnsafe(context, manual, stop) } }
         if (wait) {
             gate.runWhenFree { body() }
         } else if (!gate.runIfFree { body() }) {
@@ -108,7 +110,7 @@ object UpdateChecker {
         }
     }
 
-    private fun runBackgroundCheckUnsafe(context: Context, manual: Boolean) {
+    private fun runBackgroundCheckUnsafe(context: Context, manual: Boolean, stop: CheckStop) {
         if (!manual && !AppSettings.updateAutoCheck(context)) {
             UpdateJobs.sync(context)
             return
@@ -118,7 +120,7 @@ object UpdateChecker {
             reconcilePending(context)
         }
         val channel = AppSettings.updateChannel(context)
-        val result = runCatching { fetchOffer(context, channel) }
+        val result = runCatching { fetchOffer(context, channel, stop) }
         val found = result.getOrNull()
         logger(context).log(
             "update check: channel=${channel.stored} installed=${BuildConfig.VERSION_NAME} manual=$manual " +
@@ -207,8 +209,8 @@ object UpdateChecker {
      * releases answers 200 with an empty list, so a 404 means that the repository is missing or
      * private: it throws, like any other failed request. An offer with neither an APK nor a page throws too.
      */
-    private fun fetchOffer(context: Context, channel: UpdateChannel): Found {
-        val releases = parseReleases(getReleases(context))
+    private fun fetchOffer(context: Context, channel: UpdateChannel, stop: CheckStop = CheckStop()): Found {
+        val releases = parseReleases(getReleases(context, stop))
         val log = { reason: String -> logger(context).log("update check: $reason") }
         if (releases.size >= RELEASES_PAGE_SIZE) log("the release list is full ($RELEASES_PAGE_SIZE entries): an older release may be missing")
         val offer = chooseOffer(releases, channel, BuildConfig.VERSION_NAME, log)
@@ -224,7 +226,7 @@ object UpdateChecker {
      * That saves bandwidth. It does not save rate limit: without a token, GitHub counts a 304 like any other call.
      * The list and its ETag are stored together.
      */
-    private fun getReleases(context: Context): String {
+    private fun getReleases(context: Context, stop: CheckStop): String {
         val cache = releasesCache(context)
         val cached = runCatching { cache.takeIf { it.exists() }?.readText() }.getOrNull()
         val etag = conditionalEtag(stateStore(context).getString(KEY_ETAG, null), cached)
@@ -234,6 +236,10 @@ object UpdateChecker {
             setRequestProperty("Accept", "application/vnd.github+json")
             if (etag != null) setRequestProperty("If-None-Match", etag)
         }
+        return stop.closing(conn::disconnect) { readReleases(context, conn, etag, cached) }
+    }
+
+    private fun readReleases(context: Context, conn: HttpURLConnection, etag: String?, cached: String?): String {
         return try {
             val code = conn.responseCode
             when (releaseAnswer(code, etag != null)) {
@@ -242,7 +248,7 @@ object UpdateChecker {
                     val newEtag = conn.getHeaderField("ETag")
                     runCatching {
                         if (newEtag != null) {
-                            cache.writeText(body)
+                            releasesCache(context).writeText(body)
                             stateStore(context).edit(commit = true) { putString(KEY_ETAG, newEtag) }
                         }
                     }
