@@ -57,6 +57,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Where Android sends the car's USB attach (#158, AgDR-0022). No content: it starts the car session and
+             opens MainActivity. Only after Android refuses the start does it show over the lock screen, see-through.
+             Its own task (no affinity) and no recents entry, so it never stays behind. Keep the attach filter on
+             this activity alone: two activities with it make Android ask which one to open. -->
+        <activity
+            android:name=".CableAttachActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Hopscreen.SeeThrough">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
             </intent-filter>

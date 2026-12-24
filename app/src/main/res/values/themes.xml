@@ -21,7 +21,8 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hopscreen.Dialog</item>
     </style>
 
-    <!-- An activity that shows nothing: the voice button (AgDR-0023). -->
+    <!-- An activity with no content of its own: see-through, with no window animation (AgDR-0022).
+         Over the lock screen only the wallpaper shows through it. -->
     <style name="Theme.Hopscreen.SeeThrough" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowDisablePreview">true</item>

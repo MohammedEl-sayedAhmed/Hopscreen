@@ -106,6 +106,8 @@
     <string name="fgs_connecting_named">Connecting to %1$s…</string>
     <string name="fgs_connected_named">Connected to %1$s</string>
     <string name="wireless_open_to_reconnect">Open Hopscreen to reconnect to %1$s</string>
+    <string name="replug_title">Plug the cable in again</string>
+    <string name="replug_text">The car stopped answering. Pull the cable out of the phone, then plug it in again.</string>
     <string name="ring_searching">Searching</string>
     <string name="ring_waiting">Waiting for the car</string>
     <string name="ring_connecting">Connecting</string>

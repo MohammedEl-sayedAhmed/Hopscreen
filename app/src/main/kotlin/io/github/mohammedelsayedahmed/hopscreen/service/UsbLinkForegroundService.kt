@@ -20,8 +20,10 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.MainActivity
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
@@ -84,6 +86,12 @@ class UsbLinkForegroundService : Service() {
 
     private val wirelessLog by lazy { DiagnosticLogger(this, "wireless") }
     private val phoneLog by lazy { DiagnosticLogger(this, "phone") }
+    private val serviceLog by lazy { DiagnosticLogger(this, "service") }
+
+    // #158: a cable start that came late after the plug-in, and the notice that asks for a new plug-in.
+    private var lateCableStart = false
+    @Volatile private var carShowedPicture = false
+    private var replugAsked = false
     private var wirelessLink: WirelessLink? = null
     private var wirelessTarget: RememberedCar? = null
     private var connectingTo: String? = null
@@ -94,6 +102,11 @@ class UsbLinkForegroundService : Service() {
 
     private val stateListener: (ConnectionSnapshot) -> Unit = {
         updateNotification(it)
+        // The car shows the picture: the link works, so a re-plug notice is wrong now.
+        if (it.carShowsPicture && !carShowedPicture) {
+            carShowedPicture = true
+            handler.post { cancelReplug() }
+        }
         // A reconnect that streams again refills the budget; a dead link never streams, so it still gives up.
         if (it.phase == ConnectionPhase.STREAMING && it.link == CarLink.WIRELESS && it.wireless != WirelessPhase.IDLE) {
             handler.post { onWirelessStreaming() }
@@ -111,6 +124,8 @@ class UsbLinkForegroundService : Service() {
     private val detachReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Log.i(TAG, "USB_ACCESSORY_DETACHED -- stopping in 30s unless reattached")
+            // The driver pulled the cable, as the re-plug notice asks.
+            cancelReplug()
             detachStopRunnable?.let { handler.removeCallbacks(it) }
             val runnable = Runnable {
                 Log.i(TAG, "detachStopRunnable: still unplugged after 30s, stopping")
@@ -164,6 +179,7 @@ class UsbLinkForegroundService : Service() {
             ACTION_START_SESSION -> {
                 // A replug while this service still holds a cable is the same drive, not a fresh connection.
                 val fresh = pendingAccessory == null
+                noteCableStart(intent)
                 handleStart(intent) { accessory -> beginSession(accessory, fresh) }
             }
             ACTION_START_WIRELESS -> {
@@ -263,6 +279,9 @@ class UsbLinkForegroundService : Service() {
                 // A replaced session's end must not stop the service under the new one.
                 if (session !== s) return@post
                 session = null
+                if (!stopping && ReplugNotice.shouldAsk(lateCableStart, isTransportIoFailure(reason), carShowedPicture, replugAsked)) {
+                    notifyReplug(reason)
+                }
                 if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
                     scheduleTransportReconnect()
                 } else {
@@ -367,21 +386,21 @@ class UsbLinkForegroundService : Service() {
 
     /**
      * Adds the microphone type to a running service that was refused it at start, once, when an app
-     * screen is in front and the phone is unlocked. A second startForeground() call may add types
-     * (developer.android.com, "Launch a foreground service"). The call waits for an app screen in front,
-     * because a refused call may take the service out of the foreground.
+     * screen is in front: on an unlocked phone, or over the lock screen. A second startForeground() call
+     * may add types (developer.android.com, "Launch a foreground service"). The call waits for an app
+     * screen in front, because a refused call may take the service out of the foreground.
      */
     private fun maybeAddMicType() {
         // The microphone type only exists from Android 11.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val keyguardLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
         val state = MicTypeRetry.State(Build.VERSION.SDK_INT, micGranted(), foregroundServiceType,
-            HopscreenApplication.inFront, keyguardLocked)
+            HopscreenApplication.inFront, keyguardLocked, appOnTop())
         if (!micRetry.take(state)) return
         try {
             startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
                 state.currentTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            phoneLog.log("microphone type added after the app came to the front")
+            phoneLog.log("microphone type added after the app came to the front (locked=$keyguardLocked)")
         } catch (e: SecurityException) {
             phoneLog.log("microphone type refused again: ${e.message}")
         } catch (e: IllegalStateException) {
@@ -617,6 +636,48 @@ class UsbLinkForegroundService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).notify(OPEN_TO_RECONNECT_ID, n) }
     }
 
+    /**
+     * Notes how long after the plug-in this cable start came (#158). The attach screen puts the plug-in time
+     * in the intent. A start that Android refused and made again later carries the same time, so it shows as late.
+     */
+    private fun noteCableStart(intent: Intent) {
+        val attachedAt = intent.getLongExtra(EXTRA_ATTACHED_AT, 0L)
+        val delayMs = if (attachedAt > 0) SystemClock.elapsedRealtime() - attachedAt else -1L
+        lateCableStart = ReplugNotice.isLateStart(delayMs)
+        carShowedPicture = false
+        cancelReplug()
+        if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (lateCableStart) " (late)" else ""}")
+    }
+
+    /** Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158). */
+    private fun notifyReplug(reason: String) {
+        replugAsked = true
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            serviceLog.log("re-plug notice not shown: notifications are off (session ended: $reason)")
+            return
+        }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val text = getString(R.string.replug_text)
+        val n = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_hopscreen)
+            .setContentTitle(getString(R.string.replug_title))
+            .setSubText(getString(R.string.made_by))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        val posted = runCatching { getSystemService(NotificationManager::class.java).notify(REPLUG_ID, n) }
+        serviceLog.log(if (posted.isSuccess) "re-plug notice shown: the car stopped answering after a late start (session ended: $reason)"
+            else "re-plug notice not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}")
+    }
+
+    private fun cancelReplug() {
+        if (!replugAsked) return
+        replugAsked = false
+        runCatching { getSystemService(NotificationManager::class.java).cancel(REPLUG_ID) }
+    }
+
     /** Transport-level read/write failure, as opposed to a clean close or a real unplug. */
     private fun isTransportIoFailure(reason: String): Boolean =
         reason.contains("read failed", ignoreCase = true) || reason.contains("write failed", ignoreCase = true) ||
@@ -659,6 +720,7 @@ class UsbLinkForegroundService : Service() {
     private fun cleanUp() {
         // A stopping service must not be put back in the foreground for the microphone.
         micRetry.clear()
+        cancelReplug()
         transportReconnectRunnable?.let { handler.removeCallbacks(it) }
         transportReconnectRunnable = null
         closeWireless(disconnect = true)
@@ -751,48 +813,12 @@ class UsbLinkForegroundService : Service() {
 
     companion object {
         private const val TAG = "UsbLinkForegroundService"
-        private const val CHANNEL_ID = "usb_link"
-        private const val NOTIFICATION_ID = 1
-        private const val MAX_TRANSPORT_RECONNECT_ATTEMPTS = 4
-        private const val TRANSPORT_RECONNECT_BASE_DELAY_MS = 2_000L
-        /** QDLink ignores a cable session within 6 s of the last one (Shams-eldin's Emgrand Auto, from QDLink's code). */
-        private val QD_RECONNECT_DELAYS_MS = longArrayOf(6_000, 6_000, 10_000, 30_000, 60_000)
-        private const val OPEN_TO_RECONNECT_ID = 4
-        private const val SEARCH_TIMEOUT_MS = 30_000L
-        private const val CONNECT_TIMEOUT_MS = 30_000L
-        private const val RECONNECT_WINDOW_MS = 120_000L
-        private const val HELLO_WAIT_MS = 3_000L
-
-        const val ACTION_START_SNIFFER = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SNIFFER"
-        const val ACTION_START_ADB_PROBE = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_ADB_PROBE"
         private const val ACTION_ADD_MICROPHONE = "io.github.mohammedelsayedahmed.hopscreen.service.action.ADD_MICROPHONE"
-        const val ACTION_STOP = "io.github.mohammedelsayedahmed.hopscreen.service.action.STOP"
-        const val ACTION_START_SESSION = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SESSION"
-        /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
-        internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
-            snapshot.phase == ConnectionPhase.ERROR && previous != ConnectionPhase.ERROR && snapshot.link != CarLink.WIRELESS
-
-        /** Null keeps trying: inside the mid-drive window a failed attempt goes back to scanning. */
-        internal fun afterFailedAttempt(reconnectUntil: Long, now: Long): WirelessPhase? =
-            if (now < reconnectUntil) null else WirelessPhase.FAILED
-
-        const val ACTION_START_WIRELESS = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_WIRELESS"
-        const val EXTRA_CAR_ADDRESS = "car_address"
-        const val EXTRA_CAR_NAME = "car_name"
 
         /** The service of this process between onCreate and onDestroy. Main thread only. */
         @android.annotation.SuppressLint("StaticFieldLeak") // onDestroy clears it
         private var running: UsbLinkForegroundService? = null
         private var micAnswer: ((MicAnswer) -> Unit)? = null
-
-        /**
-         * True while Android counts a screen of this app as the one on top: on an unlocked phone, or over the
-         * lock screen. A resumed activity behind the lock screen is only "top sleeping", and gets no microphone.
-         */
-        internal fun appOnTop(): Boolean {
-            val importance = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance
-            return HopscreenApplication.inFront && importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-        }
 
         /** Whether Android Auto can hear the driver through this service while no app screen shows. Main thread only. */
         @android.annotation.SuppressLint("InlinedApi") // Android 10 has no microphone type; the constant is a plain int.
@@ -820,6 +846,46 @@ class UsbLinkForegroundService : Service() {
                     micAnswer = null
                     onResult(MicAnswer.REFUSED)
                 }
+        }
+
+        private const val CHANNEL_ID = "usb_link"
+        private const val NOTIFICATION_ID = 1
+        private const val MAX_TRANSPORT_RECONNECT_ATTEMPTS = 4
+        private const val TRANSPORT_RECONNECT_BASE_DELAY_MS = 2_000L
+        /** QDLink ignores a cable session within 6 s of the last one (Shams-eldin's Emgrand Auto, from QDLink's code). */
+        private val QD_RECONNECT_DELAYS_MS = longArrayOf(6_000, 6_000, 10_000, 30_000, 60_000)
+        private const val OPEN_TO_RECONNECT_ID = 4
+        private const val REPLUG_ID = 5
+        private const val SEARCH_TIMEOUT_MS = 30_000L
+        private const val CONNECT_TIMEOUT_MS = 30_000L
+        private const val RECONNECT_WINDOW_MS = 120_000L
+        private const val HELLO_WAIT_MS = 3_000L
+
+        const val ACTION_START_SNIFFER = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SNIFFER"
+        const val ACTION_START_ADB_PROBE = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_ADB_PROBE"
+        const val ACTION_STOP = "io.github.mohammedelsayedahmed.hopscreen.service.action.STOP"
+        const val ACTION_START_SESSION = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_SESSION"
+        /** The plug-in time of a cable start, in [SystemClock.elapsedRealtime] milliseconds (#158). */
+        const val EXTRA_ATTACHED_AT = "attached_at"
+        /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
+        internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
+            snapshot.phase == ConnectionPhase.ERROR && previous != ConnectionPhase.ERROR && snapshot.link != CarLink.WIRELESS
+
+        /** Null keeps trying: inside the mid-drive window a failed attempt goes back to scanning. */
+        internal fun afterFailedAttempt(reconnectUntil: Long, now: Long): WirelessPhase? =
+            if (now < reconnectUntil) null else WirelessPhase.FAILED
+
+        const val ACTION_START_WIRELESS = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_WIRELESS"
+        const val EXTRA_CAR_ADDRESS = "car_address"
+        const val EXTRA_CAR_NAME = "car_name"
+
+        /**
+         * True while Android counts a screen of this app as the one on top: on an unlocked phone, or over the
+         * lock screen. A resumed activity behind the lock screen is only "top sleeping", and gets no microphone.
+         */
+        internal fun appOnTop(): Boolean {
+            val importance = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance
+            return HopscreenApplication.inFront && importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         }
     }
 }
