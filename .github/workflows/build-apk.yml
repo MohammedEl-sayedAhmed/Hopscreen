@@ -113,14 +113,24 @@ jobs:
           HOPSCREEN_KEY_ALIAS: ${{ secrets.HOPSCREEN_KEY_ALIAS }}
         run: python3 .github/scripts/release.py check-key --keystore "$KEYSTORE"
 
-      # The job that holds the signing key never writes the cache. A preview runs on main, where the cache is
-      # writable by default; a release runs on a tag, where it is read-only (AgDR-0001).
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-provider: basic
-          cache-read-only: true
+          cache-provider: external
           validate-wrappers: true
+
+      # A signed build (a release or a preview) uses no cache: it resolves every dependency fresh, so nothing that an
+      # earlier run left in a cache can reach a signed APK (#194). The unsigned dry run may restore the entry of the
+      # app build (android-ci.yml), which only a run on main saves. This job never saves a cache.
+      - name: Restore the Gradle cache (unsigned dry run only)
+        if: ${{ !inputs.sign }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-
 
       # With keystore.properties the release build is signed; without it (the dry run) it comes out unsigned.
       # A preview takes its name, and with it N and the version code, from -PpreviewVersion (AgDR-0009).
@@ -138,7 +148,20 @@ jobs:
           if [ -n "$key" ]; then
             args+=("-PusageKeyGithub=$key")
           fi
-          ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon
+          # Without a cache, Maven Central can answer 429 (Too Many Requests). Then wait and run again, at most
+          # three times. Files that an earlier attempt downloaded stay in ~/.gradle. Any other failure stops at once.
+          for attempt in 1 2 3; do
+            if ./gradlew testGithubDebugUnitTest assembleGithubRelease "${args[@]}" --no-daemon 2>&1 \
+                | tee "$RUNNER_TEMP/gradle.log"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -q "Received status code 429" "$RUNNER_TEMP/gradle.log"; then
+              echo "::warning::Maven Central answered 429 (attempt $attempt of 3). Trying again in $((attempt * 90)) s."
+              sleep $((attempt * 90))
+            else
+              exit 1
+            fi
+          done
 
       # A key that is missing or not an EU key leaves the APK without usage counts (the build turns it into "").
       - name: Check the usage key in the APK
