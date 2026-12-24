@@ -21,10 +21,11 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hopscreen.Dialog</item>
     </style>
 
-    <!-- The cable attach screen (CableAttachActivity): see-through, with no window animation. Over the lock
-         screen only the wallpaper shows through it. -->
-    <style name="Theme.Hopscreen.Attach" parent="android:Theme.Translucent.NoTitleBar">
+    <!-- An activity with no content of its own: see-through, with no window animation (AgDR-0022).
+         Over the lock screen only the wallpaper shows through it. -->
+    <style name="Theme.Hopscreen.SeeThrough" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
     </style>
 
     <!-- Dialogs: a rounded card in the tile colour, with plain-case buttons in the text colour. -->

@@ -36,6 +36,16 @@ class CableAttachManifestTest {
     }
 
     @Test
+    fun `only the attach screen starts a cable session`() {
+        // Android can restore Home with an old intent. When Home handled the plug-in, that started a session with no car.
+        val kotlin = File("src/main/kotlin")
+        val starts = kotlin.walkTopDown().filter { it.extension == "kt" }
+            .filter { file -> file.readLines().any { "LinkServiceStarter.start(" in it && "Kind.CABLE" in it } }
+            .map { it.name }.toList()
+        assertEquals(listOf("CableAttachActivity.kt"), starts)
+    }
+
+    @Test
     fun `the attach screen names the car accessories`() {
         val screen = activities.single { it.attr("name") == ".CableAttachActivity" }
         val meta = screen.getElementsByTagName("meta-data").let { m -> (0 until m.length).map { m.item(it) as Element } }
@@ -48,7 +58,7 @@ class CableAttachManifestTest {
         assertEquals("true", screen.attr("excludeFromRecents"))
         assertEquals("", screen.attr("taskAffinity"))
         assertEquals(true, screen.hasAttributeNS(androidNs, "taskAffinity"))
-        assertEquals("@style/Theme.Hopscreen.Attach", screen.attr("theme"))
+        assertEquals("@style/Theme.Hopscreen.SeeThrough", screen.attr("theme"))
         // Shown over the lock screen only from code, after Android refuses a start, never for every plug-in.
         assertEquals(false, screen.hasAttributeNS(androidNs, "showWhenLocked"))
         assertEquals(false, screen.hasAttributeNS(androidNs, "turnScreenOn"))

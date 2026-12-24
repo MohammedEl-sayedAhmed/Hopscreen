@@ -24,23 +24,14 @@ import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 internal object LinkServiceStarter {
     private var starts: LinkServiceStart<Intent>? = null
 
-    /**
-     * Starts the link service with [intent], a cable ([LinkServiceStart.Kind.CABLE]) or a wireless start.
-     * Returns true when Android took the start. A refused start is kept and made again later.
-     */
-    fun start(context: Context, kind: LinkServiceStart.Kind, intent: Intent): Boolean =
+    /** Starts the link service with [intent], a cable ([LinkServiceStart.Kind.CABLE]) or a wireless start. */
+    fun start(context: Context, kind: LinkServiceStart.Kind, intent: Intent) {
         starts(context.applicationContext).start(kind, intent)
+    }
 
     /** True while a refused cable start waits to be made again. */
     fun cableStartKept(context: Context): Boolean =
         starts(context.applicationContext).pendingKind == LinkServiceStart.Kind.CABLE
-
-    /**
-     * Makes the kept start again now. The attach screen calls it while it shows over the lock screen,
-     * because no other event says when Android counts the app as in front (#158). [trigger] names the
-     * moment in the log. Returns true when Android took the start.
-     */
-    fun retry(context: Context, trigger: String): Boolean = retry(starts(context.applicationContext), trigger)
 
     private fun starts(app: Context): LinkServiceStart<Intent> {
         starts?.let { return it }
@@ -71,14 +62,15 @@ internal object LinkServiceStarter {
         return created
     }
 
-    private fun retry(starts: LinkServiceStart<Intent>, trigger: String): Boolean =
+    private fun retry(starts: LinkServiceStart<Intent>, trigger: String) {
         starts.retry(trigger) { kind -> LinkServiceStart.stillNeeded(kind, ConnectionStateHolder.snapshot) }
+    }
 
     /** The phone is a USB accessory of one car at most, so any entry means that the cable is in. */
     private fun accessoryAttached(app: Context): Boolean =
         runCatching { !app.getSystemService(UsbManager::class.java)?.accessoryList.isNullOrEmpty() }.getOrDefault(false)
 
-    /** The facts that decide whether Android allows the start; the exact rule for a locked phone is not known yet (#145). */
+    /** The facts that decide whether Android allows the start. AgDR-0022 has the rule for a locked phone. */
     private fun phoneState(app: Context): String = runCatching {
         val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked
         val screenOn = app.getSystemService(PowerManager::class.java)?.isInteractive

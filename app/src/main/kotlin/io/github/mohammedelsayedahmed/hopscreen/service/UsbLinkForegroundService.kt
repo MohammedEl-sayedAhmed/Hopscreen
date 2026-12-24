@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.service
 
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -376,21 +377,21 @@ class UsbLinkForegroundService : Service() {
 
     /**
      * Adds the microphone type to a running service that was refused it at start, once, when an app
-     * screen is in front and the phone is unlocked. A second startForeground() call may add types
-     * (developer.android.com, "Launch a foreground service"). The call waits for an app screen in front,
-     * because a refused call may take the service out of the foreground.
+     * screen is in front: on an unlocked phone, or over the lock screen. A second startForeground() call
+     * may add types (developer.android.com, "Launch a foreground service"). The call waits for an app
+     * screen in front, because a refused call may take the service out of the foreground.
      */
     private fun maybeAddMicType() {
         // The microphone type only exists from Android 11.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val keyguardLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
         val state = MicTypeRetry.State(Build.VERSION.SDK_INT, micGranted(), foregroundServiceType,
-            HopscreenApplication.inFront, keyguardLocked)
+            HopscreenApplication.inFront, keyguardLocked, appOnTop())
         if (!micRetry.take(state)) return
         try {
             startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
                 state.currentTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            phoneLog.log("microphone type added after the app came to the front")
+            phoneLog.log("microphone type added after the app came to the front (locked=$keyguardLocked)")
         } catch (e: SecurityException) {
             phoneLog.log("microphone type refused again: ${e.message}")
         } catch (e: IllegalStateException) {
@@ -801,5 +802,14 @@ class UsbLinkForegroundService : Service() {
         const val ACTION_START_WIRELESS = "io.github.mohammedelsayedahmed.hopscreen.service.action.START_WIRELESS"
         const val EXTRA_CAR_ADDRESS = "car_address"
         const val EXTRA_CAR_NAME = "car_name"
+
+        /**
+         * True while Android counts a screen of this app as the one on top: on an unlocked phone, or over the
+         * lock screen. A resumed activity behind the lock screen is only "top sleeping", and gets no microphone.
+         */
+        internal fun appOnTop(): Boolean {
+            val importance = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance
+            return HopscreenApplication.inFront && importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
     }
 }

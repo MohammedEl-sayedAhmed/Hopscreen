@@ -104,7 +104,7 @@ class HopscreenApplication : Application() {
             override fun onActivityResumed(a: android.app.Activity) {
                 inFront = true
                 ActivityLog.activityResumed(a.javaClass.simpleName)
-                frontListeners.forEach { it() }
+                screenShows()
             }
             override fun onActivityPaused(a: android.app.Activity) {
                 inFront = false
@@ -189,5 +189,11 @@ class HopscreenApplication : Application() {
         fun removeFrontListener(listener: () -> Unit) {
             frontListeners.remove(listener)
         }
+
+        /**
+         * Calls the front listeners now. A screen that asks to show over the lock screen resumes before it
+         * shows, so it calls this once its window shows.
+         */
+        fun screenShows() = frontListeners.forEach { it() }
     }
 }
