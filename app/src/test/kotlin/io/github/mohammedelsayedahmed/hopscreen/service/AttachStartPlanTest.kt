@@ -11,7 +11,7 @@ class AttachStartPlanTest {
 
     @Test
     fun aStartThatAndroidTakesAtOnceShowsNothingOverTheLockScreen() {
-        // 21 of the 24 plug-ins with a locked phone in the drive logs: the start was taken in the attach event.
+        // 27 of the 30 plug-ins with a locked phone in the drive logs: Android took the start that the attach event made.
         assertEquals(Step.DONE, next(cableStartKept = false, overLockScreen = false, waitedMs = 0))
     }
 

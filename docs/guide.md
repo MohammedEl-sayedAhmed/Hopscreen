@@ -348,6 +348,7 @@ Hopscreen keeps the start.
 
 Hopscreen then starts the connection by itself.
 If the car screen stays blank, pull the cable and plug it in again.
+A notification on the phone can also ask you to do this: "Plug the cable in again".
 
 ### Home says "Phone linked", and the car shows its own page
 
