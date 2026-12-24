@@ -24,10 +24,11 @@ class JobRunTest {
         val closed = CountDownLatch(1)
         val over = CountDownLatch(1)
         @Volatile var closedOn: Thread? = null
+        @Volatile var beforeClose: () -> Unit = {}
 
         fun run(stop: CheckStop) {
             try {
-                stop.closing({ closedOn = Thread.currentThread(); closed.countDown() }) {
+                stop.closing({ beforeClose(); closedOn = Thread.currentThread(); closed.countDown() }) {
                     waits.countDown()
                     assertTrue(closed.await(5, TimeUnit.SECONDS))
                     throw IOException("closed")
@@ -69,15 +70,21 @@ class JobRunTest {
     }
 
     @Test
-    fun `a stop by the system closes the connection on another thread and never finishes the job`() {
+    fun `a stop by the system does not wait for the close, which runs on another thread, and does not finish the job`() {
         val check = HangingCheck()
+        val stopReturned = CountDownLatch(1)
+        var returnedFirst = false
+        // The close hangs until the stop call has returned. A stop call that waits for the close gives false here.
+        check.beforeClose = { returnedFirst = stopReturned.await(2, TimeUnit.SECONDS) }
         val run = job()
         run.start(check::run)
         await(check.waits)
         run.stoppedBySystem(7)
         run.stoppedBySystem(7)
+        stopReturned.countDown()
         await(check.over)
         awaitLines(2) // the check's own failure line, after the end line
+        assertTrue("the stop call waited for the close", returnedFirst)
         assertFalse(check.closedOn === Thread.currentThread())
         assertEquals(0, finished.get())
         assertEquals(listOf("daily update job ended: stopped by the system (stop reason 7) after N ms"), ends())

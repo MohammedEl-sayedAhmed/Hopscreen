@@ -6,9 +6,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * How long the daily job may run (#188). Android can suspend the whole app while the job runs. If it asks the job to stop
- * then, the app cannot answer, and Android records an ANR. So the job must be short: the slowest good check in our
- * logs took 4.7 s. The check at app start has no such limit, so a check that is cut here is made there or on the next day.
+ * How long the daily job may run (#188). The logs of two ANRs point to a phone that suspends the whole app while the job
+ * runs: the app then cannot answer when Android stops the job. So the job must be short. The slowest good check in our
+ * logs took 4.7 s. A check that needs more than the limit is cut, and made again at the next app start or on the next day.
+ *
+ * An app start that has just scheduled the job leaves its check to the job, so the limit holds for that check too. An
+ * app start that runs its own check has no such limit (see [UpdateChecker.checkIfDue]).
  */
 internal const val JOB_LIMIT_MS = 5_000L
 
@@ -42,7 +45,9 @@ internal class CheckStop {
 
 /**
  * One run of the daily job. It ends once: the check is done, the system stops the job, or [limitMs] passes. The first end
- * wins and is logged. [finish] tells the system that the job is over: at most once, and never after [stoppedBySystem].
+ * wins and is logged. [finish] tells the system that the job is over: at most once, and not when [stoppedBySystem] came
+ * first. If the check or the limit ends the run just before the stop, [finish] can run a moment after the stop. Android
+ * ignores that late call.
  */
 internal class JobRun(
     private val log: (String) -> Unit,
