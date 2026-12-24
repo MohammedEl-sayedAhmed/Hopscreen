@@ -217,7 +217,7 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Delete the keystore and its properties
-        if: ${{ !inputs.sign }}
+        if: always()
         run: rm -f "$KEYSTORE" keystore.properties
 
       - name: Upload the release files

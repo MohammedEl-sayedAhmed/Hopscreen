@@ -495,6 +495,16 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("always()", jobs["publish"])
         self.assertNotIn("!cancelled()", jobs["publish"])
 
+    def test_the_signing_files_are_deleted_on_every_outcome(self):
+        """The delete step runs after a failure too, and nothing else may decide whether it runs."""
+        import re
+        text = self.text("build-apk.yml")
+        steps = re.findall(r"\n      - name: Delete the keystore and its properties\n((?:        [^\n]*\n)+)", text)
+        self.assertEqual(len(steps), 1)
+        conditions = re.findall(r"^        if: (.*)$", steps[0], re.M)
+        self.assertEqual(conditions, ["always()"])
+        self.assertIn('run: rm -f "$KEYSTORE" keystore.properties', steps[0])
+
     def test_the_signing_path_never_restores_or_saves_a_cache(self):
         """#194: a signed build resolves its dependencies fresh; only the unsigned dry run may restore a cache."""
         import re
