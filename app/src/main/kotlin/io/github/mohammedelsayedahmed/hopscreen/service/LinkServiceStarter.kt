@@ -45,7 +45,7 @@ internal object LinkServiceStarter {
             cableAttached = { accessoryAttached(app) },
         )
         starts = created
-        HopscreenApplication.addFrontListener { retry(created, "app screen in front") }
+        HopscreenApplication.addFrontListener { retry(created, HopscreenApplication.frontTrigger) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 when (intent.action) {

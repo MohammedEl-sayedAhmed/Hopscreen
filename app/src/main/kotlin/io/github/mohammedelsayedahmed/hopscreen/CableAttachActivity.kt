@@ -49,7 +49,7 @@ class CableAttachActivity : Activity() {
 
     /** True once the screen stopped asking for the start and only waits for the unlock. */
     private var waitsForUnlock = false
-    private val retryTick = Runnable { if (waitsForUnlock) follow() else tryAgain() }
+    private val retryTick = Runnable { if (waitsForUnlock) follow() else tryAgain("timed try") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,8 +114,8 @@ class CableAttachActivity : Activity() {
     }
 
     /** Lets the starter make the kept start again, and lets the service ask for a missing microphone type. */
-    private fun tryAgain() {
-        HopscreenApplication.screenShows()
+    private fun tryAgain(trigger: String = HopscreenApplication.SCREEN_IN_FRONT) {
+        HopscreenApplication.screenShows(trigger)
         follow()
     }
 
