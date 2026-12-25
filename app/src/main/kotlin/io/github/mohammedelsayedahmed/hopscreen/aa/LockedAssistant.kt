@@ -218,24 +218,28 @@ internal class LockedAssistantRules {
 
     /**
      * Why [talk], which ended at [endedAt], was no failed request: it was long, or Android Auto's assistant
-     * was in use, or it follows such a talk. Then the [ANDROID_AUTO_TALK_MS] count again from its end, because
-     * an answer can go on in several talks. Null when it can be the failure.
+     * was in use, or it follows such a talk. Null when it can be the failure. The [ANDROID_AUTO_TALK_MS] then
+     * count again from its end. But a talk that only follows moves them only within [SAME_ANSWER_MS]. Later it
+     * can be a driver who tries again, and each try would delay the rescue.
      */
     private fun markWork(talk: Talk, endedAt: Long): String? {
         val microphoneAfter = microphoneAt?.let { it - talk.startedAt }
-        val sinceWork = workedUntil?.let { talk.startedAt - it }
         val reason = when {
             endedAt - talk.startedAt >= MAX_LENGTH_MS -> "it did not stop early"
             microphoneAfter != null && microphoneAfter >= 0 ->
                 "Android Auto used the microphone $microphoneAfter ms after the start"
             microphoneAfter != null && -microphoneAfter <= ANDROID_AUTO_TALK_MS ->
                 "Android Auto used the microphone ${-microphoneAfter} ms before the start"
-            sinceWork != null && sinceWork <= ANDROID_AUTO_TALK_MS ->
-                "an assistant did its work until $sinceWork ms before the start"
             else -> null
         }
-        if (reason != null) workedUntil = endedAt
-        return reason
+        if (reason != null) {
+            workedUntil = endedAt
+            return reason
+        }
+        val sinceWork = talk.startedAt - (workedUntil ?: return null)
+        if (sinceWork > ANDROID_AUTO_TALK_MS) return null
+        if (sinceWork <= SAME_ANSWER_MS) workedUntil = endedAt
+        return "an assistant did its work until $sinceWork ms before the start"
     }
 
     private fun nothing(talk: Talk, at: Long, reason: String) = Verdict(false, head(talk, at) + ": nothing sent, $reason")
@@ -264,6 +268,12 @@ internal class LockedAssistantRules {
          * An answer can last longer than this, so the time also counts from the end of a talk that did its work.
          */
         const val ANDROID_AUTO_TALK_MS = 30_000L
+
+        /**
+         * A talk that begins this soon after a talk that did its work goes on with the same answer. In the drive
+         * logs, the runs of one answer came at most 187 ms after an end, and a new request 4.2 s or later.
+         */
+        const val SAME_ANSWER_MS = 2_000L
 
         /** At most one key in this time, so a key that starts nothing cannot repeat itself. */
         const val KEY_GAP_MS = 10_000L

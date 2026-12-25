@@ -214,11 +214,28 @@ class LockedAssistantRulesTest {
     }
 
     @Test
-    fun `each talk that is held back after the work starts the 30 s again`() {
+    fun `a failed try in the 30 s does not delay the rescue of the next one`() {
+        val workEnd = start + 4_000
         run(length = 4_000)
-        assertNothing("an assistant did its work until 30000 ms before the start", run(from = start + 34_000))
-        assertNothing("an assistant did its work until 29000 ms before the start", run(from = start + 65_000))
-        assertTrue(run(from = start + 97_001).sendKey)
+        assertNothing("an assistant did its work until 20000 ms before the start", run(from = workEnd + 20_000))
+        assertTrue(run(from = workEnd + 35_000).sendKey)
+    }
+
+    @Test
+    fun `an answer that goes on in many short talks stays covered after the 30 s`() {
+        run(length = 4_000)
+        for (i in 0 until 20) {
+            assertNothing("an assistant did its work until 500 ms before the start", run(from = start + 4_500 + i * 3_000L, length = 2_500))
+        }
+    }
+
+    @Test
+    fun `only a talk that begins within 2 s of the work goes on with the same answer`() {
+        run(length = 4_000)
+        assertNothing("an assistant did its work until 2000 ms before the start", run(from = start + 6_000)) // Until 8 s.
+        assertNothing("an assistant did its work until 2001 ms before the start", run(from = start + 10_001))
+        assertNothing("an assistant did its work until 30000 ms before the start", run(from = start + 38_000))
+        assertTrue(run(from = start + 38_001).sendKey)
     }
 
     @Test

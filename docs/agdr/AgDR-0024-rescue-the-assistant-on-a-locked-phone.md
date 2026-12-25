@@ -48,7 +48,7 @@ After each end of the mode, wait 400 ms. Then send key code 84 once, only when a
 4. In the 30 s before the first start, Android Auto sent no microphone request, and no talk ended that did its work. The ticket did not have this rule. The replay and the review showed the need for it. A talk did its work in one of these cases:
    - It lasted 4 s or longer.
    - Rule 3 or the microphone part of this rule applied to it.
-   - It was itself held back because an earlier talk did its work. So an answer in several talks stays covered to its end.
+   - It began at most 2 s after a talk that did its work. So an answer in several talks stays covered to its end. A later talk can be a driver who tries again, so it does not start the 30 s again. In the logs, the runs of one answer came at most 0.19 s after an end, and a new request 4.2 s or later.
 5. No assistant talks now, and there is no phone call: the audio mode is normal, and Android Auto reports no call. Android Auto also reports a call that rings silently.
 6. Android Auto sent video on this connection, and the car showed the picture (`carShowsPicture`, AgDR-0014).
 7. The last voice key, from any source, is more than 10 s old.
@@ -85,7 +85,7 @@ Not tested yet: a real "Hey Google" that stops by itself, and a real car. So the
   - Android Auto's assistant speaks with no microphone request before, for example when it reads a message after a tap on the car screen. The screen rule stops this only while the phone is dark.
   - The phone's assistant places a call, and the call state comes later than 400 ms after the assistant's end.
 - The driver must say the request again after the tone. Hopscreen cannot pass on the first words.
-- A failed try inside the 30 s of rule 4 is not rescued, also after a long talk with the phone's own assistant. Such a try can start the 30 s again. So the driver must wait 30 s before the next "Hey Google" can be rescued.
+- A failed try inside the 30 s of rule 4 is not rescued, also after a long talk with the phone's own assistant. Another try after the 30 s is rescued. One exception: a try within 30 s of the last microphone request does start the 30 s again. Then the rescue is ready at most about 64 s after that request.
 - A failed try with a dark screen is not rescued. The log then says so.
 - A car without QDLink counts as showing the picture only after the first touch. Before it, no key goes out.
 - A link service without a microphone still gets the key. The assistant then opens and hears nothing. Since AgDR-0022, a start on a locked phone normally has the microphone.
