@@ -104,6 +104,13 @@ class ReplugNoticeLookTest {
     }
 
     @Test
+    fun `nothing takes the room of the title`() {
+        call("notifyReplug", String::class.java, "watchdog")
+
+        verify(builders.constructed().single(), never()).setSubText(any())
+    }
+
+    @Test
     fun `the notification of the running connection stays on the quiet channel`() {
         call("buildNotification", ConnectionSnapshot::class.java, ConnectionSnapshot())
 

@@ -617,8 +617,8 @@ class UsbLinkForegroundService : Service() {
         val text = getString(R.string.replug_text)
         val n = NotificationCompat.Builder(this, AndroidAutoServer.driverChannel(this))
             .setSmallIcon(R.drawable.ic_stat_hopscreen)
+            // No "Made by" line here: it takes the room of the title, and a driver reads the title at a glance.
             .setContentTitle(getString(R.string.replug_title))
-            .setSubText(getString(R.string.made_by))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
