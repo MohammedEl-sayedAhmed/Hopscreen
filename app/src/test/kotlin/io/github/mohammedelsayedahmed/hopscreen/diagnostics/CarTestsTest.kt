@@ -16,15 +16,24 @@ class CarTestsTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val wheel = CarTests.ALL.first { it.id == "wheel-locked" }
+    private val wheel = CarTests.ALL.first { it.id == "wheel-hold-locked" }
     private val music = CarTests.ALL.first { it.id == "music-bluetooth" }
 
     @Test
     fun `the tests keep their order and their ids`() {
         assertEquals(
-            listOf("phone-settings", "setting-always", "wheel-unlocked", "wheel-locked", "hey-google-locked", "plug-locked", "music-bluetooth"),
+            listOf(
+                "wheel-hold-no-cable", "wheel-hold-cable", "wheel-hold-locked", "wheel-hold-home",
+                "hey-google-number", "maps-search", "music-bluetooth",
+            ),
             CarTests.ALL.map { it.id },
         )
+    }
+
+    @Test
+    fun `no test uses the id of an old one so an old answer never shows`() {
+        val old = setOf("phone-settings", "setting-always", "wheel-unlocked", "wheel-locked", "hey-google-locked", "plug-locked")
+        assertEquals(emptySet<String>(), CarTests.ALL.map { it.id }.toSet() intersect old)
     }
 
     @Test
@@ -68,6 +77,6 @@ class CarTestsTest {
         AppSettings.putBoolean(context, "debug_overlay", true)
         val lines = DiagnosticLogger(context, "test").latestLogFile().readLines()
         assertEquals(1, lines.count { "debug_overlay = true (set)" in it })
-        assertEquals(emptyList<String>(), lines.filter { "wheel-locked" in it })
+        assertEquals(emptyList<String>(), lines.filter { "wheel-hold-locked" in it })
     }
 }
