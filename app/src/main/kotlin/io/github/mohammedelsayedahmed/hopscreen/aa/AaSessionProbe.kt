@@ -131,7 +131,11 @@ class AaSessionProbe(
     /** The playback state and the call state as one line per change (#131). Receive thread only. */
     private val statusLog = AaStatusLog { logger.log(it) }
     private val running = AtomicBoolean(false)
-    /** Called each time the phone reaches service discovery, i.e. a session is up. */
+    private val sessionEnd = AaSessionEnd({ logger.log(it) }) { e ->
+        logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
+        Log.w(TAG, "session failed", e)
+    }
+    /** Called each time the phone reaches service discovery, i.e. a session is up, and again when it can take keys. */
     @Volatile
     var onEstablished: (() -> Unit)? = null
     /** Called when the initial retries ran out without a session (not after stop()). */
@@ -580,15 +584,24 @@ class AaSessionProbe(
                     logger.log("sleep interrupted (stop() requested) -- ending retry loop")
                     return
                 }
+                sessionEnd.settle(stopped = !running.get())
             }
             logger.log("gave up after $attempt attempt(s)")
             if (running.get()) runCatching { onGaveUp?.invoke() }
         } finally {
+            // Only a stop leaves the loop with an end that still waits.
+            sessionEnd.settle(stopped = true)
             running.set(false)
             runCatching { socket?.close() }
             socket = null
             if (active === this) active = null
         }
+    }
+
+    /** Keys reach Android Auto from now on. A press just before this turned the voice button off (#141). */
+    internal fun inputChannelOpened() {
+        inputChannelOpen = true
+        runCatching { onEstablished?.invoke() }
     }
 
     /** @return true if a full session ran (handshake + observation) rather than failing. */
@@ -748,7 +761,7 @@ class AaSessionProbe(
                         )
                         val response = AaProtobuf.Writer().int(1, 0).build() // status = STATUS_SUCCESS
                         channel.sendChannelControl(message.channelId, AaFraming.MSG_CHANNEL_OPEN_RESPONSE, response)
-                        if (message.channelId == AaServiceDiscovery.CHANNEL_INPUT_SOURCE) inputChannelOpen = true
+                        if (message.channelId == AaServiceDiscovery.CHANNEL_INPUT_SOURCE) inputChannelOpened()
                     } else if (chId == AaFraming.MSG_MEDIA_SETUP) {
                         // Setup{type=1}. Video/audio sinks answer with
                         // Config{status=READY(2), max_unacked,
@@ -1005,8 +1018,7 @@ class AaSessionProbe(
             }
             true
         } catch (e: Exception) {
-            logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
-            Log.w(TAG, "session failed", e)
+            sessionEnd.ended(e, stopped = !running.get())
             false
         } finally {
             meter.flush()

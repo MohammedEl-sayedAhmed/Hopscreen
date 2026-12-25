@@ -26,4 +26,12 @@ class LinkPolicyTest {
         assertEquals(io.github.mohammedelsayedahmed.hopscreen.connection.WirelessPhase.FAILED, UsbLinkForegroundService.afterFailedAttempt(reconnectUntil = 120_000, now = 120_001))
         assertEquals(io.github.mohammedelsayedahmed.hopscreen.connection.WirelessPhase.FAILED, UsbLinkForegroundService.afterFailedAttempt(reconnectUntil = 0, now = 5_000))
     }
+
+    @Test
+    fun theEndWithNoCarAttachedIsNotConnectedAndNoError() {
+        val end = UsbLinkForegroundService.notConnected(error.copy(lastError = "no accessory attached", accessoryModel = "Made up"))
+        assertEquals(ConnectionSnapshot(accessoryModel = "Made up"), end)
+        val streaming = ConnectionSnapshot(phase = ConnectionPhase.STREAMING)
+        assertEquals(streaming, UsbLinkForegroundService.notConnected(streaming))
+    }
 }

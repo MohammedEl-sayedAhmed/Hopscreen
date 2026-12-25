@@ -75,6 +75,13 @@ class VoiceDecisionsTest {
     }
 
     @Test
+    fun `turned on during a drive, it answers only after a look`() {
+        val on = VoiceSwitch().connected().turnedOn()
+        assertFalse(on.answers(true))
+        assertTrue(on.looked(VoiceSetup.READY).answers(true))
+    }
+
+    @Test
     fun `at the start of the process it does not answer`() {
         assertFalse(VoiceSwitch().answers(true))
         assertFalse(VoiceSwitch().answers(false))
@@ -158,12 +165,16 @@ class VoiceDecisionsTest {
     }
 
     @Test
-    fun `the log line names the packages and the winner`() {
+    fun `the log line has the kind of each app and never its name`() {
+        val search = VoiceApp("com.google.android.search", "Voice")
+        fun line(answering: List<VoiceApp>, winner: VoiceWinner) = VoiceDecisions.answeringLine(answering, winner, own.packageName)
         assertEquals(
-            "voice request: 2 app(s) answer [app.google, app.maker], winner: the chooser",
-            VoiceDecisions.answeringLine(listOf(google, google.copy(className = "Second"), maker), VoiceWinner.Chooser),
+            "voice request: 3 app(s) answer [Hopscreen, Google, another app], winner: the app list",
+            line(listOf(own, search, search.copy(className = "Second"), maker), VoiceWinner.Chooser),
         )
-        assertEquals("voice request: 0 app(s) answer [], winner: nobody", VoiceDecisions.answeringLine(emptyList(), VoiceWinner.None))
+        assertEquals("voice request: 1 app(s) answer [another app], winner: another app", line(listOf(maker), VoiceWinner.Other(maker.packageName)))
+        assertEquals("voice request: 1 app(s) answer [Google], winner: Google", line(listOf(search), VoiceWinner.Other(search.packageName)))
+        assertEquals("voice request: 0 app(s) answer [], winner: nobody", line(emptyList(), VoiceWinner.None))
     }
 
     @Test
