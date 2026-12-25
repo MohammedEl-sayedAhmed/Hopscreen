@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.link
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,12 +9,19 @@ import java.net.ServerSocket
 
 class ServerRestartWatchTest {
 
-    private val watch = ServerRestartWatch(startedAt = 1_000)
+    private val watch = ServerRestartWatch(startedAt = 1_000, retryMs = ServerRestartWatch.retryMs(silentServer = true))
 
     @Test
-    fun `a port that stays taken gets a try only after 30 s`() {
+    fun `a silent server that keeps the port gets a try only after 30 s`() {
         for (s in 1..29) assertFalse("after $s s", watch.shouldOpen(portTaken = true, now = 1_000 + s * 1_000L))
         assertTrue(watch.shouldOpen(portTaken = true, now = 31_000))
+    }
+
+    @Test
+    fun `after another failure a port that stays taken gets a try after 5 s`() {
+        val other = ServerRestartWatch(startedAt = 1_000, retryMs = ServerRestartWatch.retryMs(silentServer = false))
+        val tries = (1..5).filter { other.shouldOpen(portTaken = true, now = 1_000 + it * 1_000L) }
+        assertEquals("seconds with a try", listOf(5), tries)
     }
 
     @Test

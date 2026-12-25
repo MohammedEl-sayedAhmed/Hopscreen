@@ -116,9 +116,12 @@ class AaSessionProbe(
     /** Called each time the phone reaches service discovery, i.e. a session is up. */
     @Volatile
     var onEstablished: (() -> Unit)? = null
-    /** Called when the initial retries ran out without a session, or the server is silent (not after stop()). */
+    /**
+     * Called when the initial retries ran out without a session, or at once for a silent server (not after stop()).
+     * The value is true for a silent server.
+     */
     @Volatile
-    var onGaveUp: (() -> Unit)? = null
+    var onGaveUp: ((silentServer: Boolean) -> Unit)? = null
     private var socket: Socket? = null
     private var worker: Thread? = null
 
@@ -496,7 +499,7 @@ class AaSessionProbe(
 
     /**
      * Set once a real session establishes (service discovery accepted). After
-     * that point `run()` keeps reconnecting indefinitely rather than giving
+     * that point `run()` keeps reconnecting until a silent server or stop(), rather than giving
      * up after [Config.maxAttempts] -- a dropped link (car power cycle, phone
      * screen lock, etc.) should auto-recover, not need a manual retrigger.
      * Bounded retries still apply before the *first* successful session, so a
@@ -512,8 +515,9 @@ class AaSessionProbe(
         // The gearhead's head unit server appears to service one connection at
         // a time and goes deaf to the next one after a session dies uncleanly
         // (observed: attempt at 16:54:18 answered instantly, the one at
-        // 16:55:17 got no reply at all). Retry on a fresh socket rather than
-        // reporting a protocol failure that is really a stale-session artefact.
+        // 16:55:17 got no reply at all). A fresh socket never helped a server that
+        // gives no version answer (#216), so that ends the loop; other failures get a retry.
+        silentServer = false
         var attempt = 0
         try {
             while (running.get() && (everEstablished || attempt < config.maxAttempts)) {
@@ -544,7 +548,7 @@ class AaSessionProbe(
                 }
             }
             logger.log("gave up after $attempt attempt(s)")
-            if (running.get()) runCatching { onGaveUp?.invoke() }
+            if (running.get()) runCatching { onGaveUp?.invoke(silentServer) }
         } finally {
             running.set(false)
             runCatching { socket?.close() }

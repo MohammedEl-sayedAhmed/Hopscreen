@@ -240,24 +240,27 @@ class CarSession(
     @Volatile private var pollThread: Thread? = null
 
     /** Server listening but every handshake failed: tell the driver, keep retrying. */
-    private fun onAaNotResponding() {
+    private fun onAaNotResponding(silentServer: Boolean = false) {
         if (!mayAutoOpenAa(released, display.screen)) return
+        // A tick that is due now would take the ended session for an exit and put Closed over the hint.
+        aaWatchdog.removeCallbacks(aaWatchdogTick)
         inactiveSince = 0L
-        logger.log("Android Auto handshake retries used up -- server not responding")
+        val retryMs = ServerRestartWatch.retryMs(silentServer)
+        logger.log("Android Auto server not responding -- showing the hint, next try after $retryMs ms or a restart")
         // The usage thread counts this at most once in each car session, however many retry cycles the stall has.
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaNotResponding()
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
         // From here on, the poll looks for a restart of the server (#216). It starts behind the posted hint,
         // so that it cannot read the old screen and end.
-        main.post { startServerPoll(RESTART_POLL_MS) }
+        main.post { startServerPoll(RESTART_POLL_MS, retryMs) }
     }
 
     /** While the car waits on the server, check it off the main thread and reopen Android Auto once it's up. */
-    private fun startServerPoll(intervalMs: Long) {
+    private fun startServerPoll(intervalMs: Long, retryMs: Long = ServerRestartWatch.retryMs(silentServer = false)) {
         if (released || pollThread?.isAlive == true) return
         pollThread = Thread({
-            val restart = ServerRestartWatch(android.os.SystemClock.elapsedRealtime())
+            val restart = ServerRestartWatch(android.os.SystemClock.elapsedRealtime(), retryMs)
             try {
                 while (true) {
                     Thread.sleep(intervalMs)
@@ -408,7 +411,7 @@ class CarSession(
         // (showStatus sets mode away from AA first) should stop the probe in onSurface(null).
         val myProbe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
         // A session taken over from an earlier link must show the hint on this one.
-        myProbe?.onGaveUp = { main.post { onAaNotResponding() } }
+        myProbe?.onGaveUp = { silent -> main.post { onAaNotResponding(silent) } }
         display.showAa(
             videoWidth = config.resolution.width,
             videoHeight = config.resolution.height,
