@@ -5,9 +5,18 @@
 <p align="center">
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases/latest"><img src="https://img.shields.io/github/v/release/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="Latest release" /></a>
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases"><img src="https://img.shields.io/github/downloads/MohammedEl-sayedAhmed/Hopscreen/total?color=111214" alt="Downloads" /></a>
+  <a href="#what-you-need"><img src="https://img.shields.io/badge/Android-10%2B-111214?logo=android&logoColor=white" alt="Needs Android 10 or newer" /></a>
+  <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/works%20with-CarbitLink%20%7C%20QDLink-111214" alt="Works with CarbitLink and QDLink" /></a>
+  <a href="#how-to-use"><img src="https://img.shields.io/badge/languages-English%20%7C%20Arabic-111214" alt="In English and Arabic" /></a>
+  <a href="docs/guide.md#privacy"><img src="https://img.shields.io/badge/ads-none-111214" alt="No ads" /></a>
+  <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases"><img src="https://img.shields.io/github/v/release/MohammedEl-sayedAhmed/Hopscreen?include_prereleases&filter=*-preview*&label=preview&color=111214" alt="Newest preview" /></a>
+  <br />
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/android-ci.yml"><img src="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI" /></a>
-  <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/stargazers"><img src="https://img.shields.io/github/stars/MohammedEl-sayedAhmed/Hopscreen?style=flat&color=111214" alt="Stars" /></a>
+  <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/codeql.yml"><img src="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/MohammedEl-sayedAhmed/Hopscreen"><img src="https://api.scorecard.dev/projects/github.com/MohammedEl-sayedAhmed/Hopscreen/badge" alt="OpenSSF Scorecard" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="License: GPL-3.0" /></a>
+  <a href="docs/building.md"><img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-111214?logo=kotlin&logoColor=white" alt="Written in Kotlin with Jetpack Compose" /></a>
+  <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/commits/main"><img src="https://img.shields.io/github/last-commit/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="Last commit" /></a>
 </p>
 
 Website, in English and Arabic: <https://mohammedel-sayedahmed.github.io/Hopscreen/>
