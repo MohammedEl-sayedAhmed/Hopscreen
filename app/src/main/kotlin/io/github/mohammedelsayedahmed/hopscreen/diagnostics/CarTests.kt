@@ -51,6 +51,7 @@ object CarTests {
             "wheel-hold-home", R.string.dev_cartest_home, R.string.dev_cartest_home_how,
             listOf(
                 CarTestResult("car-screen", R.string.dev_cartest_wheel_car),
+                CarTestResult("heard-only", R.string.dev_cartest_home_heard),
                 CarTestResult("phone", R.string.dev_cartest_wheel_phone),
                 CarTestResult("car-own", R.string.dev_cartest_wheel_own),
                 CarTestResult("nothing", R.string.dev_cartest_nothing),
