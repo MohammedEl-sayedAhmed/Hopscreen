@@ -3,6 +3,7 @@ package io.github.mohammedelsayedahmed.hopscreen
 import android.app.Application
 import android.os.Process
 import android.util.Log
+import io.github.mohammedelsayedahmed.hopscreen.aa.LockedAssistantWatch
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ConnectionLog
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
@@ -35,6 +36,7 @@ class HopscreenApplication : Application() {
         SystemEventsLog.start(this)
         ConnectionLog.start(this)
         PhoneAudioLog.start(this)
+        LockedAssistantWatch.start(this)
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)

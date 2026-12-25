@@ -206,6 +206,12 @@ class AaSessionProbe(
     /** Like [hasReceivedVideo] but for the current connection only; the watchdog keeps using the session-wide flag. */
     @Volatile private var videoThisConnection = false
 
+    /** True while Android Auto is connected and sent video on this connection (#204). */
+    val showsPicture: Boolean get() = isConnectionActive && videoThisConnection
+
+    /** True while Android Auto reports a call, also one that rings silently (#204). */
+    val callInProgress: Boolean get() = statusLog.callInProgress
+
     /** Like setting [videoSink] directly, but also replays cached SPS/PPS + last keyframe if we have them. */
     fun attachVideoSink(sink: (timestampUs: Long, nal: ByteArray) -> Unit) {
         videoSink = sink
@@ -928,6 +934,7 @@ class AaSessionProbe(
                         logger.log(AaKeys.microphoneRequestLine(chBody))
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
+                        LockedAssistantWatch.onMicrophoneRequest()
                         if (open) {
                             micCapture?.stop()
                             micCapture = AaMicCapture(context) { pcm ->
