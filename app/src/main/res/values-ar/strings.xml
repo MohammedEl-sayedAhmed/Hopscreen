@@ -29,6 +29,7 @@
     <string name="home_wifi_settings">إعدادات الواي فاي</string>
     <string name="home_disconnect">قطع الاتصال</string>
     <string name="home_send_logs">إرسال السجلات</string>
+    <string name="home_logs_failed">تعذّر تجهيز السجلات. حاول مرة أخرى.</string>
     <string name="home_needs_tap_title">شغّل &#8296;Android&#160;Auto&#8297;</string>
     <string name="home_needs_tap_body">خادمه متوقف. ضغطة واحدة تكفي.</string>
     <string name="home_connected_title">متصل</string>

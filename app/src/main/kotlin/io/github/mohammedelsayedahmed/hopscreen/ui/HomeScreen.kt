@@ -354,8 +354,10 @@ fun SendLogsLink(log: String, modifier: Modifier = Modifier) {
                     io.github.mohammedelsayedahmed.hopscreen.usage.Usage.logsShared()
                 }
                 .onFailure {
+                    // The screen left mid-export: the scope cancels the work. That is not an error, so no toast and no log line.
+                    if (it is kotlin.coroutines.cancellation.CancellationException) throw it
                     DiagnosticLogger(context, "app").error("export failed: $it")
-                    Toast.makeText(context, it.toString(), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, R.string.home_logs_failed, Toast.LENGTH_LONG).show()
                 }
         }
     }
