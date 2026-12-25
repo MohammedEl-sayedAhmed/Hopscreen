@@ -67,25 +67,40 @@ class ReadmeTest(unittest.TestCase):
         top = text.split("\n## ", 1)[0]
         self.assertIn('<img src="docs/assets/hero-en.png"', top)
         self.assertLess(top.index("docs/assets/hero-en.png"), top.index("img.shields.io"))
-        self.assertEqual(top.count("<img "), 6)
+        self.assertEqual(top.count("<img "), 14)
         # the Building section is one sentence that links docs/building.md
         building = text.split("\n## Building\n", 1)[1].split("\n## ", 1)[0].strip()
         self.assertEqual(building.count(". "), 0)
         self.assertIn("(docs/building.md)", building)
 
-    def test_the_readme_has_five_badges_that_link_their_pages(self):
+    def test_the_readme_has_its_badges_in_order_and_each_links_its_page(self):
         top = (ROOT / "README.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
         badges = re.findall(r'<a href="([^"]+)"><img src="([^"]+)" alt="([^"]+)" /></a>', top)
         repo = "https://github.com/MohammedEl-sayedAhmed/Hopscreen"
-        self.assertEqual([(href, alt) for href, _, alt in badges], [
-            (f"{repo}/releases/latest", "Latest release"),
-            (f"{repo}/releases", "Downloads"),
-            (f"{repo}/actions/workflows/android-ci.yml", "Android CI"),
-            (f"{repo}/stargazers", "Stars"),
-            ("LICENSE", "License: GPL-3.0"),
-        ])
-        for _, src, _ in badges:
-            self.assertTrue(src.startswith(("https://img.shields.io/github/", f"{repo}/actions/workflows/")), src)
+        expected = [  # the link, a part of the picture's address, and the text for screen readers
+            # for users
+            (f"{repo}/releases/latest", "/github/v/release/", "Latest release"),
+            (f"{repo}/releases", "/github/downloads/", "Downloads"),
+            ("#what-you-need", "/badge/Android-", "Needs Android 10 or newer"),
+            ("#will-it-work-in-my-car", "/badge/works%20with-", "Works with CarbitLink and QDLink"),
+            ("#how-to-use", "/badge/languages-", "In English and Arabic"),
+            ("docs/guide.md#privacy", "/badge/ads-", "No ads"),
+            (f"{repo}/releases", "&label=preview&", "Newest preview"),
+            # for developers
+            (f"{repo}/actions/workflows/android-ci.yml", "/android-ci.yml/badge.svg", "Android CI"),
+            (f"{repo}/actions/workflows/codeql.yml", "/codeql.yml/badge.svg", "CodeQL"),
+            ("https://scorecard.dev/viewer/?uri=github.com/MohammedEl-sayedAhmed/Hopscreen", "//api.scorecard.dev/",
+             "OpenSSF Scorecard"),
+            ("LICENSE", "/github/license/", "License: GPL-3.0"),
+            ("docs/building.md", "/badge/Kotlin-", "Written in Kotlin with Jetpack Compose"),
+            (f"{repo}/commits/main", "/github/last-commit/", "Last commit"),
+        ]
+        self.assertEqual([(href, alt) for href, _, alt in badges], [(href, alt) for href, _, alt in expected])
+        for (_, src, alt), (_, part, _) in zip(badges, expected):
+            self.assertIn(part, src, alt)
+            self.assertTrue(src.startswith((
+                "https://img.shields.io/", f"{repo}/actions/workflows/",
+                "https://api.scorecard.dev/projects/github.com/MohammedEl-sayedAhmed/Hopscreen/")), src)
 
     def test_building_names_every_gradle_task_that_a_workflow_runs(self):
         building = (ROOT / "docs" / "building.md").read_text(encoding="utf-8")
