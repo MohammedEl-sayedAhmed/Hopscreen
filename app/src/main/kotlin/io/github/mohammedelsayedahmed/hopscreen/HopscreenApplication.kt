@@ -38,6 +38,7 @@ class HopscreenApplication : Application() {
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.processStarted(this)
         ActivityLog.withSettingSource("one-time move") {
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
@@ -98,13 +99,16 @@ class HopscreenApplication : Application() {
                     inForeground = true
                     ActivityLog.appVisible(true)
                     // Counts one start for each process that showed a screen; the work runs on the usage thread.
-                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    // A press of the car's voice button shows none.
+                    if (a !is io.github.mohammedelsayedahmed.hopscreen.voice.VoiceCommandActivity) {
+                        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    }
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {
                 inFront = true
                 ActivityLog.activityResumed(a.javaClass.simpleName)
-                frontListeners.forEach { it() }
+                screenShows()
             }
             override fun onActivityPaused(a: android.app.Activity) {
                 inFront = false
@@ -188,6 +192,21 @@ class HopscreenApplication : Application() {
 
         fun removeFrontListener(listener: () -> Unit) {
             frontListeners.remove(listener)
+        }
+
+        const val SCREEN_IN_FRONT = "app screen in front"
+
+        /** Why the front listeners run now, for their log lines. */
+        var frontTrigger = SCREEN_IN_FRONT
+            private set
+
+        /**
+         * Calls the front listeners now. A screen that asks to show over the lock screen resumes before it
+         * shows, so it calls this once its window shows, and on a timer while it waits.
+         */
+        fun screenShows(trigger: String = SCREEN_IN_FRONT) {
+            frontTrigger = trigger
+            frontListeners.forEach { it() }
         }
     }
 }

@@ -1,8 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen
 
 import android.content.Intent
-import android.hardware.usb.UsbAccessory
-import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
@@ -18,9 +16,6 @@ import androidx.compose.runtime.setValue
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaTlsReceiver
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaVersionProbe
-import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStart
-import io.github.mohammedelsayedahmed.hopscreen.service.LinkServiceStarter
-import io.github.mohammedelsayedahmed.hopscreen.service.UsbLinkForegroundService
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.AboutScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.AdvancedScreen
@@ -40,7 +35,7 @@ import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
 enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER, CAR_TEST }
 
-/** The phone app: one Compose activity; also where Android sends the car's USB attach. */
+/** The phone app: one Compose activity. The car's USB attach goes to [CableAttachActivity], which opens this one. */
 class MainActivity : ComponentActivity() {
 
     companion object {
@@ -59,7 +54,6 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Restarted after a crash: $summary", Toast.LENGTH_LONG).show()
         }
         AppUpdates.checkIfDue(this)
-        maybeAutoStartOnAttach(intent, recreated = savedInstanceState != null)
         maybeStartAaTls(intent)
         val firstScreen = if (AppSettings.setupComplete(this)) Screen.HOME else Screen.SETUP
         setContent {
@@ -183,20 +177,6 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, getString(R.string.dev_tls_started, mode.name, role.name), Toast.LENGTH_SHORT).show()
     }
 
-    private fun maybeAutoStartOnAttach(intent: Intent?, recreated: Boolean = false) {
-        if (intent?.action != UsbManager.ACTION_USB_ACCESSORY_ATTACHED) return
-        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (io.github.mohammedelsayedahmed.hopscreen.ui.isRepeatedAttach(recreated || fromRecents, io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder.snapshot)) return
-        @Suppress("DEPRECATION")
-        val accessory = intent.getParcelableExtra<UsbAccessory>(UsbManager.EXTRA_ACCESSORY) ?: return
-        Log.i(TAG, "maybeAutoStartOnAttach: launched via attach intent, starting car session")
-        val serviceIntent = Intent(this, UsbLinkForegroundService::class.java)
-            .setAction(UsbLinkForegroundService.ACTION_START_SESSION)
-            .putExtra(UsbManager.EXTRA_ACCESSORY, accessory)
-        // Behind the lock screen Android can refuse this start; the starter keeps it and makes it later (#145).
-        LinkServiceStarter.start(this, LinkServiceStart.Kind.CABLE, serviceIntent)
-    }
-
     override fun onStart() {
         super.onStart()
         // Opening the app connects to the remembered car; the cable and a running attempt both win.
@@ -211,7 +191,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         Log.i(TAG, "onNewIntent: action=${intent.action}")
-        maybeAutoStartOnAttach(intent)
         maybeStartAaTls(intent)
     }
 

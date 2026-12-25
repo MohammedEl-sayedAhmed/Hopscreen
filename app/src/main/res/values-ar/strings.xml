@@ -101,6 +101,8 @@
     <string name="fgs_connecting_named">جارٍ الاتصال بـ &#8296;%1$s&#8297;…</string>
     <string name="fgs_connected_named">متصل بـ &#8296;%1$s&#8297;</string>
     <string name="wireless_open_to_reconnect">افتح &#8296;Hopscreen&#8297; لإعادة الاتصال بـ &#8296;%1$s&#8297;</string>
+    <string name="replug_title">وصّل الكابل مرة أخرى</string>
+    <string name="replug_text">توقفت السيارة عن الرد. افصل الكابل من الهاتف، ثم وصّله مرة أخرى.</string>
     <string name="ring_searching">جارٍ البحث</string>
     <string name="ring_waiting">بانتظار السيارة</string>
     <string name="ring_connecting">جارٍ الاتصال</string>
@@ -168,6 +170,18 @@
     <string name="adv_route_bt_body">يستخدم جهاز بلوتوث متصلًا، وإن لم يوجد فالهاتف.</string>
     <string name="adv_route_device">سماعة الهاتف وميكروفونه</string>
     <string name="adv_route_device_body">دائمًا سماعة الهاتف وميكروفونه.</string>
+    <string name="adv_group_wheel">عجلة القيادة</string>
+    <string name="adv_voice">زر الصوت يفتح &#8296;Android&#160;Auto&#8297;</string>
+    <string name="adv_voice_body">زر الصوت في السيارة يفتح المساعد على شاشة السيارة، وليس على الهاتف. يجب أن يكون الهاتف متصلًا ببلوتوث السيارة.</string>
+    <string name="adv_voice_choose">اختر &#8296;Hopscreen&#8297; ثم «دائمًا»</string>
+    <string name="adv_voice_choose_body">يسأل هاتفك أي تطبيق يستجيب لزر الصوت. اختر &#8296;Hopscreen&#8297; ثم اضغط «دائمًا». تفعل ذلك مرة واحدة.</string>
+    <string name="adv_voice_choose_go">اختيار</string>
+    <string name="adv_voice_still_asks">زر الصوت متوقف</string>
+    <string name="adv_voice_still_asks_body">سيظل هاتفك يسأل عن التطبيق عند كل ضغطة، لذلك أوقف &#8296;Hopscreen&#8297; هذا الخيار. إذا ظهرت «دائمًا» على هاتفك، فشغّل الخيار مرة أخرى واخترها.</string>
+    <string name="adv_voice_ok">حسنًا</string>
+    <string name="adv_voice_other">يستجيب &#8296;%1$s&#8297; لزر الصوت</string>
+    <string name="adv_voice_other_body">لتغيير ذلك، افتح إعدادات ذلك التطبيق، واضغط «الفتح تلقائيًا» ثم «محو الإعدادات المفضّلة التلقائية». ثم ارجع إلى هنا. بعد ذلك، وأنت خارج السيارة، قد يسألك الهاتف أي تطبيق تريد فتحه عندما تضغط زر الصوت في سماعة الرأس.</string>
+    <string name="adv_voice_other_go">فتح الإعدادات</string>
 
     <string name="profiles_title">ملفات السيارات</string>
     <string name="profiles_save_new">+ حفظ الإعدادات الحالية باسم…</string>

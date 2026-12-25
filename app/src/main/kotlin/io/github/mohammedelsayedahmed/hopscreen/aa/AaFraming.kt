@@ -61,6 +61,7 @@ object AaFraming {
     const val MSG_AUDIO_FOCUS_NOTIFICATION = 19
     const val MSG_SHUTDOWN_REQUEST = 15
     const val MSG_SHUTDOWN_RESPONSE = 16
+    const val MSG_VOICE_SESSION_NOTIFICATION = 17
 
     // MediaMessageId.proto (media sink/source channels)
     const val MSG_MEDIA_DATA = 0
@@ -203,6 +204,7 @@ object AaFraming {
         MSG_AUDIO_FOCUS_NOTIFICATION -> "AUDIO_FOCUS_NOTIFICATION"
         MSG_SHUTDOWN_REQUEST -> "SHUTDOWN_REQUEST"
         MSG_SHUTDOWN_RESPONSE -> "SHUTDOWN_RESPONSE"
+        MSG_VOICE_SESSION_NOTIFICATION -> "VOICE_SESSION_NOTIFICATION"
         MSG_MEDIA_DATA -> "MEDIA_DATA"
         MSG_MEDIA_SETUP -> "MEDIA_SETUP"
         MSG_MEDIA_START -> "MEDIA_START/SENSOR_REQUEST" // same numeric id, different channel namespace
