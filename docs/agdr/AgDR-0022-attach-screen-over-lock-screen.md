@@ -1,8 +1,8 @@
 # Start the car session over the lock screen, and ask for a re-plug when the start came too late
 
-**Ticket**: #158
+**Ticket**: #158, #218
 **Date**: 2026-12-24
-**Status**: proposed (branch for #158). Tested on an emulator with Android 16, and on a phone with Android 12, unlocked and locked, with a car simulator on the USB port. Not tested in a car yet. The owner approves the look of the moment over the lock screen and the text of the notice.
+**Status**: proposed (branch for #158). Tested on an emulator with Android 16, and on a phone with Android 12, unlocked and locked, with a car simulator on the USB port. Not tested in a car yet. The owner approved the look and the text on 2026-12-25: the moment over the lock screen as it is, and the notice with a pop-up and a sound (#218).
 
 ## Context
 
@@ -53,6 +53,14 @@ So the refusal is a race: during the attach, the app counts as in front for a sh
 | **Next option, not built:** link the car's Bluetooth to the app once, with `CompanionDeviceManager` | Two documented exemptions: background activity starts, and background service starts with `REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND`. It does not use the lock screen, so Xiaomi's switch does not matter. | The user must link the car once in a system dialog, which is a new step in Setup. It does not give the microphone type by itself. Not tested. |
 | Reset the USB link from the app, so the car starts again | Would fix any late start. | `UsbManager.setCurrentFunctions`, `resetUsbGadget` and `resetUsbPort` are system APIs that need `MANAGE_USB`. Closing and opening the accessory again reads 0 bytes (the drive of #158). |
 
+How the notice "Plug the cable in again" shows (#218):
+
+| Option | For | Against |
+|--------|-----|---------|
+| The quiet channel of the link service, `usb_link` (low importance) | Built first. No sound. | It only shows in the list of notifications. A driver with no picture in the car can miss it. |
+| **The app's channel for notices that need the driver, `aa_needs_tap` (high importance)** | The notice drops down on the screen with a sound, like "Android Auto needs a tap". No new channel in the phone's settings. | A user who made this channel quiet does not hear the notice. |
+| A new channel of high importance | The user can set it apart from the other notice. | One more entry in the phone's settings, for a notice that shows seldom. |
+
 ## Decision
 
 1. A new activity, `CableAttachActivity`, gets the car's USB attach in place of `MainActivity`. It has no content, its own task, and no recents entry. Its theme is see-through with no window animation. It closes itself, so each plug-in launches a new instance.
@@ -63,8 +71,9 @@ So the refusal is a race: during the attach, the app counts as in front for a sh
 6. The service may ask again for a refused microphone type while a screen of the app shows over the lock screen. Before, `MicTypeRetry` wanted an unlocked phone. The new condition is that Android counts the app as on top (`IMPORTANCE_FOREGROUND`). An activity behind the lock screen does not meet it, so it does not use up the one call.
 7. `LockScreenAccess` reads Xiaomi's switch by reflection. The states are allowed, off, unknown and "not a Xiaomi phone". Any error gives unknown. The log has the state and the lock state at each plug-in. The app shows nothing about it yet: a hint is a visible change that needs its own approval.
 8. The service intent carries the plug-in time (`EXTRA_ATTACHED_AT`). The service logs how long after the plug-in each cable start came. A start 3 s or more after it is late.
-9. When the watchdog of the QDLink connection closes a late session before the car showed the picture, the service posts a notice once for the plug-in: "Plug the cable in again. The car stopped answering. Pull the cable out of the phone, then plug it in again." It goes away when the car shows the picture, when the cable is pulled, at a new start, and when the service stops. A failed read or write does not ask, because an unplug ends the session in the same way. The order of the two unplug events does not help: in the drive logs, the detach came before the end of the session in 41 of 70 unplugs with an open session, and on the test phone in none of 54. After the detach, nothing asks until the next start. The rule and its state are in `ReplugNotice`. A CarbitLink connection has no watchdog, so it never asks.
-10. The notice uses the link service's channel (low importance), like "Open Hopscreen to reconnect". It does not pop up.
+9. When the watchdog of the QDLink connection closes a late session before the car showed the picture, the service posts a notice once for the plug-in, on the channel of decision 10: "Plug the cable in again. The car stopped answering. Pull the cable out of the phone, then plug it in again." It goes away when the car shows the picture, when the cable is pulled, at a new start, and when the service stops. A failed read or write does not ask, because an unplug ends the session in the same way. The order of the two unplug events does not help: in the drive logs, the detach came before the end of the session in 41 of 70 unplugs with an open session, and on the test phone in none of 54. After the detach, nothing asks until the next start. The rule and its state are in `ReplugNotice`. A CarbitLink connection has no watchdog, so it never asks.
+10. The notice uses the channel `aa_needs_tap`, so it pops up with a sound (#218). `AndroidAutoServer.driverChannel` is the one place that makes this channel. The notice is public, so a locked phone shows its text also when the user hides sensitive content. The text holds nothing private. The notification of the running connection stays on the quiet channel `usb_link`. The notice has no "Made by" line, because that line cut the title of the closed notice, and a driver must read the title at a glance.
+11. The notice has a notification group of its own. Android 16 puts an app's notices that have no group into one group, from the second notice on. It marks each notice that joins as silent before it alerts (`NotificationManagerService.addAutogroupKeyLocked`). Without a group of its own, the notice made no sound and did not pop up when "Android Auto needs a tap" still showed.
 
 ## Consequences
 
@@ -74,7 +83,9 @@ So the refusal is a race: during the attach, the app counts as in front for a sh
 - If the phone ignores the request to show over the lock screen, the app works as after #145: the start is made at the unlock. Home does not always open then, but the session runs. If the late start fails, the notice tells the driver to re-plug. On a Xiaomi phone this is the case after a refusal until the user turns the switch "Show on Lock screen" on.
 - `MainActivity` does not handle a plug-in any more. So a restored Home never starts a car session, with or without a cable. If Android kills the app during a drive, the session starts again at the next plug-in.
 - The car's time limit is still not known. The notice depends on the car's failure, not on a guess of the limit.
-- The re-plug notice does not pop up. A heads-up notice needs a channel of high importance: a new setting that the owner must approve.
+- The re-plug notice pops up with the phone's notification sound. The closed notice shows the title and the start of the text. A tap on its arrow shows the full text.
+- When another notice of the app still shows, the pop-up is shorter: Android 16 groups the two after 3 s, and the pop-up ends.
+- Android can hold the pop-up and the sound back. It does so for a short time after a restart of the phone (`AvalancheSuppressor`), and it lowers or drops the sound when an app posts several notices in a short time. The notice is then still in the list and on the lock screen.
 
 ## Tests on the emulator
 
@@ -90,6 +101,21 @@ Android 16, with a PIN and a made-up accessory. The 6 s, 8 s and 13 s cases and 
 | The same test build, the cable goes out while the screen waits, then a new plug-in | The screen was closed 3 s after the unplug. The new plug-in made one start at once. |
 | App killed under a saved plug-in screen, then opened with no cable | New app: no service and no error. Old app: a session with no car, and an error. |
 | The same, then a new plug-in | New app: one start. Old app: two starts. |
+
+The re-plug notice (#218), on the same Android version. A test build played the steps of the service: a late start, then a session that the watchdog closed. The sound and the pop-up come from Android's own logs and from pictures of the screen.
+
+| Case | Result |
+|---|---|
+| Unlocked, no other notice | Pops up with a sound. A second end of the session makes no new alert. |
+| Unlocked, "Android Auto needs a tap" still shows, the notice has no group | No pop-up and no sound. Android's log: `PEEK suppressed: notification isSilent`. |
+| The same, the notice has a group of its own | Pops up with a sound. |
+| Unlocked, another notice of the app with default importance still shows | With no group: no pop-up and no sound. With a group of its own: pops up. The sound was held back, because the test had posted several notices in a short time. |
+| Locked with a PIN, sensitive content hidden or shown | The lock screen shows the title and the start of the text, with a sound. A tap on the arrow shows the full text on the locked phone. |
+| Locked, sensitive content hidden, "Android Auto needs a tap" also shows | The re-plug notice shows its title and text. The other notice, which is not public, shows only the app's name. |
+| The cable goes out, or the car shows the picture | The notice goes away. |
+| All cases | The notification of the running connection stays on `usb_link`, with low importance. |
+
+In a first run, which started less than 2 minutes after the boot, no notice popped up. In the run of the table, the test waited for more than 2 minutes.
 
 ## Tests on a locked phone
 
@@ -109,12 +135,13 @@ Android 12 with MIUI 14, locked with a pattern, and a car simulator on the USB p
 2. A start on the owner's locked phone (Android 17), in the car.
 3. The state of Xiaomi's switch on a HyperOS phone, from the log line `show on the lock screen:`. Where the app tells the user to turn it on is a separate design.
 4. The car's limit for a late start, from more drives with the new log line.
+5. The re-plug notice on a real phone: the pop-up, the sound and the lock screen. The tests used the emulator with Android 16, and the drives use a phone with Android 17. The log line `re-plug notice shown` has the importance of the channel.
 
 ## Artifacts
 
-- Issue #158, #145, #152
+- Issue #158, #145, #152, #218
 - `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachActivity.kt`
-- `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/service/AttachStartPlan.kt`, `service/AttachEvents.kt`, `service/ReplugNotice.kt`, `service/LockScreenAccess.kt`, `service/MicTypeRetry.kt`, `service/LinkServiceStarter.kt`, `service/UsbLinkForegroundService.kt`
+- `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/service/AttachStartPlan.kt`, `service/AttachEvents.kt`, `service/ReplugNotice.kt`, `service/LockScreenAccess.kt`, `service/MicTypeRetry.kt`, `service/LinkServiceStarter.kt`, `service/UsbLinkForegroundService.kt`, `aa/AndroidAutoServer.kt`
 - `app/src/main/AndroidManifest.xml`, `app/src/main/res/values/themes.xml`
-- `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachManifestTest.kt`, `service/AttachStartPlanTest.kt`, `service/AttachEventsTest.kt`, `service/ReplugNoticeTest.kt`, `service/LockScreenAccessTest.kt`, `service/MicTypeRetryTest.kt`
-- Platform source: `services/core/java/com/android/server/am/ActiveServices.java`, `services/core/java/com/android/server/wm/KeyguardController.java`, `services/core/java/com/android/server/wm/BackgroundLaunchProcessController.java`, `core/java/android/hardware/usb/UsbManager.java`, `core/java/android/app/ActivityThread.java`, `core/java/android/app/AppOpsManager.java`
+- `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/CableAttachManifestTest.kt`, `service/AttachStartPlanTest.kt`, `service/AttachEventsTest.kt`, `service/ReplugNoticeTest.kt`, `service/ReplugNoticeLookTest.kt`, `service/LockScreenAccessTest.kt`, `service/MicTypeRetryTest.kt`
+- Platform source: `services/core/java/com/android/server/am/ActiveServices.java`, `services/core/java/com/android/server/wm/KeyguardController.java`, `services/core/java/com/android/server/wm/BackgroundLaunchProcessController.java`, `core/java/android/hardware/usb/UsbManager.java`, `core/java/android/app/ActivityThread.java`, `core/java/android/app/AppOpsManager.java`, `services/core/java/com/android/server/notification/GroupHelper.java`, `services/core/java/com/android/server/notification/NotificationManagerService.java`
