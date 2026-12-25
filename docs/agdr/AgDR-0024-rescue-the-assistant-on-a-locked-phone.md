@@ -7,13 +7,13 @@
 ## Context
 
 - The phone is locked and linked to the car. The driver says "Hey Google". The phone's own assistant can take the request, stop after about 2 s, and give Android Auto nothing. The car screen shows nothing.
-- Hopscreen can start Android Auto's assistant itself with key code 84 (#141). The microphone opened 0.5 s after the key on a test phone.
+- Hopscreen can start Android Auto's assistant itself with key code 84 (#141). On a phone with Android 12, Android Auto asked for the microphone 0.25 to 0.92 s after the key (21 keys on 2026-12-24, debug builds of #141 and #204).
 - While the phone's assistant shows, Android mutes Hopscreen's microphone. So the key must wait until that assistant ended.
 - From Android 16 QPR2 on, the audio mode `MODE_ASSISTANT_CONVERSATION` (7) tells every app that an assistant talks. A listener needs no permission.
 
 ## Evidence
 
-The drive logs of 2026-12-05 to 2026-12-24 hold 15 starts of this mode, all on one phone with Android 17.
+The drive logs of 2026-12-05 to 2026-12-24 hold 15 starts of this mode, all on one phone with Android 17. 12 come from build 1.0.2-preview.7 (548a5d3). 3 come from build 1.1.0 (84f3188), and one of these is the failure. Both builds are older than the rescue. The times below are from these logs.
 
 | Case | What the logs show |
 |---|---|
@@ -47,7 +47,7 @@ After each end of the mode, wait 400 ms. Then send key code 84 once, only when a
 
 If the phone's assistant starts again in the 400 ms, the old start is closed without a key, and the new one counts.
 
-**Why 400 ms.** It is more than 6 times the longest gap of 62 ms in the logs. It also gives the assistant's window time to close. Android Auto needs about 0.5 s more to open the microphone. No log shows when the window is really gone, so the car test must check `silenced=` in the microphone log.
+**Why 400 ms.** It is more than 6 times the longest gap of 62 ms in the logs. It also gives the assistant's window time to close. Android Auto then needs 0.25 to 0.92 s more to ask for the microphone (see Context). No log shows when the window is really gone, so the car test must check `silenced=` in the microphone log.
 
 **Before Android 16 QPR2: do nothing.** Another app's recording is visible there, but not which app it is. No source shows what Google's app records when it checks a possible "Hey Google" and rejects it. If that check uses the voice recognition source, each false detection would open the assistant with nobody asking. Voice typing in another app looks the same.
 
