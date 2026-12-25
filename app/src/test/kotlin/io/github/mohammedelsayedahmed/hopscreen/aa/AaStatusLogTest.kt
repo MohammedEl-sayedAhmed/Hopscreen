@@ -196,6 +196,24 @@ class AaStatusLogTest {
     }
 
     @Test
+    fun `a call that rings, runs or is on hold is in progress`() {
+        fun after(vararg calls: ByteArray): Boolean {
+            status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(*calls))
+            return status.callInProgress
+        }
+        assertFalse("before the first status", status.callInProgress)
+        listOf(1, 2, 4, 5, 6).forEach { assertTrue("state $it", after(call(it))) }
+        assertFalse("an inactive call", after(call(3)))
+        assertTrue("one inactive, one active", after(call(3), call(1)))
+        status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, noCall)
+        assertFalse("no call", status.callInProgress)
+
+        after(call(1))
+        status.reset()
+        assertFalse("a new connection", status.callInProgress)
+    }
+
+    @Test
     fun `at most 8 call states in a line, and the capped line is the change key`() {
         val ten = Array(10) { call(if (it < 9) 1 else 2) }
         status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(*ten))

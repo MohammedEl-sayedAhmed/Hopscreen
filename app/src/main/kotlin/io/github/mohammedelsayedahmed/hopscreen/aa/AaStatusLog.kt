@@ -18,7 +18,7 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  * Only the state fields, the position and the app name are read. The song data (message 0x8003 on
  * channel 13) and the caller's number, name, number type and picture never reach a log line.
  *
- * Not thread-safe: call it from the session's receive thread only.
+ * Not thread-safe: call it from the session's receive thread only. [callInProgress] can be read from any thread.
  */
 class AaStatusLog(private val log: (String) -> Unit) {
 
@@ -27,10 +27,16 @@ class AaStatusLog(private val log: (String) -> Unit) {
     private var lastMedia: String? = null
     private var lastCalls: String? = null
 
+    /** True while the last phone status had a call that rings, runs or is on hold. */
+    @Volatile
+    var callInProgress = false
+        private set
+
     /** Forgets the last states, so the first status of a new connection is logged. */
     fun reset() {
         lastMedia = null
         lastCalls = null
+        callInProgress = false
     }
 
     /** Logs a line if [body] changes a state. Never throws: a log line must not end the session. */
@@ -56,7 +62,9 @@ class AaStatusLog(private val log: (String) -> Unit) {
 
     private fun onPhoneStatus(body: ByteArray) {
         // The capped line is the key, so calls past the cap that change give no new line.
-        val line = callStates(body)?.let(::callLine)
+        val states = callStates(body)
+        if (states != null) callInProgress = states.any { it != CALL_INACTIVE }
+        val line = states?.let(::callLine)
         val key = line ?: UNREADABLE
         if (key == lastCalls) return
         lastCalls = key
@@ -74,6 +82,7 @@ class AaStatusLog(private val log: (String) -> Unit) {
         const val MSG_PHONE_STATUS = 0x8001
 
         private const val UNREADABLE = "unreadable"
+        private const val CALL_INACTIVE = 3L
         private const val MAX_APP_NAME = 40
 
         /** At most this many call states in one line; the rest as `+N more`. */

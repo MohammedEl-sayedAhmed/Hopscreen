@@ -42,6 +42,13 @@ object AaProtobuf {
 
         fun message(field: Int, body: ByteArray): Writer = bytes(field, body)
 
+        /** A packed repeated varint field: one length-delimited field that holds the values one after another. */
+        fun packed(field: Int, values: List<Long>): Writer {
+            val body = Writer()
+            values.forEach { body.rawVarint(it) }
+            return bytes(field, body.build())
+        }
+
         fun build(): ByteArray = out.toByteArray()
 
         private fun tag(field: Int, wireType: Int) = rawVarint(((field shl 3) or wireType).toLong())
@@ -105,4 +112,22 @@ object AaProtobuf {
     }
 
     fun utf8(f: Field): String = String(f.bytes ?: ByteArray(0), Charsets.UTF_8)
+
+    /**
+     * Every value of the repeated varint field [number] in [fields], in order. A sender may write the
+     * field packed (one length-delimited field) or not packed (one varint field per value), so both count.
+     * Throws on a malformed packed field.
+     */
+    fun varints(fields: List<Field>, number: Int): List<Long> = fields.filter { it.number == number }.flatMap { f ->
+        if (f.wireType == WIRE_VARINT) return@flatMap listOf(f.varint)
+        val packed = if (f.wireType == WIRE_LENGTH) f.bytes ?: ByteArray(0) else return@flatMap emptyList()
+        val values = ArrayList<Long>()
+        var i = 0
+        while (i < packed.size) {
+            val (v, next) = readVarint(packed, i)
+            values += v
+            i = next
+        }
+        values
+    }
 }

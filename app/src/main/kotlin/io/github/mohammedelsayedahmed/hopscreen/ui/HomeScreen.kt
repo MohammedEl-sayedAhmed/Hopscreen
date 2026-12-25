@@ -341,12 +341,18 @@ private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpen
     }
 }
 
-/** Zips the logs and opens the share sheet, so a tester far away can send them over any chat app. */
+/** "Send logs" as a quiet link. */
 @Composable
 fun SendLogsLink(log: String, modifier: Modifier = Modifier) {
+    DashLink(stringResource(R.string.home_send_logs), log, modifier, onClick = rememberSendLogs())
+}
+
+/** Zips the logs and opens the share sheet, so a tester far away can send them over any chat app. */
+@Composable
+fun rememberSendLogs(): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    DashLink(stringResource(R.string.home_send_logs), log, modifier) {
+    return {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { DiagnosticLogger(context, "app").shareAllLogsIntent() } }
                 .onSuccess {

@@ -3,6 +3,7 @@ package io.github.mohammedelsayedahmed.hopscreen
 import android.app.Application
 import android.os.Process
 import android.util.Log
+import io.github.mohammedelsayedahmed.hopscreen.aa.LockedAssistantWatch
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ConnectionLog
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
@@ -35,9 +36,11 @@ class HopscreenApplication : Application() {
         SystemEventsLog.start(this)
         ConnectionLog.start(this)
         PhoneAudioLog.start(this)
+        LockedAssistantWatch.start(this)
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.processStarted(this)
         ActivityLog.withSettingSource("one-time move") {
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
@@ -98,7 +101,10 @@ class HopscreenApplication : Application() {
                     inForeground = true
                     ActivityLog.appVisible(true)
                     // Counts one start for each process that showed a screen; the work runs on the usage thread.
-                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    // A press of the car's voice button shows none.
+                    if (a !is io.github.mohammedelsayedahmed.hopscreen.voice.VoiceCommandActivity) {
+                        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    }
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {
