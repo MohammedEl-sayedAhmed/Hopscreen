@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.mohammedelsayedahmed.hopscreen.HopscreenApplication
 import io.github.mohammedelsayedahmed.hopscreen.MainActivity
+import io.github.mohammedelsayedahmed.hopscreen.aa.AndroidAutoServer
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
@@ -602,7 +603,11 @@ class UsbLinkForegroundService : Service() {
         if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (ReplugNotice.isLateStart(delayMs)) " (late)" else ""}")
     }
 
-    /** Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158). */
+    /**
+     * Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158).
+     * It pops up with a sound (#218), so it does not use this service's quiet channel. A locked phone shows the
+     * full text, which holds nothing private.
+     */
     private fun notifyReplug(reason: String) {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             serviceLog.log("re-plug notice not shown: notifications are off (session ended: $reason)")
@@ -610,12 +615,17 @@ class UsbLinkForegroundService : Service() {
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = getString(R.string.replug_text)
-        val n = NotificationCompat.Builder(this, CHANNEL_ID)
+        val n = NotificationCompat.Builder(this, AndroidAutoServer.driverChannel(this))
             .setSmallIcon(R.drawable.ic_stat_hopscreen)
             .setContentTitle(getString(R.string.replug_title))
             .setSubText(getString(R.string.made_by))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // Android 16 groups an app's notices that have no group, and it silences each notice that joins. So this
+            // one has a group of its own: it pops up when "Android Auto needs a tap" or an update notice still shows.
+            .setGroup(REPLUG_GROUP)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -772,6 +782,7 @@ class UsbLinkForegroundService : Service() {
         private val QD_RECONNECT_DELAYS_MS = longArrayOf(6_000, 6_000, 10_000, 30_000, 60_000)
         private const val OPEN_TO_RECONNECT_ID = 4
         private const val REPLUG_ID = 5
+        private const val REPLUG_GROUP = "replug"
         private const val SEARCH_TIMEOUT_MS = 30_000L
         private const val CONNECT_TIMEOUT_MS = 30_000L
         private const val RECONNECT_WINDOW_MS = 120_000L

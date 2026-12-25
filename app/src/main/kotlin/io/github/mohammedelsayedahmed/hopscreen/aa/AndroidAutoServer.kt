@@ -43,17 +43,25 @@ object AndroidAutoServer {
         return runCatching { context.startActivity(intent) }.isSuccess
     }
 
-    fun notifyNeedsTap(context: Context, notResponding: Boolean = false) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
+    /**
+     * Makes the channel for the notices that need the driver, and returns its id. This is the one place that
+     * makes it. The high importance lets a notice drop down on the screen with a sound.
+     */
+    fun driverChannel(context: Context): String {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_HIGH),
         )
+        return CHANNEL_ID
+    }
+
+    fun notifyNeedsTap(context: Context, notResponding: Boolean = false) {
+        val manager = context.getSystemService(NotificationManager::class.java)
         val open = settingsIntent(context)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
         val title = if (notResponding) R.string.notif_not_responding_title else R.string.notif_needs_tap_title
         val text = if (notResponding) R.string.notif_not_responding_text else R.string.notif_needs_tap_text
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, driverChannel(context))
             .setSmallIcon(R.drawable.ic_stat_hopscreen)
             .setContentTitle(context.getString(title))
             .setSubText(context.getString(R.string.made_by))
