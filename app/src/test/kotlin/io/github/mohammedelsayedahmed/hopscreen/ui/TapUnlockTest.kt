@@ -38,6 +38,7 @@ class TapUnlockTest {
         for (sub in listOf(Screen.CAR_PICTURE, Screen.SOUND_MIC, Screen.UPDATES, Screen.DEVELOPER)) {
             assertEquals(sub.name, Screen.ADVANCED, backTarget(sub, false, none))
         }
+        assertEquals(Screen.DEVELOPER, backTarget(Screen.CAR_TEST, false, none))
         assertEquals(Screen.SETTINGS, backTarget(Screen.ADVANCED, false, none))
         assertEquals(Screen.HOME, backTarget(Screen.SETTINGS, false, none))
     }
