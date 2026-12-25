@@ -29,6 +29,10 @@ internal object LinkServiceStarter {
         starts(context.applicationContext).start(kind, intent)
     }
 
+    /** True while a refused cable start waits to be made again. */
+    fun cableStartKept(context: Context): Boolean =
+        starts(context.applicationContext).pendingKind == LinkServiceStart.Kind.CABLE
+
     private fun starts(app: Context): LinkServiceStart<Intent> {
         starts?.let { return it }
         val logger = DiagnosticLogger(app, "service")
@@ -41,7 +45,7 @@ internal object LinkServiceStarter {
             cableAttached = { accessoryAttached(app) },
         )
         starts = created
-        HopscreenApplication.addFrontListener { retry(created, "app screen in front") }
+        HopscreenApplication.addFrontListener { retry(created, HopscreenApplication.frontTrigger) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 when (intent.action) {
@@ -66,7 +70,7 @@ internal object LinkServiceStarter {
     private fun accessoryAttached(app: Context): Boolean =
         runCatching { !app.getSystemService(UsbManager::class.java)?.accessoryList.isNullOrEmpty() }.getOrDefault(false)
 
-    /** The facts that decide whether Android allows the start; the exact rule for a locked phone is not known yet (#145). */
+    /** The facts that decide whether Android allows the start. AgDR-0022 has the rule for a locked phone. */
     private fun phoneState(app: Context): String = runCatching {
         val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked
         val screenOn = app.getSystemService(PowerManager::class.java)?.isInteractive

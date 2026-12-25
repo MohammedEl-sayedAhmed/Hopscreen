@@ -158,7 +158,7 @@ class LinkServiceStartTest {
     @Test
     fun aWirelessStartDoesNotReplaceAKeptCableStart() {
         starts.start(Kind.CABLE, "cable-1")
-        // MainActivity.onStart asks for the wireless search right after the attach in onCreate.
+        // MainActivity.onStart asks for the wireless search right after the attach screen opens it.
         androidAllows = true
         assertFalse(starts.start(Kind.WIRELESS, "wireless-1"))
         assertEquals(Kind.CABLE, starts.pendingKind)

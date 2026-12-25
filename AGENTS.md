@@ -41,7 +41,8 @@ The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCo
 
 ```text
 app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
-  MainActivity.kt          launcher and USB-attach entry
+  MainActivity.kt          launcher
+  CableAttachActivity.kt   USB-attach entry; starts the car session, shows over the lock screen only after a refusal
   aa/                      Android Auto client: TLS, framing, protobuf, video decode, audio, mic
   link/                    car session, transports (ADB over AOA, QDLink, Wi-Fi sockets), PXC and mirror channels
   wireless/                Wi-Fi Direct discovery and the hello on TCP 10930
