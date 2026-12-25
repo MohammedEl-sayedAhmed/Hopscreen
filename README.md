@@ -15,6 +15,7 @@
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/android-ci.yml"><img src="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI" /></a>
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/codeql.yml"><img src="https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/MohammedEl-sayedAhmed/Hopscreen"><img src="https://api.scorecard.dev/projects/github.com/MohammedEl-sayedAhmed/Hopscreen/badge" alt="OpenSSF Scorecard" /></a>
+  <br />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="License: GPL-3.0" /></a>
   <a href="docs/building.md"><img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-111214?logo=kotlin&logoColor=white" alt="Written in Kotlin with Jetpack Compose" /></a>
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/commits/main"><img src="https://img.shields.io/github/last-commit/MohammedEl-sayedAhmed/Hopscreen?color=111214" alt="Last commit" /></a>
