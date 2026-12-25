@@ -43,3 +43,7 @@ jobs:
 
       - name: Test the release script and the release workflow's rules
         run: python3 -m unittest discover -s .github/scripts/tests -v
+
+      # The fake car (docs/fake-car.md) is a test tool for the car link. Its tests need no phone and no USB device.
+      - name: Test the fake car
+        run: python3 -m unittest discover -s tools/fake_car/tests -v

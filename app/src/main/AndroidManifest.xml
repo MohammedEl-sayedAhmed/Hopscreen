@@ -27,10 +27,14 @@
 
     <!-- Package visibility (API 30+): needed to launch Android Auto for the
          one-click head-unit-server start, and to read the QDLink app's car
-         table (read-only) for the car's make and model. -->
+         table (read-only) for the car's make and model. The voice request:
+         to see who answers the car's voice button. -->
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.neusoft.qdrivelink" />
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
     </queries>
 
     <application
@@ -53,6 +57,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Where Android sends the car's USB attach (#158, AgDR-0022). No content: it starts the car session and
+             opens MainActivity. Only after Android refuses the start does it show over the lock screen, see-through.
+             Its own task (no affinity) and no recents entry, so it never stays behind. Keep the attach filter on
+             this activity alone: two activities with it make Android ask which one to open. -->
+        <activity
+            android:name=".CableAttachActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Hopscreen.SeeThrough">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
             </intent-filter>
@@ -75,6 +93,23 @@
             android:name=".aa.AaPreviewActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <!-- Answers the car's voice button (AgDR-0023). Off here: with the setting on, the app
+             turns it on for a car session only. Android's Bluetooth app starts it, so it is exported, and
+             any app can start it: it only sends the voice key to Android Auto. -->
+        <activity
+            android:name=".voice.VoiceCommandActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Hopscreen.SeeThrough">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".service.UsbLinkForegroundService"

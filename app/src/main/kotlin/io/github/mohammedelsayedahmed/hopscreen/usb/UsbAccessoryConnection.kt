@@ -39,18 +39,26 @@ class UsbAccessoryConnection private constructor(
          * just return null -- when the accessory has been physically detached
          * since the caller last saw it (e.g. a stale reference reused by a
          * reconnect retry). Catch broadly here so a vanished accessory is a
-         * null return, not an uncaught crash.
+         * null return, not an uncaught crash. [onError] gets the exception, to log it.
          */
-        fun open(context: Context, accessory: UsbAccessory): UsbAccessoryConnection? {
+        fun open(
+            context: Context,
+            accessory: UsbAccessory,
+            onError: (Exception) -> Unit = { Log.w(TAG, "openAccessory threw -- treating as not attached", it) },
+        ): UsbAccessoryConnection? {
             val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
             val pfd = try {
                 usbManager.openAccessory(accessory)
             } catch (e: Exception) {
-                Log.w(TAG, "openAccessory threw -- treating as not attached", e)
+                onError(e)
                 null
             } ?: return null
             val descriptor = pfd.fileDescriptor
             return UsbAccessoryConnection(pfd, accessory, FileInputStream(descriptor), FileOutputStream(descriptor))
         }
+
+        /** Android's answer when no car is on the cable (AOSP `UsbDeviceManager.openAccessory`). */
+        fun isNotAttached(e: Exception?): Boolean =
+            e is IllegalArgumentException && e.message?.contains("no accessory attached") == true
     }
 }

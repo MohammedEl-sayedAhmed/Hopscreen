@@ -67,13 +67,19 @@ class CarSession(
     private fun logBuild() =
         logger.log("car connection start ${io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity.current.line()}")
 
-    fun start(): Boolean {
+    /** Why [start] returned false, or null. */
+    internal var openFailure: OpenFailure? = null
+        private set
+
+    /** [reconnectTry] is the number of the reconnect try that makes this start, 0 for a start of its own. */
+    fun start(reconnectTry: Int = 0): Boolean {
         val accessory = accessory ?: return false
-        logBuild()
-        val conn =UsbAccessoryConnection.open(context, accessory) ?: run {
-            logger.log("openAccessory() returned null")
+        var error: Exception? = null
+        val conn = UsbAccessoryConnection.open(context, accessory) { error = it } ?: run {
+            openFailure = OpenFailure.of(reconnectTry, error).also { if (it.unexpected) logger.error(it.line) else logger.log(it.line) }
             return false
         }
+        logBuild()
         logger.log("Opened accessory ${accessory.manufacturer}/${accessory.model}")
         pictureSignal.clear()
         // Until the car says who it is, show the last car's name; the car's first message replaces it.
@@ -129,6 +135,7 @@ class CarSession(
 
     private fun release() {
         released = true
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.linkEnded(context, this)
         pictureSignal.clear()
         aaWatchdog.removeCallbacksAndMessages(null)
         pollThread?.interrupt()
@@ -194,7 +201,11 @@ class CarSession(
 
     private fun openAndroidAuto() {
         if (released) return
-        if (io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active != null) {
+        val running = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
+        if (running != null) {
+            // A wireless reconnect keeps Android Auto, so this link takes over its session.
+            running.onEstablished = ::onAaEstablished
+            if (running.isConnectionActive) onAaEstablished()
             showAaSurface()
             return
         }
@@ -228,7 +239,7 @@ class CarSession(
             }
             logger.log("openAndroidAuto: starting the Android Auto session probe")
             val probe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe(context)
-            probe.onEstablished = { AndroidAutoServer.cancelNeedsTap(context) }
+            probe.onEstablished = ::onAaEstablished
             probe.onGaveUp = { main.post { onAaNotResponding() } }
             probe.start()
             openingAa = false
@@ -238,6 +249,11 @@ class CarSession(
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var pollThread: Thread? = null
+
+    private fun onAaEstablished() {
+        AndroidAutoServer.cancelNeedsTap(context)
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.connected(context, this) { !released }
+    }
 
     /** Server listening but every handshake failed: tell the driver, keep retrying. */
     private fun onAaNotResponding(silentServer: Boolean = false) {

@@ -41,12 +41,14 @@ The version lives only in `appVersionName` in `app/build.gradle.kts`. `versionCo
 
 ```text
 app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
-  MainActivity.kt          launcher and USB-attach entry
+  MainActivity.kt          launcher
+  CableAttachActivity.kt   USB-attach entry; starts the car session, shows over the lock screen only after a refusal
   aa/                      Android Auto client: TLS, framing, protobuf, video decode, audio, mic
   link/                    car session, transports (ADB over AOA, QDLink, Wi-Fi sockets), PXC and mirror channels
   wireless/                Wi-Fi Direct discovery and the hello on TCP 10930
   video/                   virtual display, car-screen presentations, H.264 encoder
   service/                 foreground service that holds the link
+  voice/                   the car's voice button: answers ACTION_VOICE_COMMAND in a car session, off by default (AgDR-0023)
   settings/  ui/           preferences and Compose screens
   diagnostics/             log file, developer tools
   usage/                   anonymous usage counts (AgDR-0019): event tables, checked(), usage.json, sender, job 3602 (notice: ui/UsageNotice.kt)
@@ -56,6 +58,7 @@ app/src/play/              only the play flavor: AppUpdates, a seam that does no
 app/src/test/kotlin/       unit tests of both flavors
 app/src/testGithub/kotlin/ unit tests of the update code
 docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Direct, QDLink over USB
+tools/fake_car/            laptop tool that plays a QDLink car over USB, to test the car link on a phone with no car (docs/fake-car.md)
 ```
 
 ## Conventions
