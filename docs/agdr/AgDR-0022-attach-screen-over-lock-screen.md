@@ -135,6 +135,7 @@ Android 12 with MIUI 14, locked with a pattern, and a car simulator on the USB p
 2. A start on the owner's locked phone (Android 17), in the car.
 3. The state of Xiaomi's switch on a HyperOS phone, from the log line `show on the lock screen:`. Where the app tells the user to turn it on is a separate design.
 4. The car's limit for a late start, from more drives with the new log line.
+5. The re-plug notice on a real phone: the pop-up, the sound and the lock screen. The tests used the emulator with Android 16, and the drives use a phone with Android 17. The log line `re-plug notice shown` has the importance of the channel.
 
 ## Artifacts
 

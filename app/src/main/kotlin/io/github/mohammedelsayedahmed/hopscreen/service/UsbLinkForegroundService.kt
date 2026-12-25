@@ -605,8 +605,8 @@ class UsbLinkForegroundService : Service() {
 
     /**
      * Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158).
-     * It pops up with a sound (#218), so it does not use this service's quiet channel. A locked phone shows the
-     * full text, which holds nothing private.
+     * It pops up with a sound (#218), so it does not use this service's quiet channel. A locked phone does
+     * not hide its text, which holds nothing private.
      */
     private fun notifyReplug(reason: String) {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
@@ -615,7 +615,8 @@ class UsbLinkForegroundService : Service() {
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = getString(R.string.replug_text)
-        val n = NotificationCompat.Builder(this, AndroidAutoServer.driverChannel(this))
+        val channel = AndroidAutoServer.driverChannel(this)
+        val n = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_stat_hopscreen)
             // No "Made by" line here: it takes the room of the title, and a driver reads the title at a glance.
             .setContentTitle(getString(R.string.replug_title))
@@ -629,9 +630,16 @@ class UsbLinkForegroundService : Service() {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        val posted = runCatching { getSystemService(NotificationManager::class.java).notify(REPLUG_ID, n) }
-        serviceLog.log(if (posted.isSuccess) "re-plug notice shown: the car stopped answering after a late start (session ended: $reason)"
-            else "re-plug notice not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}")
+        val manager = getSystemService(NotificationManager::class.java)
+        val posted = runCatching { manager.notify(REPLUG_ID, n) }
+        // The user can turn the channel off. Android then drops the notice and gives no error.
+        val importance = runCatching { manager.getNotificationChannel(channel)?.importance }.getOrNull()
+        serviceLog.log(when {
+            posted.isFailure -> "re-plug notice not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}"
+            importance == NotificationManager.IMPORTANCE_NONE ->
+                "re-plug notice not shown: its channel $channel is off (session ended: $reason)"
+            else -> "re-plug notice shown: the car stopped answering after a late start (session ended: $reason, channel importance ${importance ?: "unknown"})"
+        })
     }
 
     private fun cancelReplug() {

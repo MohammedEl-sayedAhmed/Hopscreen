@@ -23,6 +23,7 @@ import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
@@ -30,13 +31,14 @@ import org.mockito.Mockito.withSettings
 import java.io.File
 
 /**
- * How the re-plug notice looks (#218): it pops up with a sound, and a locked phone shows its full text. The
+ * How the re-plug notice looks (#218): it pops up with a sound, and a locked phone does not hide its text. The
  * notification of the running car connection stays quiet. The service's own code runs here, on made-up Android
  * classes. [ReplugNoticeTest] has the rule for when the notice shows.
  */
 class ReplugNoticeLookTest {
     private val manager = mock(NotificationManager::class.java)
     private val service = mock(UsbLinkForegroundService::class.java)
+    private val logger = mock(DiagnosticLogger::class.java)
     private val closeables = mutableListOf<AutoCloseable>()
 
     /** The arguments of each channel and each notification builder that the code makes. */
@@ -49,7 +51,7 @@ class ReplugNoticeLookTest {
         `when`(service.getSystemService(NotificationManager::class.java)).thenReturn(manager)
         `when`(service.getString(anyInt())).thenReturn("text")
         UsbLinkForegroundService::class.java.getDeclaredField("serviceLog\$delegate").apply { isAccessible = true }
-            .set(service, lazyOf(mock(DiagnosticLogger::class.java)))
+            .set(service, lazyOf(logger))
 
         val phone = mock(NotificationManagerCompat::class.java)
         `when`(phone.areNotificationsEnabled()).thenReturn(true)
@@ -97,7 +99,7 @@ class ReplugNoticeLookTest {
     }
 
     @Test
-    fun `a locked phone shows the full text of the notice`() {
+    fun `a locked phone does not hide the text of the notice`() {
         call("notifyReplug", String::class.java, "watchdog")
 
         verify(builders.constructed().single()).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -108,6 +110,23 @@ class ReplugNoticeLookTest {
         call("notifyReplug", String::class.java, "watchdog")
 
         verify(builders.constructed().single(), never()).setSubText(any())
+    }
+
+    @Test
+    fun `the log says when the user turned the channel off`() {
+        val channel = mock(NotificationChannel::class.java)
+        `when`(manager.getNotificationChannel("aa_needs_tap")).thenReturn(channel)
+        `when`(channel.importance).thenReturn(NotificationManager.IMPORTANCE_NONE, NotificationManager.IMPORTANCE_HIGH)
+
+        repeat(2) { call("notifyReplug", String::class.java, "watchdog") }
+
+        assertEquals(
+            listOf<Any?>(
+                "re-plug notice not shown: its channel aa_needs_tap is off (session ended: watchdog)",
+                "re-plug notice shown: the car stopped answering after a late start (session ended: watchdog, channel importance 4)",
+            ),
+            mockingDetails(logger).invocations.map { it.arguments[0] },
+        )
     }
 
     @Test
