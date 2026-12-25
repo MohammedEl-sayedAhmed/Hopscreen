@@ -22,7 +22,7 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity
 
 /**
  * Hidden until About's version is tapped 7 times. Tools for testing without a car, and the
- * settings that only a test needs. Logs leave the phone only through "Send logs" on Home.
+ * settings that only a test needs. Logs leave the phone only through "Send logs".
  */
 @Composable
 fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {

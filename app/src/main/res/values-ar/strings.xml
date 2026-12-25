@@ -204,7 +204,7 @@
     <string name="dev_cartest_always_no">لم تظهر «دائمًا»، وتوقف الخيار</string>
     <string name="dev_cartest_always_other">حدث شيء آخر</string>
     <string name="dev_cartest_unlocked">زر عجلة القيادة والهاتف غير مقفل</string>
-    <string name="dev_cartest_unlocked_how">وصّل الكابل وانتظر &#8296;Android&#160;Auto&#8297;. اضغط زر الصوت على عجلة القيادة. انظر إلى الهاتف وإلى شاشة السيارة.</string>
+    <string name="dev_cartest_unlocked_how">يجب أن يكون الهاتف متصلًا ببلوتوث السيارة. وصّل الكابل وانتظر &#8296;Android&#160;Auto&#8297;. اضغط زر الصوت على عجلة القيادة. انظر إلى الهاتف وإلى شاشة السيارة.</string>
     <string name="dev_cartest_unlocked_car">فُتح المساعد على شاشة السيارة</string>
     <string name="dev_cartest_unlocked_list_always">عرض الهاتف قائمة تطبيقات فيها «دائمًا»</string>
     <string name="dev_cartest_unlocked_list">عرض الهاتف قائمة تطبيقات ليس فيها «دائمًا»</string>

@@ -213,7 +213,7 @@
     <string name="dev_cartest_always_no">There was no \"Always\", and the switch went off</string>
     <string name="dev_cartest_always_other">Something else happened</string>
     <string name="dev_cartest_unlocked">Wheel button, phone unlocked</string>
-    <string name="dev_cartest_unlocked_how">Connect the cable and wait for Android&#160;Auto. Press the voice button on the wheel. Look at the phone and at the car screen.</string>
+    <string name="dev_cartest_unlocked_how">The phone must be on the car’s Bluetooth. Connect the cable and wait for Android&#160;Auto. Press the voice button on the wheel. Look at the phone and at the car screen.</string>
     <string name="dev_cartest_unlocked_car">The assistant opened on the car screen</string>
     <string name="dev_cartest_unlocked_list_always">The phone showed a list of apps, with \"Always\"</string>
     <string name="dev_cartest_unlocked_list">The phone showed a list of apps, without \"Always\"</string>

@@ -52,6 +52,7 @@ object CarTests {
                 CarTestResult("heard-not", R.string.dev_cartest_locked_heard_not),
                 CarTestResult("list-behind", R.string.dev_cartest_locked_list),
                 CarTestResult("google-behind", R.string.dev_cartest_locked_google),
+                CarTestResult("car-own", R.string.dev_cartest_unlocked_own),
                 CarTestResult("nothing", R.string.dev_cartest_locked_nothing),
             ),
         ),
