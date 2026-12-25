@@ -67,25 +67,50 @@ class ReadmeTest(unittest.TestCase):
         top = text.split("\n## ", 1)[0]
         self.assertIn('<img src="docs/assets/hero-en.png"', top)
         self.assertLess(top.index("docs/assets/hero-en.png"), top.index("img.shields.io"))
-        self.assertEqual(top.count("<img "), 6)
+        self.assertEqual(top.count("<img "), 14)
         # the Building section is one sentence that links docs/building.md
         building = text.split("\n## Building\n", 1)[1].split("\n## ", 1)[0].strip()
         self.assertEqual(building.count(". "), 0)
         self.assertIn("(docs/building.md)", building)
 
-    def test_the_readme_has_five_badges_that_link_their_pages(self):
+    def test_the_readme_has_its_badges_in_order_and_each_links_its_page(self):
         top = (ROOT / "README.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
         badges = re.findall(r'<a href="([^"]+)"><img src="([^"]+)" alt="([^"]+)" /></a>', top)
         repo = "https://github.com/MohammedEl-sayedAhmed/Hopscreen"
         self.assertEqual([(href, alt) for href, _, alt in badges], [
+            # for users
             (f"{repo}/releases/latest", "Latest release"),
             (f"{repo}/releases", "Downloads"),
+            ("#what-you-need", "Needs Android 10 or newer"),
+            ("#will-it-work-in-my-car", "Works with CarbitLink and QDLink"),
+            ("#how-to-use", "In English and Arabic"),
+            ("docs/guide.md#privacy", "No ads"),
+            (f"{repo}/releases", "Newest preview"),
+            # for developers
             (f"{repo}/actions/workflows/android-ci.yml", "Android CI"),
-            (f"{repo}/stargazers", "Stars"),
+            (f"{repo}/actions/workflows/codeql.yml", "CodeQL"),
+            ("https://scorecard.dev/viewer/?uri=github.com/MohammedEl-sayedAhmed/Hopscreen", "OpenSSF Scorecard"),
             ("LICENSE", "License: GPL-3.0"),
+            ("docs/building.md", "Written in Kotlin with Jetpack Compose"),
+            (f"{repo}/commits/main", "Last commit"),
         ])
         for _, src, _ in badges:
-            self.assertTrue(src.startswith(("https://img.shields.io/github/", f"{repo}/actions/workflows/")), src)
+            self.assertTrue(src.startswith(("https://img.shields.io/github/", "https://img.shields.io/badge/",
+                                            "https://api.scorecard.dev/projects/github.com/MohammedEl-sayedAhmed/Hopscreen/",
+                                            f"{repo}/actions/workflows/")), src)
+
+    def test_the_badges_with_a_fixed_text_match_the_app(self):
+        """shields.io draws these badges from the text in their address, so only this test keeps them right."""
+        top = (ROOT / "README.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
+        self.assertIn("/badge/Android-10%2B-", top)
+        self.assertRegex((ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8"), r"\bminSdk = 29\b")  # Android 10
+        self.assertIn("/badge/languages-English%20%7C%20Arabic-", top)
+        texts = (ROOT / "app" / "src" / "main" / "res").glob("values-*/strings.xml")
+        self.assertEqual([path.parent.name for path in texts], ["values-ar"])
+        self.assertIn("/badge/ads-none-", top)
+        self.assertIn("no ads", (ROOT / "docs" / "guide.md").read_text(encoding="utf-8"))
+        # without the filter, the badge would show a stable release that is newer than the last preview
+        self.assertIn("include_prereleases&filter=*-preview*&label=preview", top)
 
     def test_building_names_every_gradle_task_that_a_workflow_runs(self):
         building = (ROOT / "docs" / "building.md").read_text(encoding="utf-8")
