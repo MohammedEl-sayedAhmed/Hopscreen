@@ -17,60 +17,61 @@ class CarTest(val id: String, @param:StringRes val title: Int, @param:StringRes 
  * The answers are settings, so they stay when the app closes. They leave the phone only with "Send logs".
  */
 object CarTests {
-    /** The tests, in the order of the screen. */
+    /**
+     * The tests that are still open, in the order of the screen. The most important ones come first.
+     * A test whose steps change gets a new id (#231). So an old answer never shows on it.
+     */
     val ALL = listOf(
         CarTest(
-            "phone-settings", R.string.dev_cartest_settings, R.string.dev_cartest_settings_how,
+            "wheel-hold-no-cable", R.string.dev_cartest_nocable, R.string.dev_cartest_nocable_how,
             listOf(
-                CarTestResult("done", R.string.dev_cartest_settings_done),
-                CarTestResult("not-found", R.string.dev_cartest_settings_not_found),
-            ),
-        ),
-        CarTest(
-            "setting-always", R.string.dev_cartest_always, R.string.dev_cartest_always_how,
-            listOf(
-                CarTestResult("always", R.string.dev_cartest_always_yes),
-                CarTestResult("no-always", R.string.dev_cartest_always_no),
-                CarTestResult("other", R.string.dev_cartest_always_other),
-            ),
-        ),
-        CarTest(
-            "wheel-unlocked", R.string.dev_cartest_unlocked, R.string.dev_cartest_unlocked_how,
-            listOf(
-                CarTestResult("car-screen", R.string.dev_cartest_unlocked_car),
-                CarTestResult("list-with-always", R.string.dev_cartest_unlocked_list_always),
-                CarTestResult("list-no-always", R.string.dev_cartest_unlocked_list),
-                CarTestResult("google-phone", R.string.dev_cartest_unlocked_google),
-                CarTestResult("car-own", R.string.dev_cartest_unlocked_own),
+                CarTestResult("phone", R.string.dev_cartest_wheel_phone),
+                CarTestResult("car-own", R.string.dev_cartest_wheel_own),
                 CarTestResult("nothing", R.string.dev_cartest_nothing),
             ),
         ),
         CarTest(
-            "wheel-locked", R.string.dev_cartest_locked, R.string.dev_cartest_locked_how,
+            "wheel-hold-cable", R.string.dev_cartest_cable, R.string.dev_cartest_cable_how,
             listOf(
-                CarTestResult("worked", R.string.dev_cartest_call_started),
+                CarTestResult("car-screen", R.string.dev_cartest_wheel_car),
+                CarTestResult("phone", R.string.dev_cartest_wheel_phone),
+                CarTestResult("car-own", R.string.dev_cartest_wheel_own),
+                CarTestResult("nothing", R.string.dev_cartest_nothing),
+            ),
+        ),
+        CarTest(
+            "wheel-hold-locked", R.string.dev_cartest_locked, R.string.dev_cartest_locked_how,
+            listOf(
+                CarTestResult("worked", R.string.dev_cartest_locked_called),
                 CarTestResult("heard-not", R.string.dev_cartest_locked_heard_not),
-                CarTestResult("list-behind", R.string.dev_cartest_locked_list),
-                CarTestResult("google-behind", R.string.dev_cartest_locked_google),
-                CarTestResult("car-own", R.string.dev_cartest_unlocked_own),
-                CarTestResult("nothing", R.string.dev_cartest_locked_nothing),
-            ),
-        ),
-        CarTest(
-            "hey-google-locked", R.string.dev_cartest_hey, R.string.dev_cartest_hey_how,
-            listOf(
-                CarTestResult("worked", R.string.dev_cartest_call_started),
-                CarTestResult("phone-only", R.string.dev_cartest_hey_phone),
                 CarTestResult("nothing", R.string.dev_cartest_nothing),
             ),
         ),
         CarTest(
-            "plug-locked", R.string.dev_cartest_plug, R.string.dev_cartest_plug_how,
+            "wheel-hold-home", R.string.dev_cartest_home, R.string.dev_cartest_home_how,
             listOf(
-                CarTestResult("picture", R.string.dev_cartest_plug_picture),
-                CarTestResult("notice", R.string.dev_cartest_plug_notice),
-                CarTestResult("after-unlock", R.string.dev_cartest_plug_unlock),
+                CarTestResult("car-screen", R.string.dev_cartest_wheel_car),
+                CarTestResult("heard-only", R.string.dev_cartest_home_heard),
+                CarTestResult("phone", R.string.dev_cartest_wheel_phone),
+                CarTestResult("car-own", R.string.dev_cartest_wheel_own),
                 CarTestResult("nothing", R.string.dev_cartest_nothing),
+            ),
+        ),
+        CarTest(
+            "hey-google-number", R.string.dev_cartest_number, R.string.dev_cartest_number_how,
+            listOf(
+                CarTestResult("worked", R.string.dev_cartest_number_called),
+                CarTestResult("asked", R.string.dev_cartest_number_asked),
+                CarTestResult("phone-only", R.string.dev_cartest_number_phone),
+                CarTestResult("nothing", R.string.dev_cartest_nothing),
+            ),
+        ),
+        CarTest(
+            "maps-search", R.string.dev_cartest_maps, R.string.dev_cartest_maps_how,
+            listOf(
+                CarTestResult("keyboard", R.string.dev_cartest_maps_keyboard),
+                CarTestResult("voice-only", R.string.dev_cartest_maps_voice),
+                CarTestResult("other", R.string.dev_cartest_maps_other),
             ),
         ),
         CarTest(
