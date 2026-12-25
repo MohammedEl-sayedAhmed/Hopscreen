@@ -109,7 +109,7 @@ Hopscreen has been tested in one car so far, the 2027 Geely Emgrand. Owners have
 ## If something goes wrong
 
 - **"Android Auto needs a tap":** Android Auto's server stops when the phone restarts. Tap the notification, then ⋮ and Start head unit server.
-- **Stuck on "Starting Android Auto…":** after about a minute, the car screen and a phone notification say "Android Auto isn't responding". Tap the notification, then ⋮, then Stop head unit server, then Start head unit server.
+- **Stuck on "Starting Android Auto…":** after a few seconds, and at most about a minute, the car screen and a phone notification say "Android Auto isn't responding". Tap the notification, then ⋮, then Stop head unit server, then Start head unit server.
 - **The QDLink app opens instead:** go to Settings → Apps → QDLink → Open by default, clear it, then plug in again and choose Hopscreen.
 - **Can't find your car:** make sure the car screen is on and showing the phone-link page, Wi-Fi is on, and the phone is close by.
 

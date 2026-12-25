@@ -321,7 +321,7 @@ The car screen then shows this page:
 
 ### The car screen stays on "Starting Android Auto…"
 
-After about a minute, the car screen and a phone notification say "Android Auto isn't responding".
+After a few seconds, and at most about a minute, the car screen and a phone notification say "Android Auto isn't responding".
 
 1. Tap the notification.
 2. Tap **⋮**.
