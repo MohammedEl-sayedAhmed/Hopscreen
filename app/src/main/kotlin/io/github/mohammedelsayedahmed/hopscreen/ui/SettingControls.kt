@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,8 +74,8 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 /** One choice of a [SegmentedBar]. [log] is its stable name in the activity log. */
 class Opt(val log: String, val label: String)
 
-/** One choice of a [ChoiceCard]: a title, a line of help, and an optional small picture. */
-class ChoiceItem(val log: String, val title: String, val body: String, val picture: (@Composable () -> Unit)? = null)
+/** One choice of a [ChoiceCard]: a title, an optional line of help, and an optional small picture. */
+class ChoiceItem(val log: String, val title: String, val body: String? = null, val picture: (@Composable () -> Unit)? = null)
 
 /** A label reads in its own script's direction but stays on the screen's start side. */
 @Composable
@@ -82,11 +84,23 @@ private fun ownStyle(): TextStyle {
     return LocalTextStyle.current.merge(TextStyle(textDirection = TextDirection.Content, textAlign = side))
 }
 
-/** A titled block: the title, a line of help, then the control. [inset] is the side margin. */
+/**
+ * A titled block: the title, a line of help, then the control. [inset] is the side margin.
+ * With [heading], a screen reader can jump from title to title.
+ */
 @Composable
-fun SettingBlock(title: String, summary: String? = null, inset: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
+fun SettingBlock(
+    title: String,
+    summary: String? = null,
+    inset: Dp = 24.dp,
+    heading: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp)) {
-        Text(title, color = Dash.Text, fontSize = 16.sp, style = ownStyle(), modifier = Modifier.fillMaxWidth())
+        Text(
+            title, color = Dash.Text, fontSize = 16.sp, style = ownStyle(),
+            modifier = Modifier.fillMaxWidth().then(if (heading) Modifier.semantics { heading() } else Modifier),
+        )
         if (summary != null) {
             Text(summary, color = Dash.Muted, fontSize = 13.sp, lineHeight = 18.sp, style = ownStyle(), modifier = Modifier.fillMaxWidth())
         }
@@ -135,7 +149,7 @@ fun ChoiceCard(items: List<ChoiceItem>, selected: Int, log: String, onSelect: (I
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 64.dp)
+                    .heightIn(min = if (item.body == null) 56.dp else 64.dp)
                     .selectable(selected = on, role = Role.RadioButton, onClick = tracked("$log.${item.log}") { onSelect(index) })
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -144,7 +158,9 @@ fun ChoiceCard(items: List<ChoiceItem>, selected: Int, log: String, onSelect: (I
                 item.picture?.invoke()
                 Column(Modifier.weight(1f)) {
                     Text(item.title, color = Dash.Text, fontSize = 15.sp, style = ownStyle(), modifier = Modifier.fillMaxWidth())
-                    Text(item.body, color = Dash.Muted, fontSize = 13.sp, lineHeight = 18.sp, style = ownStyle(), modifier = Modifier.fillMaxWidth())
+                    if (item.body != null) {
+                        Text(item.body, color = Dash.Muted, fontSize = 13.sp, lineHeight = 18.sp, style = ownStyle(), modifier = Modifier.fillMaxWidth())
+                    }
                 }
                 RadioButton(
                     selected = on,

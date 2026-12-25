@@ -25,6 +25,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.AboutScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.AdvancedScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.CarPictureScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.CarTestScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.DeveloperToolsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SoundMicScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.backTarget
@@ -37,7 +38,7 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.UsageNotice
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
-enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER }
+enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER, CAR_TEST }
 
 /** The phone app: one Compose activity; also where Android sends the car's USB attach. */
 class MainActivity : ComponentActivity() {
@@ -98,7 +99,8 @@ class MainActivity : ComponentActivity() {
                     Screen.CAR_PICTURE -> CarPictureScreen(onBack = back)
                     Screen.SOUND_MIC -> SoundMicScreen(onBack = back)
                     Screen.UPDATES -> AppUpdates.UpdatesScreen(onBack = back)
-                    Screen.DEVELOPER -> DeveloperToolsScreen(onBack = back)
+                    Screen.DEVELOPER -> DeveloperToolsScreen(onBack = back, onCarTest = { screen = Screen.CAR_TEST })
+                    Screen.CAR_TEST -> CarTestScreen(onBack = back)
                     Screen.HELP -> HelpScreen(onBack = back, onRunSetup = { fromSettings = false; screen = Screen.SETUP })
                     Screen.ABOUT -> AboutScreen(onBack = back)
                     Screen.NEARBY -> NearbyCarsScreen(onBack = back, onConnecting = { screen = Screen.HOME })

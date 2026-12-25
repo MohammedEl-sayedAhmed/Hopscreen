@@ -8,6 +8,7 @@ import androidx.preference.PreferenceManager
  * Logs every change to the app's settings with the old and the new value, and where it came
  * from (see [ActivityLog.settingSource]): `user`, `app`, or the source a caller names with
  * [ActivityLog.withSettingSource]. At start it logs every setting's value once.
+ * A change of a car test answer is not logged here: its tap line already names the test and the result.
  */
 object SettingsLog {
     private const val MAX_VALUE = 200
@@ -30,6 +31,7 @@ object SettingsLog {
                 known.clear()
                 return@OnSharedPreferenceChangeListener
             }
+            if (CarTests.isAnswerKey(key)) return@OnSharedPreferenceChangeListener
             val new = p.all[key]
             val old = known[key]
             if (new == null) known.remove(key) else known[key] = new
