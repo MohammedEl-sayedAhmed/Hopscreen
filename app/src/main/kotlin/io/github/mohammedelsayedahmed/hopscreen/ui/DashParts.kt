@@ -171,9 +171,9 @@ fun GroupLabel(text: String) {
 
 /** A card holding a few rows, split by hairlines. */
 @Composable
-fun DashGroup(content: @Composable ColumnScope.() -> Unit) {
+fun DashGroup(inset: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape).background(Dash.Tile).border(1.dp, Dash.TileBorder, CardShape),
+        Modifier.fillMaxWidth().padding(horizontal = inset).clip(CardShape).background(Dash.Tile).border(1.dp, Dash.TileBorder, CardShape),
         content = content,
     )
 }

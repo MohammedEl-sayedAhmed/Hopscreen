@@ -20,7 +20,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
  * - `service/media/sink/message/VideoConfiguration.proto`
  *     codec_resolution = 1, frame_rate = 2, density = 5, video_codec_type = 10
  * - `service/inputsource/InputSourceService.proto`
- *     touchscreen = 2 { width = 1, height = 2, type = 3 }
+ *     keycodes_supported = 1 (packed), touchscreen = 2 { width = 1, height = 2, type = 3 }
  * - enums: `VideoCodecResolutionType`, `VideoFrameRateType`,
  *   `MediaCodecType`, `DriverPosition`
  *
@@ -318,7 +318,9 @@ object AaServiceDiscovery {
             .int(2, config.touchHeight)
             .build()
 
+        // keycodes_supported (packed): only the voice key (#141). The phone drops a key that is not listed.
         val inputSource = AaProtobuf.Writer()
+            .packed(1, AaKeys.SUPPORTED.map { it.toLong() }) // keycodes_supported
             .message(2, touchscreen)                 // touchscreen (repeated)
             .build()
 

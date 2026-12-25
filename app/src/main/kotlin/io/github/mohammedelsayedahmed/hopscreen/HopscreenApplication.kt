@@ -38,6 +38,7 @@ class HopscreenApplication : Application() {
         startSelfLogcatCapture()
         // The listener starts first, so the one-time moves below are logged as changes too.
         SettingsLog.start(this)
+        io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.processStarted(this)
         ActivityLog.withSettingSource("one-time move") {
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.applyVideoDefaults(this)
             io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.dropRemovedSettings(this)
@@ -98,7 +99,10 @@ class HopscreenApplication : Application() {
                     inForeground = true
                     ActivityLog.appVisible(true)
                     // Counts one start for each process that showed a screen; the work runs on the usage thread.
-                    io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    // A press of the car's voice button shows none.
+                    if (a !is io.github.mohammedelsayedahmed.hopscreen.voice.VoiceCommandActivity) {
+                        io.github.mohammedelsayedahmed.hopscreen.usage.Usage.screenShown()
+                    }
                 }
             }
             override fun onActivityResumed(a: android.app.Activity) {
