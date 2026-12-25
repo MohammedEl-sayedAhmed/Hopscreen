@@ -17,12 +17,13 @@ The drive logs of 2026-12-05 to 2026-12-24 hold 15 starts of this mode, all on o
 
 | Case | What the logs show |
 |---|---|
-| The failure, once | Phone locked. The mode lasted 2.1 s. Android Auto sent no microphone request, and the last one was minutes old. |
+| The failure, once | Phone locked. The screen came on about 0.02 s before the mode started, and was still on 400 ms after its end. The mode lasted 2.1 s. Android Auto sent no microphone request, and the last one was minutes old. |
 | Android Auto listens | The mode and the microphone request came within 0.15 s of each other. In three cases the request came first. |
 | Android Auto speaks its answer | The mode is on again, with **no** new microphone request. One such time on a locked phone lasted 2.7 s and started 3.5 s after the last request. Another one started 11 s after it. |
-| The end of the mode | A new start or a microphone request followed at most 62 ms after an end, when one followed at once. |
+| Android Auto speaks on a locked phone | The screen can stay dark. In one drive it was off during two whole talks, one of 11.2 s and one of 32.4 s. |
+| The gap between an end and the next start | 0.05 to 0.19 s in 5 cases. All others were 4.2 s or longer. In the 5 short cases, the first sign that the talk went on, a new start or a microphone request, came at most 62 ms after the end. |
 
-A replay of these logs through the rules gives one key, at the failure. Without rule 4 below it gives two: the second one falls into a spoken answer of Android Auto.
+A replay of these logs through the real rule class gives one key, at the failure. The first rules of the ticket gave two: the second one fell into a spoken answer of Android Auto.
 
 ## Options Considered
 
@@ -35,29 +36,37 @@ A replay of these logs through the rules gives one key, at the failure. Without 
 
 ## Decision
 
+For a driver, a wrong key is worse than a missed one. So in doubt Hopscreen sends nothing and logs why.
+
+**One talk.** An assistant can turn the mode off and on again inside one talk. So a run that begins inside the 400 ms belongs to the same talk. The rules judge the whole talk, from its first start.
+
 After each end of the mode, wait 400 ms. Then send key code 84 once, only when all of these are true:
 
-1. The phone is locked, at the start and now.
-2. The phone's assistant ran less than 4 s.
-3. Android Auto sent no microphone request since the start.
-4. Android Auto sent no microphone request in the 30 s before the start. The ticket did not have this rule. The replay showed the need for it.
-5. There is no phone call: the audio mode is normal, and Android Auto reports no call. Android Auto also reports a call that rings silently.
+1. The phone is locked, at the first start of the talk and now.
+2. The whole talk lasted less than 4 s, with the short gaps inside it.
+3. Android Auto sent no microphone request since the first start.
+4. In the 30 s before the first start, Android Auto sent no microphone request, and no talk ended that did its work. The ticket did not have this rule. The replay and the review showed the need for it. A talk did its work in one of these cases:
+   - It lasted 4 s or longer.
+   - Rule 3 or the microphone part of this rule applied to it.
+   - It was itself held back because an earlier talk did its work. So an answer in several talks stays covered to its end.
+5. No assistant talks now, and there is no phone call: the audio mode is normal, and Android Auto reports no call. Android Auto also reports a call that rings silently.
 6. Android Auto sent video on this connection, and the car showed the picture (`carShowsPicture`, AgDR-0014).
 7. The last voice key, from any source, is more than 10 s old.
+8. The phone's screen is on.
 
-If the phone's assistant starts again in the 400 ms, the old start is closed without a key, and the new one counts.
+**Why the screen.** In the failure, the phone's assistant came with the screen on. Android Auto's own assistant can speak while the phone stays dark (see Evidence), for example when it reads a message aloud. This rule rests on little: on the one logged failure, and on one test on the locked test phone. There, a press of the voice button over Bluetooth opened Google's assistant on the phone and turned the screen on (build 49206b7, Android 12). No test shows it for "Hey Google" on that phone.
 
-**Why 400 ms.** It is more than 6 times the longest gap of 62 ms in the logs. It also gives the assistant's window time to close. Android Auto then needs 0.25 to 0.92 s more to ask for the microphone (see Context). No log shows when the window is really gone, so the car test must check `silenced=` in the microphone log.
+**Why 400 ms.** It is more than twice the longest short gap in the logs, 0.19 s, and far below the next one, 4.2 s. So it finds the runs of one talk. It also gives the assistant's window time to close. Android Auto then needs 0.25 to 0.92 s more to ask for the microphone (see Context). No log shows when the window is really gone, so the car test must check `silenced=` in the microphone log.
 
 **Before Android 16 QPR2: do nothing.** Another app's recording is visible there, but not which app it is. No source shows what Google's app records when it checks a possible "Hey Google" and rejects it. If that check uses the voice recognition source, each false detection would open the assistant with nobody asking. Voice typing in another app looks the same.
 
-**The log.** Each start of the phone's assistant gives one line, on locked and unlocked phones: how long it ran, the lock state, and what Hopscreen did and why.
+**The log.** Each start of the phone's assistant gives one line, on locked and unlocked phones: how long the talk ran up to then, in how many runs, the lock state, and what Hopscreen did and why.
 
 The rules are in `LockedAssistantRules`, which has no clock and no Android types.
 
 ## Phone test
 
-One Xiaomi phone with Android 12 (MIUI 14) and a pattern lock, build 49206b7, a car simulator on the USB port and a real Android Auto session. This Android has no mode for the assistant, so the debug trigger played its start and end. Nobody touched the phone.
+One Xiaomi phone with Android 12 (MIUI 14) and a pattern lock, build 49206b7, a car simulator on the USB port and a real Android Auto session. This Android has no mode for the assistant, so the debug trigger played its start and end. Nobody touched the phone. The screen was on in the locked cases. This build is older than the rules about the whole talk, the end of the last talk and the screen. Those have only unit tests and the replay.
 
 | Case | Result |
 |---|---|
@@ -72,12 +81,16 @@ Not tested yet: a real "Hey Google" that stops by itself, and a real car. So the
 
 - **The worst case of a wrong trigger:** Android Auto's assistant opens on the car screen with nobody asking. It pauses the music, listens for a few seconds, and can react to what people in the car say. That can include a call or a message, if the talk sounds like such a request. The 10 s rule stops a quick repeat.
 - **The most likely wrong trigger:** the phone's own assistant does a short request on the locked phone in less than 4 s, and stops as it should. The logs hold no such case. Its sign is the same as the sign of the failure.
+- **Two more wrong triggers are possible. Neither was tested in a car.**
+  - Android Auto's assistant speaks with no microphone request before, for example when it reads a message after a tap on the car screen. The screen rule stops this only while the phone is dark.
+  - The phone's assistant places a call, and the call state comes later than 400 ms after the assistant's end.
 - The driver must say the request again after the tone. Hopscreen cannot pass on the first words.
-- A failed try inside the 30 s of rule 4 is not rescued. The driver can say "Hey Google" again after that time.
+- A failed try inside the 30 s of rule 4 is not rescued, also after a long talk with the phone's own assistant. Such a try can start the 30 s again. So the driver must wait 30 s before the next "Hey Google" can be rescued.
+- A failed try with a dark screen is not rescued. The log then says so.
 - A car without QDLink counts as showing the picture only after the first touch. Before it, no key goes out.
 - A link service without a microphone still gets the key. The assistant then opens and hears nothing. Since AgDR-0022, a start on a locked phone normally has the microphone.
 - The wheel button (AgDR-0023) and the rescue share one `AssistantKey`, so rule 7 counts a key from the wheel too.
-- Hopscreen answers the wheel button only while Android Auto is connected in a car session, and it never passes a press on. When it does not answer, a press can start the phone's own assistant. If that one stops early on a locked phone, the same seven rules decide. With no picture on the car, no key goes out.
+- Hopscreen answers the wheel button only while Android Auto is connected in a car session, and it never passes a press on. When it does not answer, a press can start the phone's own assistant. If that one stops early on a locked phone, the same rules decide. With no picture on the car, no key goes out.
 - An unlocked phone behaves as before. It only gets the log line.
 
 ## Artifacts
@@ -85,4 +98,4 @@ Not tested yet: a real "Hey Google" that stops by itself, and a real car. So the
 - Issues #204, #141 and #158
 - `app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistant.kt`
 - `app/src/test/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistantRulesTest.kt`
-- `app/src/debug/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistantReceiver.kt`: a debug-only trigger from adb
+- `app/src/debug/kotlin/io/github/mohammedelsayedahmed/hopscreen/aa/LockedAssistantReceiver.kt`: a debug-only trigger from adb. The phone's screen must be on.

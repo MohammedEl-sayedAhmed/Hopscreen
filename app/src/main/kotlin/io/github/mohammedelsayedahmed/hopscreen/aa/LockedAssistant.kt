@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
@@ -75,6 +76,9 @@ internal object LockedAssistantWatch {
         val verdict = rules.decide(
             LockedAssistantRules.Phone(
                 locked = locked(context),
+                screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive == true,
+                // The message about a new start can still be on its way.
+                assistantTalks = mode == MODE_ASSISTANT_CONVERSATION,
                 // The mode does not show a call that rings silently; Android Auto's call state does.
                 call = mode !in setOf(AudioManager.MODE_NORMAL, MODE_ASSISTANT_CONVERSATION) || probe?.callInProgress == true,
                 androidAutoOnCar = probe?.showsPicture == true && ConnectionStateHolder.snapshot.carShowsPicture,
@@ -115,36 +119,57 @@ internal object LockedAssistantWatch {
 
 /**
  * The rules of [LockedAssistantWatch], free of Android calls so they can be unit-tested with made-up
- * times. All times are milliseconds of one clock that never goes back. Each start of the phone's
- * assistant gives exactly one [Verdict]. Thread-safe: the microphone requests come from another thread.
+ * times. All times are milliseconds of one clock that never goes back. Thread-safe: the microphone
+ * requests come from another thread.
+ *
+ * An assistant can turn the mode off and on again inside one talk. So a run that begins inside the wait
+ * belongs to the same talk, and the rules judge the whole talk, from its first start. Each run still gives
+ * exactly one [Verdict]. In doubt nothing is sent: for a driver, a wrong key is worse than a missed one.
  */
 internal class LockedAssistantRules {
 
-    /** What is true when the wait after the end is over. [lastKeyAgeMs] is null when no voice key went out yet. */
-    data class Phone(val locked: Boolean, val call: Boolean, val androidAutoOnCar: Boolean, val lastKeyAgeMs: Long?)
+    /**
+     * What is true when the wait after the end is over. [assistantTalks]: the audio mode of an assistant is
+     * on again. [lastKeyAgeMs] is null when no voice key went out yet.
+     */
+    data class Phone(
+        val locked: Boolean,
+        val screenOn: Boolean,
+        val assistantTalks: Boolean,
+        val call: Boolean,
+        val androidAutoOnCar: Boolean,
+        val lastKeyAgeMs: Long?,
+    )
 
     /** Whether to send the voice key now, and the log line that says why. */
     data class Verdict(val sendKey: Boolean, val line: String)
 
-    private class Conversation(val startedAt: Long, val locked: Boolean, var endedAt: Long? = null)
+    /** One talk. [startedAt] and [locked] are those of its first run, [endedAt] is the end of its last run. */
+    private class Talk(val startedAt: Long, val locked: Boolean, var endedAt: Long? = null, var runs: Int = 1)
 
-    private var current: Conversation? = null
+    private var current: Talk? = null
     private var microphoneAt: Long? = null
 
-    /** The phone's assistant started. Returns the verdict on an earlier start that was still in its wait. */
+    /** The end of the last talk that did its work, see [markWork]. */
+    private var workedUntil: Long? = null
+
+    /** The phone's assistant started. Returns the verdict on a run of the same talk that was still in its wait. */
     @Synchronized
     fun started(at: Long, locked: Boolean): Verdict? {
-        val earlier = current
-        if (earlier != null && earlier.endedAt == null) return null // It still runs.
-        current = Conversation(at, locked)
-        return earlier?.let { nothing(it, at, "it started again ${at - (it.endedAt ?: at)} ms after its end") }
+        val talk = current
+        if (talk == null) {
+            current = Talk(at, locked)
+            return null
+        }
+        val endedAt = talk.endedAt ?: return null // It still runs.
+        return goesOn(talk, "it started again ${at - endedAt} ms after its end")
     }
 
     /** The phone's assistant ended. True when [decide] must be called [SETTLE_MS] later. */
     @Synchronized
     fun ended(at: Long): Boolean {
-        val conversation = current?.takeIf { it.endedAt == null } ?: return false
-        conversation.endedAt = at
+        val talk = current?.takeIf { it.endedAt == null } ?: return false
+        talk.endedAt = at
         return true
     }
 
@@ -157,62 +182,86 @@ internal class LockedAssistantRules {
     /** The wait after the end is over. Null when there is nothing to decide. */
     @Synchronized
     fun decide(phone: Phone): Verdict? {
-        val conversation = current ?: return null
-        val endedAt = conversation.endedAt ?: return null
-        val length = endedAt - conversation.startedAt
+        val talk = current ?: return null
+        val endedAt = talk.endedAt ?: return null
+        if (phone.assistantTalks) return goesOn(talk, "an assistant talks again")
         current = null
+        val work = markWork(talk, endedAt)
         val reason = when {
-            !conversation.locked || !phone.locked -> "the phone is not locked"
-            length >= MAX_LENGTH_MS -> "it did not stop early"
-            else -> microphoneReason(conversation)
-                ?: when {
-                    phone.call -> "there is a phone call"
-                    !phone.androidAutoOnCar -> "the car does not show Android Auto"
-                    else -> phone.lastKeyAgeMs?.takeIf { it <= KEY_GAP_MS }?.let { "the last voice key is only $it ms old" }
-                }
+            !talk.locked || !phone.locked -> "the phone is not locked"
+            work != null -> work
+            phone.call -> "there is a phone call"
+            !phone.screenOn -> "the phone's screen is off"
+            !phone.androidAutoOnCar -> "the car does not show Android Auto"
+            else -> phone.lastKeyAgeMs?.takeIf { it <= KEY_GAP_MS }?.let { "the last voice key is only $it ms old" }
         }
-        return if (reason != null) nothing(conversation, endedAt, reason) else
-            Verdict(true, head(conversation, endedAt) + ": sending the voice key, Android Auto did not ask for the microphone")
+        return if (reason != null) nothing(talk, endedAt, reason) else
+            Verdict(true, head(talk, endedAt) + ": sending the voice key, Android Auto did not ask for the microphone")
     }
 
-    /** The car link went down: the verdict on a start that is not decided yet. */
+    /** The car link went down: the verdict on a talk that is not decided yet. */
     @Synchronized
     fun stopped(at: Long): Verdict? {
-        val conversation = current ?: return null
+        val talk = current ?: return null
         current = null
-        return nothing(conversation, at, "the car link went down")
+        markWork(talk, talk.endedAt ?: at)
+        return nothing(talk, at, "the car link went down")
     }
 
-    private fun microphoneReason(conversation: Conversation): String? {
-        val after = (microphoneAt ?: return null) - conversation.startedAt
-        return when {
-            after >= 0 -> "Android Auto used the microphone $after ms after the start"
-            -after <= ANDROID_AUTO_TALK_MS -> "Android Auto used the microphone ${-after} ms before the start"
+    /** The talk has one more run. Returns the verdict on the run before it. */
+    private fun goesOn(talk: Talk, reason: String): Verdict {
+        val verdict = nothing(talk, talk.endedAt ?: talk.startedAt, reason)
+        talk.endedAt = null
+        talk.runs++
+        return verdict
+    }
+
+    /**
+     * Why [talk], which ended at [endedAt], was no failed request: it was long, or Android Auto's assistant
+     * was in use, or it follows such a talk. Then the [ANDROID_AUTO_TALK_MS] count again from its end, because
+     * an answer can go on in several talks. Null when it can be the failure.
+     */
+    private fun markWork(talk: Talk, endedAt: Long): String? {
+        val microphoneAfter = microphoneAt?.let { it - talk.startedAt }
+        val sinceWork = workedUntil?.let { talk.startedAt - it }
+        val reason = when {
+            endedAt - talk.startedAt >= MAX_LENGTH_MS -> "it did not stop early"
+            microphoneAfter != null && microphoneAfter >= 0 ->
+                "Android Auto used the microphone $microphoneAfter ms after the start"
+            microphoneAfter != null && -microphoneAfter <= ANDROID_AUTO_TALK_MS ->
+                "Android Auto used the microphone ${-microphoneAfter} ms before the start"
+            sinceWork != null && sinceWork <= ANDROID_AUTO_TALK_MS ->
+                "an assistant did its work until $sinceWork ms before the start"
             else -> null
         }
+        if (reason != null) workedUntil = endedAt
+        return reason
     }
 
-    private fun nothing(conversation: Conversation, at: Long, reason: String) =
-        Verdict(false, head(conversation, at) + ": nothing sent, $reason")
+    private fun nothing(talk: Talk, at: Long, reason: String) = Verdict(false, head(talk, at) + ": nothing sent, $reason")
 
-    private fun head(conversation: Conversation, at: Long) =
-        "the phone's assistant ran ${(conversation.endedAt ?: at) - conversation.startedAt} ms, " +
-            "phone ${if (conversation.locked) "locked" else "unlocked"} at the start"
+    /** The length counts from the first start of the talk, with the short gaps between its runs. */
+    private fun head(talk: Talk, at: Long) =
+        "the phone's assistant ran ${(talk.endedAt ?: at) - talk.startedAt} ms" +
+            (if (talk.runs > 1) " in ${talk.runs} runs" else "") +
+            ", phone ${if (talk.locked) "locked" else "unlocked"} at the start"
 
     companion object {
-        /** A phone assistant that runs this long did its work. The logged failure lasted 2.1 s. */
+        /** A talk that lasts this long did its work. The logged failure lasted 2.1 s. */
         const val MAX_LENGTH_MS = 4_000L
 
         /**
-         * The wait between the end of the phone's assistant and the key. In the drive logs, a new start or a
-         * microphone request came at most 62 ms after an end, so 400 ms leaves room for it. The wait also gives
-         * the assistant's window time to close: while it is on top, Android mutes Hopscreen's microphone.
+         * The wait between the end of the phone's assistant and the key. In the drive logs, 5 of 15 starts came
+         * 46 to 187 ms after an end, and all others 4.2 s or later. So 400 ms finds the runs of one talk. The
+         * wait also gives the assistant's window time to close: while it is on top, Android mutes Hopscreen's
+         * microphone.
          */
         const val SETTLE_MS = 400L
 
         /**
          * The mode is also on while Android Auto's own assistant speaks, with no new microphone request. In the
          * drive logs, such a start came up to 11 s after the last request. A key there would cut the answer off.
+         * An answer can last longer than this, so the time also counts from the end of a talk that did its work.
          */
         const val ANDROID_AUTO_TALK_MS = 30_000L
 

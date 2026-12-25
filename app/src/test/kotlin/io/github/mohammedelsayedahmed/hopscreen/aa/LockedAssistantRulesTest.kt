@@ -12,7 +12,8 @@ import org.junit.Test
 class LockedAssistantRulesTest {
 
     private val rules = LockedAssistantRules()
-    private val inCar = Phone(locked = true, call = false, androidAutoOnCar = true, lastKeyAgeMs = null)
+    private val inCar =
+        Phone(locked = true, screenOn = true, assistantTalks = false, call = false, androidAutoOnCar = true, lastKeyAgeMs = null)
     private val start = 1_000_000L
 
     /** The phone's assistant runs from [from] for [length] ms; then the wait ends. */
@@ -68,6 +69,11 @@ class LockedAssistantRulesTest {
     }
 
     @Test
+    fun `a dark screen sends nothing`() {
+        assertNothing("the phone's screen is off", run(phone = inCar.copy(screenOn = false)))
+    }
+
+    @Test
     fun `a microphone request after the start sends nothing`() {
         rules.started(start, locked = true)
         rules.microphoneRequest(start + 30)
@@ -114,21 +120,129 @@ class LockedAssistantRulesTest {
     }
 
     @Test
-    fun `an answer that follows the listening at once gives each start its own line`() {
+    fun `an answer that follows the listening at once is the same talk`() {
         rules.started(start, locked = true)
         rules.microphoneRequest(start + 20)
         rules.microphoneRequest(start + 5_000)
         rules.ended(start + 8_500)
         assertNothing("it started again 50 ms after its end", rules.started(start + 8_550, locked = true)!!)
         rules.ended(start + 11_150)
-        assertNothing("Android Auto used the microphone 3550 ms before the start", rules.decide(inCar)!!)
+        assertEquals(
+            "the phone's assistant ran 11150 ms in 2 runs, phone locked at the start: nothing sent, it did not stop early",
+            rules.decide(inCar)!!.line,
+        )
     }
 
     @Test
     fun `a microphone request more than 30 s before the start does not count`() {
         rules.microphoneRequest(start - 30_000)
         assertNothing("Android Auto used the microphone 30000 ms before the start", run())
-        assertTrue(run(from = start + 1).sendKey)
+        assertTrue(LockedAssistantRules().let { fresh ->
+            fresh.microphoneRequest(start - 30_001)
+            fresh.started(start, locked = true)
+            fresh.ended(start + 2_000)
+            fresh.decide(inCar)!!.sendKey
+        })
+    }
+
+    // --- one talk can have several runs, and one answer several talks ---
+
+    /** Runs of one length each, with these gaps between them. Gives the verdict that the last wait ends with. */
+    private fun talk(vararg runs: Long, gap: Long = 50, locked: (Int) -> Boolean = { true }): Verdict {
+        var at = start
+        runs.forEachIndexed { index, length ->
+            assertEquals(index > 0, rules.started(at, locked(index)) != null)
+            assertTrue(rules.ended(at + length))
+            at += length + gap
+        }
+        return rules.decide(inCar)!!
+    }
+
+    @Test
+    fun `a talk of 11 s in two runs without a microphone request sends nothing`() {
+        val verdict = talk(8_500, 2_600)
+        assertNothing("it did not stop early", verdict)
+        assertTrue(verdict.line, verdict.line.startsWith("the phone's assistant ran 11150 ms in 2 runs, phone locked at the start"))
+    }
+
+    @Test
+    fun `two short runs count together`() {
+        assertNothing("it did not stop early", talk(3_000, 3_000))
+    }
+
+    @Test
+    fun `the lock state is that of the first run`() {
+        assertNothing("the phone is not locked", talk(1_000, 1_000, locked = { it > 0 }))
+        assertTrue(LockedAssistantRulesTest().talk(1_000, 1_000, locked = { it == 0 }).sendKey)
+    }
+
+    @Test
+    fun `a microphone request in the first of two short runs sends nothing`() {
+        rules.started(start, locked = true)
+        rules.microphoneRequest(start + 20)
+        rules.ended(start + 1_000)
+        rules.started(start + 1_050, locked = true)
+        rules.ended(start + 2_050)
+        assertNothing("Android Auto used the microphone 20 ms after the start", rules.decide(inCar)!!)
+    }
+
+    @Test
+    fun `an answer longer than 30 s with a short last run sends nothing`() {
+        rules.started(start, locked = true)
+        rules.microphoneRequest(start + 20)
+        rules.microphoneRequest(start + 4_000)
+        rules.ended(start + 34_000)
+        rules.started(start + 34_050, locked = true)
+        rules.ended(start + 36_550)
+        assertNothing("it did not stop early", rules.decide(inCar)!!)
+    }
+
+    @Test
+    fun `an answer of 46 s in four talks sends nothing`() {
+        rules.microphoneRequest(start - 1_000)
+        assertNothing("it did not stop early", run(length = 20_000))
+        assertNothing("it did not stop early", run(from = start + 20_500, length = 14_000))
+        assertNothing("an assistant did its work until 600 ms before the start", run(from = start + 35_100, length = 2_900))
+        assertNothing("it did not stop early", run(from = start + 38_600, length = 7_400))
+    }
+
+    @Test
+    fun `a mode that restarts while the microphone is open for 43 s sends nothing`() {
+        rules.microphoneRequest(start)
+        assertNothing("it did not stop early", run(from = start + 10, length = 40_000))
+        assertNothing("an assistant did its work until 500 ms before the start", run(from = start + 40_510, length = 2_500))
+    }
+
+    @Test
+    fun `each talk that is held back after the work starts the 30 s again`() {
+        run(length = 4_000)
+        assertNothing("an assistant did its work until 30000 ms before the start", run(from = start + 34_000))
+        assertNothing("an assistant did its work until 29000 ms before the start", run(from = start + 65_000))
+        assertTrue(run(from = start + 97_001).sendKey)
+    }
+
+    @Test
+    fun `a short talk after a microphone request starts the 30 s again`() {
+        rules.microphoneRequest(start - 25_000)
+        assertNothing("Android Auto used the microphone 25000 ms before the start", run())
+        assertNothing("an assistant did its work until 10000 ms before the start", run(from = start + 12_000))
+    }
+
+    @Test
+    fun `a long talk that the end of the car link cuts off did its work too`() {
+        rules.started(start, locked = true)
+        rules.stopped(start + 9_000)
+        assertNothing("an assistant did its work until 1000 ms before the start", run(from = start + 10_000))
+    }
+
+    @Test
+    fun `an assistant that talks at the decision sends nothing and stays one talk`() {
+        rules.started(start, locked = true)
+        rules.ended(start + 2_000)
+        assertNothing("an assistant talks again", rules.decide(inCar.copy(assistantTalks = true))!!)
+        assertNull("its message comes late", rules.started(start + 2_410, locked = true))
+        rules.ended(start + 4_500)
+        assertNothing("it did not stop early", rules.decide(inCar)!!)
     }
 
     @Test
@@ -147,16 +261,16 @@ class LockedAssistantRulesTest {
         assertTrue(run(from = start + 60_000, phone = inCar.copy(lastKeyAgeMs = 10_001)).sendKey)
     }
 
-    // --- one verdict for each start ---
+    // --- one verdict for each run ---
 
     @Test
-    fun `a new start in the wait replaces the old one`() {
+    fun `a new start in the wait gives the run before it a line and goes on with the talk`() {
         rules.started(start, locked = true)
         rules.ended(start + 1_000)
         assertNothing("it started again 60 ms after its end", rules.started(start + 1_060, locked = true)!!)
         assertNull("the new one still runs", rules.decide(inCar))
         rules.ended(start + 3_060)
-        assertTrue(rules.decide(inCar)!!.line.startsWith("the phone's assistant ran 2000 ms"))
+        assertTrue(rules.decide(inCar)!!.line.startsWith("the phone's assistant ran 3060 ms in 2 runs"))
     }
 
     @Test
