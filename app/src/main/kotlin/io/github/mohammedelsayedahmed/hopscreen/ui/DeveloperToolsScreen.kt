@@ -22,10 +22,10 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity
 
 /**
  * Hidden until About's version is tapped 7 times. Tools for testing without a car, and the
- * settings that only a test needs. Logs leave the phone only through "Send logs" on Home.
+ * settings that only a test needs. Logs leave the phone only through "Send logs".
  */
 @Composable
-fun DeveloperToolsScreen(onBack: () -> Unit) {
+fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
     val context = LocalContext.current
     SubScreen(stringResource(R.string.adv_dev), "advanced.developer", onBack) {
         ReconnectOnVideoChange()
@@ -41,6 +41,8 @@ fun DeveloperToolsScreen(onBack: () -> Unit) {
             ChevronRow(stringResource(R.string.dev_car_preview), stringResource(R.string.dev_car_preview_body), "devtools.car_preview") {
                 context.startActivity(Intent(context, AaPreviewActivity::class.java))
             }
+            RowDivider(start = 20.dp)
+            ChevronRow(stringResource(R.string.dev_cartest), stringResource(R.string.dev_cartest_body), "devtools.car_test", onCarTest)
             RowDivider(start = 20.dp)
             ChevronRow(stringResource(R.string.dev_diagnostics), null, "devtools.connection_diagnostics") {
                 context.startActivity(Intent(context, ConnectionDiagnosticsActivity::class.java))
