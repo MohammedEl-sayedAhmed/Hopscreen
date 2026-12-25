@@ -7,6 +7,7 @@
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases"><img src="https://img.shields.io/github/downloads/MohammedEl-sayedAhmed/Hopscreen/total?color=111214" alt="Downloads" /></a>
   <a href="#what-you-need"><img src="https://img.shields.io/badge/Android-10%2B-111214?logo=android&logoColor=white" alt="Needs Android 10 or newer" /></a>
   <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/works%20with-CarbitLink%20%7C%20QDLink-111214" alt="Works with CarbitLink and QDLink" /></a>
+  <br />
   <a href="#how-to-use"><img src="https://img.shields.io/badge/languages-English%20%7C%20Arabic-111214" alt="In English and Arabic" /></a>
   <a href="docs/guide.md#privacy"><img src="https://img.shields.io/badge/ads-none-111214" alt="No ads" /></a>
   <a href="https://github.com/MohammedEl-sayedAhmed/Hopscreen/releases"><img src="https://img.shields.io/github/v/release/MohammedEl-sayedAhmed/Hopscreen?include_prereleases&filter=*-preview*&label=preview&color=111214" alt="Newest preview" /></a>
