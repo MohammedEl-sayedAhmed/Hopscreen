@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -13,9 +15,14 @@ import kotlin.math.sin
 /** Day/night for AA's night-mode sensor, from the sun's position at the phone's last known location. */
 object NightMode {
 
+    private val latest = MutableStateFlow<Boolean?>(null)
+
+    /** The newest answer of [current], whoever asked. Our own car pages follow it, so they change together with Android Auto. */
+    val night: StateFlow<Boolean?> = latest
+
     /** Null when there's no location, so nothing is sent and AA keeps its own default. */
     fun current(context: Context): Boolean? =
-        lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }
+        lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }.also { latest.value = it }
 
     private fun lastLocation(context: Context): Location? {
         if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
