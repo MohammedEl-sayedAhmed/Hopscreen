@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
  * [scale] is the px of one unit, and [width] is the width of the screen in units. The height is always 720.
  */
 @Immutable
-internal class CarUnits(widthPx: Int, heightPx: Int) {
+internal class CarUnits(val widthPx: Int, val heightPx: Int) {
     val scale = heightPx / HEIGHT
     val width = if (heightPx > 0) widthPx * HEIGHT / heightPx else 0f
 
@@ -95,6 +95,9 @@ internal class CarColors(
             off = Color(0xFF6F7077),
             track = Color(0xFF3A3B41),
         )
+
+        /** Nobody knows without a location. Night then: today's page is always dark, and a white page would dazzle at night. */
+        fun of(night: Boolean?) = if (night == false) Day else Night
     }
 }
 
@@ -114,10 +117,10 @@ internal object CarUi {
  * go into the code as they are, and the phone's density and font size change nothing.
  */
 @Composable
-internal fun CarUi(units: CarUnits, night: Boolean, content: @Composable () -> Unit) {
+internal fun CarUi(units: CarUnits, night: Boolean?, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalCarUnits provides units,
-        LocalCarColors provides if (night) CarColors.Night else CarColors.Day,
+        LocalCarColors provides CarColors.of(night),
         LocalDensity provides Density(units.scale, fontScale = 1f),
         content = content,
     )

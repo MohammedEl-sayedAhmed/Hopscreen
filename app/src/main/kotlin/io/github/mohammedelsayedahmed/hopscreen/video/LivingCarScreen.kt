@@ -48,6 +48,12 @@ internal class LivingCarScreen(
     private val parts = LinkedHashMap<CarPart, Boolean>()
     private val partViews = mutableMapOf<CarPart, Made<View>>()
 
+    /** The ground around Android Auto's picture (#253). It shows only beside our own bar. */
+    private val frame = CarPart { CarFrameView(it, units.widthPx, units.heightPx) }
+
+    /** The units of the window of now. */
+    private var units = CarUnits(0, 0)
+
     private val home = CarHome(context, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
     private val door = HomeDoor { logger.log("new car screen: $it") }
 
@@ -85,13 +91,14 @@ internal class LivingCarScreen(
 
     private fun fill(window: CarWindow, mode: CarDisplay.Mode, screen: CarScreen) {
         val session = video.takeIf { mode == CarDisplay.Mode.AA }
-        val units = CarUnits(window.shape.width, window.shape.height)
+        units = CarUnits(window.shape.width, window.shape.height)
         hasHome = units.designed
         if (hasHome) {
             home.units = units
             home.guide = if (session == null) screen else null
             if (session == null) door.withoutAndroidAuto(screen) else door.withAndroidAuto(session)
-            // The first part, so that every other one stands above it.
+            // The first parts, so that every other one stands above them. Home covers the frame.
+            viewOf(frame, window).visibility = if (session?.area != null) View.VISIBLE else View.GONE
             placeHome(window)
         } else {
             door.noLayout()

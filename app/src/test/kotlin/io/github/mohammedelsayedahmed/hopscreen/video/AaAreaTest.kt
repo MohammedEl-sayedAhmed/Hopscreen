@@ -94,6 +94,13 @@ class AaAreaTest {
     }
 
     @Test
+    fun `the first and the last pixel of the picture belong to Android Auto, and the next ones to us`() {
+        val seen = area(1760, 720).visible
+        for ((x, y) in listOf(140f to 20f, 1739.9f to 20f, 140f to 699.9f, 1739.9f to 699.9f)) assertTrue("$x $y", seen.contains(x, y))
+        for ((x, y) in listOf(139.9f to 300f, 1740f to 300f, 900f to 19.9f, 900f to 700f)) assertTrue("$x $y", !seen.contains(x, y))
+    }
+
+    @Test
     fun `a video that is too small is scaled up, and covers the same part of the screen`() {
         // "720p" on a wide screen, a screen wider than every video, and the largest number that a driver can type.
         val cases = listOf(listOf(1760, 720, 1280, 720, 256), listOf(2560, 720, 1920, 1080, 177), listOf(1280, 720, 1280, 720, 640), listOf(1280, 720, 800, 480, 213))

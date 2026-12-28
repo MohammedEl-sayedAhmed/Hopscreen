@@ -51,12 +51,23 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         gravity = Gravity.CENTER
     }
 
+    /** Everything of ours over the picture. Beside our own bar, it is as large as the part of the picture that shows. */
+    private val front = FrameLayout(context)
+
+    /** Runs when the first picture of this session shows. */
+    var onPicture: (() -> Unit)? = null
+
     private var decodedBefore = 0L
 
     // A SurfaceView has no per-frame callback. Hide the text when the first new frame is decoded.
     private val watchFirstFrame = object : Runnable {
         override fun run() {
-            if (PerfStats.aaDecodedTotal() > decodedBefore) starting.visibility = View.GONE else postDelayed(this, 100)
+            if (PerfStats.aaDecodedTotal() > decodedBefore) {
+                starting.visibility = View.GONE
+                onPicture?.invoke()
+            } else {
+                postDelayed(this, 100)
+            }
         }
     }
     private var lastMoveAt = 0L
@@ -78,9 +89,10 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         })
         surfaceView.setOnTouchListener { v, ev -> onVideoTouch(v, ev); true }
         addView(surfaceView, LayoutParams(0, 0, Gravity.CENTER))
-        addView(starting)
-        AaTestButtonsView.attach(context, this, surfaceView)
-        PerfStats.attachHud(context, this)
+        addView(front)
+        front.addView(starting)
+        AaTestButtonsView.attach(context, front, surfaceView)
+        PerfStats.attachHud(context, front)
         addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> fitVideo(r - l, b - t) }
     }
 
@@ -96,9 +108,17 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         super.onDetachedFromWindow()
     }
 
-    /** Scales the video so that the part with content fills the screen. The black margins hang over the edges and are cut off. */
+    /**
+     * Scales the video so that the part with content fills the screen. The black margins hang over the edges and are cut
+     * off. Beside our own bar, the area says where the video goes, and [CarFrameView] covers what must not show.
+     */
     private fun fitVideo(screenWidth: Int, screenHeight: Int) {
         if (screenWidth <= 0 || screenHeight <= 0) return
+        if (video.area != null) {
+            place(surfaceView, video.area.videoOn(screenWidth, screenHeight))
+            place(front, AaArea.visibleOn(screenWidth, screenHeight))
+            return
+        }
         val fill = AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FILL
         val (w, h) = picture.viewSize(screenWidth, screenHeight, fill)
         val place = surfaceView.layoutParams
@@ -107,6 +127,15 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         place.height = h
         // Not during the layout that is running now, or Android drops the request.
         surfaceView.post { surfaceView.layoutParams = place }
+    }
+
+    @SuppressLint("RtlHardcoded") // Our bar, and Android Auto's own one below it, are at the left in every language.
+    private fun place(view: View, box: PixelBox) {
+        val old = view.layoutParams as LayoutParams
+        if (old.width == box.width && old.height == box.height && old.leftMargin == box.left && old.topMargin == box.top) return
+        val new = LayoutParams(box.width, box.height, Gravity.LEFT or Gravity.TOP).apply { leftMargin = box.left; topMargin = box.top }
+        // Not during the layout that is running now, or Android drops the request.
+        view.post { view.layoutParams = new }
     }
 
     /** Every finger that is down goes in one message, in pixels of the content region: without this, a touch lands half a margin off. */
