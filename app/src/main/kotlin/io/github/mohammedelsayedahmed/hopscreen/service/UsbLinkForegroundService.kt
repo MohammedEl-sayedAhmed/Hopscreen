@@ -351,33 +351,46 @@ class UsbLinkForegroundService : Service() {
     /**
      * Android 14 refuses a microphone-typed start from the background (transport reconnects run there),
      * so fall back to connectedDevice alone rather than failing the session. [maybeAddMicType] asks again later.
+     *
+     * A driver who uses "Send location to the car" also gets the location type, in the same call: without it, a
+     * locked phone gives the service no location (#267, AgDR-0035). [LinkServiceTypes] has the calls and their
+     * order. For every other driver they are the calls of before.
      */
     private fun startForegroundWithMic(wireless: Boolean = false) {
         val notification = buildNotification(ConnectionStateHolder.snapshot)
         val micGranted = micGranted()
-        // Wi-Fi Direct scans count as location access up to Android 12, so a reconnect mid-drive needs this type.
-        val location = if (wireless && needsLocationForWifiDirect() && hasFineLocation()) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        var micRefused = false
-        // The microphone type only exists from Android 11; on 10 it's an undeclared type and throws.
-        if (micGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                startForeground(NOTIFICATION_ID, notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or location)
-                phoneLog.log("service started with microphone")
-                micRetry.startedWithMic()
-                if (appOnTop()) micAskedInFront = true
-                return
-            } catch (e: SecurityException) {
-                Log.w(TAG, "startForeground with microphone refused -- retrying connectedDevice only", e)
-                micRefused = true
-            }
+        val plan = LinkServiceTypes.plan(
+            LinkServiceTypes.Ask(
+                Build.VERSION.SDK_INT, micGranted,
+                // Wi-Fi Direct scans count as location access up to Android 12, so a reconnect mid-drive needs this type.
+                wifiDirectLocation = wireless && needsLocationForWifiDirect() && hasFineLocation(),
+                readsLocation = wantsLocation(),
+            ),
+        )
+        // The log lines of before, with their texts and their order: people read them in the logs of old drives.
+        val last = plan.steps.last()
+        val withoutMic = "service started without microphone (permission=$micGranted)"
+        val taken = LinkServiceTypes.start(
+            plan,
+            onRefused = { types, e ->
+                val next = if (types and plan.added != 0) "retrying without the location type" else "retrying connectedDevice only"
+                Log.w(TAG, "startForeground with ${LinkServiceTypes.names(types and last.inv())} refused -- $next", e)
+            },
+        ) { types ->
+            if (types == last) phoneLog.log(withoutMic)
+            startForeground(NOTIFICATION_ID, notification, types)
         }
-        phoneLog.log("service started without microphone (permission=$micGranted)")
-        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or location)
-        if (micRefused) {
+        val mic = taken.types and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0
+        if (mic) phoneLog.log("service started with microphone") else if (taken.types != last) phoneLog.log(withoutMic)
+        // Only for a driver who sends the location: a log must show why a car got none.
+        if (plan.added != 0) phoneLog.log("location type: ${if (taken.types and plan.added != 0) "taken" else "refused"}")
+        if (mic && appOnTop()) micAskedInFront = true
+        if (taken.refused) {
             micRetry.refusedAtStart()
             // An app screen that came to the front during this start sends no new event.
             handler.post { maybeAddMicType() }
+        } else if (mic) {
+            micRetry.startedWithMic()
         }
     }
 
@@ -386,23 +399,28 @@ class UsbLinkForegroundService : Service() {
      * screen is in front: on an unlocked phone, or over the lock screen. A second startForeground() call
      * may add types (developer.android.com, "Launch a foreground service"). The call waits for an app
      * screen in front, because a refused call may take the service out of the foreground.
+     *
+     * For a driver who sends the location to the car, the same call adds the location type too ([MicTypeRetry.plan]).
      */
     private fun maybeAddMicType() {
         // The microphone type only exists from Android 11.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val keyguardLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
         val state = MicTypeRetry.State(Build.VERSION.SDK_INT, micGranted(), foregroundServiceType,
-            HopscreenApplication.inFront, keyguardLocked, appOnTop())
+            HopscreenApplication.inFront, keyguardLocked, appOnTop(), locationWanted = wantsLocation())
         if (!micRetry.take(state)) return
+        val missing = LinkServiceTypes.names(MicTypeRetry.missing(state))
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
-                state.currentTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            phoneLog.log("microphone type added after the app came to the front (locked=$keyguardLocked)")
+            val notification = buildNotification(ConnectionStateHolder.snapshot)
+            val taken = LinkServiceTypes.start(MicTypeRetry.plan(state)) { types -> startForeground(NOTIFICATION_ID, notification, types) }
+            val added = taken.types and state.currentTypes.inv()
+            if (added != 0) phoneLog.log("${LinkServiceTypes.names(added)} type added after the app came to the front (locked=$keyguardLocked)")
+            if (taken.refused) phoneLog.log("location type refused again")
         } catch (e: SecurityException) {
-            phoneLog.log("microphone type refused again: ${e.message}")
+            phoneLog.log("$missing type refused again: ${e.message}")
         } catch (e: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException (Android 12 and later) is an IllegalStateException.
-            phoneLog.log("microphone type refused again: ${e.message}")
+            phoneLog.log("$missing type refused again: ${e.message}")
         }
     }
 
@@ -445,6 +463,13 @@ class UsbLinkForegroundService : Service() {
 
     private fun hasFineLocation() =
         checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** True for a driver whose service needs the location behind the lock screen: it is allowed, and "Send location to the car" is on. */
+    private fun wantsLocation() = LinkServiceTypes.wantsLocation(
+        precise = hasFineLocation(),
+        rough = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+        sendToCar = AppSettings.sendLocationToCar(this),
+    )
 
     // --- wireless ---
 

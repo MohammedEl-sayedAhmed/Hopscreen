@@ -203,7 +203,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.25.0")
     // The Android jar only stubs org.json, so a unit test that parses JSON needs the real one.
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 }
 
 // UsageCountsDocTest reads docs/usage-counts.md (AgDR-0019, #173). Gradle does not see a file that a test reads, so a
