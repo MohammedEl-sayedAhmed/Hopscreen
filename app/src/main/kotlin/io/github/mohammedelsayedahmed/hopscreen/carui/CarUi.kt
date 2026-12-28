@@ -72,6 +72,10 @@ internal class CarColors(
     val off: Color,
     /** Lines. */
     val track: Color,
+    /** A call, and Answer. White stands on it. */
+    val yes: Color,
+    /** Hang up and Decline. White stands on it. */
+    val no: Color,
 ) {
     companion object {
         val Day = CarColors(
@@ -84,6 +88,8 @@ internal class CarColors(
             onInk = Color(0xFFFFFFFF),
             off = Color(0xFF7F8087),
             track = Color(0xFFD3D3D8),
+            yes = Color(0xFF18794A),
+            no = Color(0xFFC5302F),
         )
         val Night = CarColors(
             ground = Color(0xFF111214),
@@ -95,6 +101,8 @@ internal class CarColors(
             onInk = Color(0xFF111214),
             off = Color(0xFF6F7077),
             track = Color(0xFF3A3B41),
+            yes = Color(0xFF1C7D4E),
+            no = Color(0xFFC93A38),
         )
 
         /** Nobody knows without a location. Night then: today's page is always dark, and a white page would dazzle at night. */
@@ -153,6 +161,9 @@ internal object CarType {
 
     /** Large digits, such as the clock. Always Latin, so they are the same in Arabic. */
     fun digits(size: Float) = style(size, FontWeight.Medium, 1f, -0.035f)
+
+    /** A phone number or a call time inside a text. Always Latin, so it is the same in Arabic. */
+    fun latin(size: Float, weight: FontWeight) = style(size, weight, 1.2f)
 
     /** The time in the bar. */
     fun barTime(size: Float) = style(size, FontWeight.SemiBold, 1f)

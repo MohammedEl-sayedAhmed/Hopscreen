@@ -20,6 +20,7 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
  */
 internal class CarHome(
     context: Context,
+    private val calls: CarCalls,
     private val onOpenAa: () -> Unit,
     private val onAllApps: () -> Unit,
     private val onDrawn: (View) -> Unit,
@@ -35,7 +36,7 @@ internal class CarHome(
         ComposeView(viewContext).also { view ->
             view.setContent {
                 val running = guide == null
-                Home(units, guide, keys, onOpenAa, onAllApps, if (running) Modifier.drawBehind { onDrawn(view) } else Modifier)
+                Home(units, guide, keys, calls, onOpenAa, onAllApps, if (running) Modifier.drawBehind { onDrawn(view) } else Modifier)
             }
         }
     }
@@ -50,8 +51,9 @@ internal class CarHome(
 /** Home in the look for day or night: the same value that Android Auto gets. */
 @Composable
 internal fun Home(
-    units: CarUnits, guide: CarScreen?, keys: MusicKeys, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier,
+    units: CarUnits, guide: CarScreen?, keys: MusicKeys, calls: CarCalls, onOpenAa: () -> Unit, onAllApps: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val night by NightMode.night.collectAsState()
-    CarUi(units, night) { HomePage(guide, keys, onOpenAa, onAllApps, modifier) }
+    CarUi(units, night) { HomePage(guide, keys, calls, onOpenAa, onAllApps, modifier) }
 }

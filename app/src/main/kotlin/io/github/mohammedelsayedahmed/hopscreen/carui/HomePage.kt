@@ -57,18 +57,21 @@ import java.util.Locale
 
 /**
  * Hopscreen's own first page on the car's screen (docs/car-screen.md). [guide] is the state that the start guide
- * explains before Android Auto runs. While Android Auto runs, it is null: then the music card shows, and "All apps" works.
+ * explains before Android Auto runs. While Android Auto runs, it is null: then the music card shows, or the card of a
+ * call, and "All apps" works.
  *
  * The strip at the left is for the bar ([CarBar]), which is a part of its own. A card whose step is not built yet does not show.
  */
 @Composable
-internal fun HomePage(guide: CarScreen?, keys: MusicKeys, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomePage(
+    guide: CarScreen?, keys: MusicKeys, calls: CarCalls, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier,
+) {
     val units = CarUi.units
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val home = remember(units, rtl) { HomeLayout(units, rtl) }
     Box(modifier.fillMaxSize().background(CarUi.colors.ground), contentAlignment = AbsoluteAlignment.TopLeft) {
         if (guide == null) {
-            MusicCard(Modifier.at(home.music), keys)
+            CallOrMusicCard(calls, keys, Modifier.at(home.music))
         } else {
             StartGuide(guide, onOpenAa, Modifier.at(home.music))
             Box(Modifier.at(home.drive).card(), contentAlignment = Alignment.Center) {

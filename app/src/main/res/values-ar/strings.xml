@@ -12,6 +12,13 @@
     <string name="car_bar_music">الموسيقى</string>
     <string name="car_bar_phone">الهاتف</string>
     <string name="car_bar_voice">الأوامر الصوتية</string>
+    <string name="car_bar_phone_rings">الهاتف، مكالمة واردة</string>
+    <string name="car_bar_phone_call">الهاتف، مكالمة جارية</string>
+    <string name="car_call_calling">يتصل بك</string>
+    <string name="car_call_decline">رفض</string>
+    <string name="car_call_answer">رد</string>
+    <string name="car_call_hang_up">إنهاء</string>
+    <string name="car_call_unknown">رقم غير معروف</string>
     <string name="music_nothing_plays">لا شيء قيد التشغيل</string>
     <string name="music_nothing_plays_hint">اضغط لتشغيل آخر ما سمعته</string>
     <string name="music_previous">السابق</string>
