@@ -142,6 +142,14 @@ class AaSessionProbe(
             return false
         }
 
+        /**
+         * Answers or ends a call from our own car screen (#257): [keycode] is [AaKeys.KEYCODE_CALL] or
+         * [AaKeys.KEYCODE_ENDCALL]. Nobody has tried these keys in a real call yet (#239). If they do nothing there,
+         * another way takes their place here. Any thread.
+         */
+        internal fun sendCallKey(keycode: Int): KeyResult =
+            AaKeys.press(keycode, keySession()?.let { p -> { code, down -> p.sendKey(code, down) } })
+
         /** Sends the key of the test button [button] (#239) and returns the log line of the tap. Any thread. */
         internal fun pressTestButton(button: AaTestButton): String {
             val probe = keySession()?.takeIf { it.testConfig != null }

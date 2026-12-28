@@ -37,8 +37,10 @@ internal object AaKeys {
     /** The key codes in the service discovery reply. */
     val SUPPORTED = listOf(KEYCODE_SEARCH)
 
-    /** The key codes in the reply while the new car screen is on: the voice key and one for each [AaPage]. */
-    val SUPPORTED_WITH_NEW_SCREEN = listOf(KEYCODE_HOME, KEYCODE_SEARCH, KEYCODE_MEDIA, KEYCODE_NAVIGATION, KEYCODE_TEL)
+    /** The key codes in the reply while the new car screen is on: the voice key, one for each [AaPage], and the two of a call (#257). */
+    val SUPPORTED_WITH_NEW_SCREEN = listOf(
+        KEYCODE_HOME, KEYCODE_CALL, KEYCODE_ENDCALL, KEYCODE_SEARCH, KEYCODE_MEDIA, KEYCODE_NAVIGATION, KEYCODE_TEL,
+    )
 
     /** The key codes in the reply while the test buttons are on. */
     val SUPPORTED_WITH_TEST_BUTTONS = listOf(

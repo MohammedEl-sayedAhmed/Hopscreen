@@ -134,8 +134,8 @@ class AaBesideBarTest {
     @Test
     fun `the new car screen declares the key of every page and the voice key, also with Android Auto's own bar`() {
         for (c in listOf(config(1760, 720, newScreen), config(1760, 720, newScreen, AppSettings.KEY_AA_OWN_BAR to true))) {
-            assertEquals(listOf(3, 84, 65537, 65538, 65540), c.keycodes)
-            assertTrue(AaServiceDiscovery.describe(c).endsWith(", keys=3, 84, 65537, 65538, 65540"))
+            assertEquals(listOf(3, 5, 6, 84, 65537, 65538, 65540), c.keycodes)
+            assertTrue(AaServiceDiscovery.describe(c).endsWith(", keys=3, 5, 6, 84, 65537, 65538, 65540"))
         }
         AaPage.entries.forEach { assertTrue(it.log, it.keycode in AaKeys.SUPPORTED_WITH_NEW_SCREEN) }
         assertEquals(listOf(84), config(1760, 720).keycodes)
