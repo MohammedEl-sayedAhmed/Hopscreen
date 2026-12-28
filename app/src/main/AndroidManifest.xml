@@ -28,12 +28,16 @@
     <!-- Package visibility (API 30+): needed to launch Android Auto for the
          one-click head-unit-server start, and to read the QDLink app's car
          table (read-only) for the car's make and model. The voice request:
-         to see who answers the car's voice button. -->
+         to see who answers the car's voice button. The widget update: to see
+         the apps that offer a widget, for the weather on the car's Home (#262). -->
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.neusoft.qdrivelink" />
         <intent>
             <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
     </queries>
 
