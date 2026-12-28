@@ -286,4 +286,22 @@ class AaStatusLogTest {
 
         assertTrue(lines.all { it.startsWith("media status: ") || it.startsWith("call status: ") })
     }
+
+    // --- the music for the rules of a late Bluetooth connection (#233) ---
+
+    @Test
+    fun `each change of the playback state is passed on, and a new connection makes it unknown`() {
+        val music = mutableListOf<AaStatusLog.Music?>()
+        val status = AaStatusLog(onMusic = { music += it }) {}
+        // PLAYING, a new position only, PAUSED, STOPPED, PLAYING.
+        listOf(playback(2, seconds = 1), playback(2, seconds = 2), playback(3), playback(1), playback(2))
+            .forEach { status.onMessage(media, AaStatusLog.MSG_PLAYBACK_STATUS, it) }
+        status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(call(1)))
+        status.reset()
+
+        assertEquals(
+            listOf(AaStatusLog.Music.PLAYING, AaStatusLog.Music.PAUSED, AaStatusLog.Music.STOPPED, AaStatusLog.Music.PLAYING, null),
+            music,
+        )
+    }
 }

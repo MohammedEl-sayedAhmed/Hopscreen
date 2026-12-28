@@ -325,6 +325,36 @@ class LateAnswer(unittest.TestCase):
         self.assertEqual(["CAR_INFO", "VIDEO_SUP_REQ", "VIDEO_ARGS", "VIDEO_CTRL"], names(phone))
 
 
+class LateBluetooth(unittest.TestCase):
+    """Ticket 233: the car's Bluetooth music link comes up in an open session."""
+
+    def test_the_car_sends_a_0_at_its_time_and_a_1_when_the_page_opens(self):
+        phone, stats = drive(Scenario(duration=20, bluetooth_after=10.0))
+        sent = [(round(t - phone.zero, 3), json.loads(f.payload)["PARA"]["NeedAutoConnect"])
+                for t, f in phone.car_frames if b"BT_ADDR" in f.payload]
+
+        self.assertEqual([1, 0], [value for _, value in sent])
+        self.assertEqual(round(stats.rel(stats.first_picture) + 10, 3), sent[1][0])
+        self.assertEqual(1, stats.phone_starts)
+
+    def test_another_app_status_gets_the_start_sequence_and_the_video_goes_on(self):
+        phone, stats = drive(Scenario(duration=20, bluetooth_after=10.0), repairs=True)
+
+        self.assertEqual(2, stats.phone_starts)
+        for name in ("CAR_INFO", "VIDEO_SUP_REQ", "VIDEO_ARGS", "VIDEO_CTRL"):
+            self.assertEqual(2, names(phone).count(name), name)
+        self.assertEqual(2, stats.from_phone["PHONE_INFO"])
+        # At 30 pictures a second, some came between AppStatus and the key frame that VIDEO_CTRL asks for.
+        text = next(e for e in events(stats) if e.startswith("key frame"))
+        self.assertRegex(text, r"^key frame 0\.1\d\d s after AppStatus 2, 0\.0\d\d s after VIDEO_CTRL; [34] pictures came before it$")
+
+    def test_a_phone_that_starts_from_nothing_has_no_picture_before_the_key_frame(self):
+        _, stats = drive(Scenario(duration=20), restarts=(10.0,))
+
+        text = next(e for e in events(stats) if e.startswith("key frame"))
+        self.assertTrue(text.endswith("no picture came before it"), text)
+
+
 class Touch(unittest.TestCase):
     def test_a_tap_is_a_down_and_an_up_at_the_same_point(self):
         phone, stats = drive(Scenario(name="touch", duration=6, touches=(Tap(880, 360),), touch_after=2.0))

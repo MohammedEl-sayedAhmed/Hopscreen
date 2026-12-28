@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
 import androidx.core.content.edit
@@ -156,6 +157,15 @@ object AppSettings {
 
     fun verboseLogging(context: Context): Boolean =
         prefs(context).getBoolean("debug_verbose_logging", false)
+
+    /**
+     * "Repair music after a late Bluetooth connection" in Developer tools (#233, AgDR-0026). On by default in a preview
+     * build only, until a drive shows that it repairs the music.
+     */
+    fun lateBluetoothRepair(context: Context, default: Boolean = BuildIdentity.current.isPreview): Boolean =
+        prefs(context).getBoolean(KEY_LATE_BLUETOOTH_REPAIR, default)
+
+    const val KEY_LATE_BLUETOOTH_REPAIR = "late_bluetooth_repair"
 
     fun debugOverlay(context: Context): Boolean =
         prefs(context).getBoolean("debug_overlay", false)

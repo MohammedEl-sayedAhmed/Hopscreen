@@ -85,6 +85,8 @@ interface MirrorHost {
     fun onFrameRequested(stream: MirrorStream)
     /** The car said who it is (QDLink `CAR_INFO`). */
     fun onCarCodes(codes: io.github.mohammedelsayedahmed.hopscreen.car.CarCodes) {}
+    /** The car sent its Bluetooth state (QDLink `BT_ADDR`); null when `NeedAutoConnect` is not a number (#233). */
+    fun onCarBluetooth(needAutoConnect: Int?) {}
 }
 
 private fun req(type: Int, body: ByteArray?): ByteArray {

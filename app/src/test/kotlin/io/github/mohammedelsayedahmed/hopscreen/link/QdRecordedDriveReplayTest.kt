@@ -14,6 +14,7 @@ import io.github.mohammedelsayedahmed.hopscreen.usage.Usage
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageEngine
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageSamples
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageSender
+import io.github.mohammedelsayedahmed.hopscreen.usage.UsageState
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageStore
 import io.github.mohammedelsayedahmed.hopscreen.usage.UsageTables
 import io.github.mohammedelsayedahmed.hopscreen.usb.UsbAccessoryConnection
@@ -109,6 +110,9 @@ class QdRecordedDriveReplayTest {
         carInfo, heartbeat, videoSupReq, videoArgs, heartbeat, videoCtrl, keyFrameReq,
         btAddr(0, 1), heartbeat, btAddr(0, 0), heartbeat, keyFrameReq, btAddr(1, 1), heartbeat,
     )
+
+    /** What the car sends after another AppStatus: all its start messages again, with the same values (two logs of December 2026). */
+    private val repeatedStart = listOf(carInfo, videoSupReq, videoArgs, videoCtrl)
 
     /** Feeds each command as the car sends it: one 5A5A frame, in 512-byte reads. */
     private fun replay(commands: List<String>) {
@@ -255,6 +259,35 @@ class QdRecordedDriveReplayTest {
     }
 
     @Test
+    fun `a repeated start in the middle gets the same replies, asks for the same picture and opens the stream again`() {
+        replay(recordedSession + repeatedStart)
+
+        val replies = listOf("PHONE_INFO", "UPDATE_NOTIFY", "VIDEO_SUP_RSP", "SPEECH_ARGS")
+        assertEquals(replies + replies, drainWire(expected = 8).map { it.json.getString("CMD") })
+        assertEquals(1, host.inner.capturedConfigs.distinct().size)
+        assertEquals(2, host.inner.opened.size)
+        assertEquals("the same stream", 1, host.inner.opened.distinct().size)
+    }
+
+    @Test
+    fun `another AppStatus is the same block as at the start, and it closes nothing`() {
+        var closed: String? = null
+        qd = QdTransport(conn, logger, host) { closed = it }
+        replay(recordedSession)
+        qd.repeatAppStatus()
+
+        val writer = Thread({ qd.writeLoop() }, "test-qd-writer").apply { isDaemon = true; start() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        fun blocks() = wire.readBytes().toList().chunked(QdFrames.CHUNK).filter { QdBin.isBin(it.toByteArray()) }
+        while (blocks().isEmpty() && System.nanoTime() < deadline) Thread.sleep(10)
+        writer.interrupt()
+        writer.join(TimeUnit.SECONDS.toMillis(5))
+
+        assertEquals(listOf(QdFrames.appStatus(Build.VERSION.SDK_INT).toList()), blocks())
+        assertEquals(null, closed)
+    }
+
+    @Test
     fun `CAR_INFO hands the car codes to the session`() {
         replay(listOf(carInfo))
 
@@ -292,8 +325,25 @@ class QdRecordedDriveReplayTest {
 
     // --- what the recorded session counts for the usage week (AgDR-0019) ---
 
+    private val oneSession = mapOf(
+        "sessions" to 1, "sessions_cable" to 1, "sessions_qdlink" to 1, "to_stream_10_29" to 1,
+        "sessions_picture" to 1, "minutes" to 20,
+    )
+
     @Test
     fun `the recorded session raises the session counts of the usage week`() {
+        assertEquals(oneSession, sessionOf(recordedSession).weeks.values.single().counts)
+    }
+
+    @Test
+    fun `a car that repeats its start messages in the middle of a session is not counted twice`() {
+        val state = sessionOf(recordedSession + repeatedStart + listOf(keyFrameReq, btAddr(0, 1), heartbeat))
+
+        assertEquals(oneSession, state.weeks.values.single().counts)
+    }
+
+    /** The usage counts after one 20-minute session in which the car sends [commands]. */
+    private fun sessionOf(commands: List<String>): UsageState {
         val engine = UsageEngine(UsageStore(File(tmp.root, "usage.json"))) { true }
         var ms = 0L
         Usage.use(engine, clock = { ms })
@@ -323,7 +373,7 @@ class QdRecordedDriveReplayTest {
             }
             ms = 14_000
             // The car's commands arrive on the reader thread, as on the phone.
-            val reader = Thread({ replay(recordedSession) }, "QDLink-reader")
+            val reader = Thread({ replay(commands) }, "QDLink-reader")
             reader.start()
             reader.join(TimeUnit.SECONDS.toMillis(5))
             ms = 14_000 + 20 * 60_000L
@@ -333,13 +383,7 @@ class QdRecordedDriveReplayTest {
             ConnectionStateHolder.update { it.copy(link = CarLink.NONE) }
             Usage.awaitIdle()
 
-            assertEquals(
-                mapOf(
-                    "sessions" to 1, "sessions_cable" to 1, "sessions_qdlink" to 1, "to_stream_10_29" to 1,
-                    "sessions_picture" to 1, "minutes" to 20,
-                ),
-                engine.state.weeks.values.single().counts,
-            )
+            return engine.state
         } finally {
             ConnectionStateHolder.removeListener(listener)
             ConnectionStateHolder.update { ConnectionSnapshot() }
@@ -359,7 +403,14 @@ class QdRecordedDriveReplayTest {
         .replace("\"CarName\":\"\"", "\"CarName\":\"MYOWNCARNAME\"")
 
     @Test
-    fun `the recorded drive gives the car_month of the test car, and no ID of it`() {
+    fun `the recorded drive gives the car_month of the test car, and no ID of it`() = carMonthOfTheTestCar(emptyList())
+
+    @Test
+    fun `a car that says who it is a second time in the session still has one session in its car_month`() =
+        carMonthOfTheTestCar(listOf(testCarInfo) + repeatedStart.drop(1))
+
+    /** Checks the `car_month` event of the recorded drive, in which the car also sends [repeated] at the end. */
+    private fun carMonthOfTheTestCar(repeated: List<String>) {
         // The replacements above all took place.
         assertTrue(listOf("2CC", "003", "107", "\"2.0\"", "5A0F00C1", "LGBH52E05MY987654", "MYOWNCARNAME").all { it in testCarInfo })
         val engine = UsageEngine(UsageStore(File(tmp.root, "usage.json"))) { true }
@@ -384,7 +435,7 @@ class QdRecordedDriveReplayTest {
                 it.copy(phase = ConnectionPhase.ATTACHED, accessoryManufacturer = QdTransport.MANUFACTURER, accessoryModel = "QDriveLink")
             }
             // On this thread: the static mock of Resources, which PHONE_INFO needs, works only on the thread that made it.
-            replay(listOf(testCarInfo) + recordedSession.drop(1))
+            replay(listOf(testCarInfo) + recordedSession.drop(1) + repeated)
             assertFalse(logged().any { it.startsWith("QD command failed") })
             ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = "read failed: EIO", carShowsPicture = false) }
             ConnectionStateHolder.update { it.copy(link = CarLink.NONE) }
@@ -406,7 +457,7 @@ class QdRecordedDriveReplayTest {
                 event.props,
             )
             val body = String(UsageSender(UsageSamples.APP_KEY, { _, _ -> Answer(200) }).body(listOf(event), Instant.now()))
-            val codes = host.codes.single()
+            val codes = host.codes.distinct().single()
             listOf("5A0F00C1B2D3E4F5A6B7C8D9E0F1A2B3", "LGBH52E05MY987654", "MYOWNCARNAME", codes.idHash!!, codes.key,
                 io.github.mohammedelsayedahmed.hopscreen.usage.UsageCars.storedKey(codes.key)).forEach {
                 assertFalse("$it in the event", body.contains(it, ignoreCase = true))

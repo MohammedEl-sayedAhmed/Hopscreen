@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaAudioRoute
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaFillMode
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaSize
@@ -165,5 +166,19 @@ class AdvancedSettingsTest {
         assertTrue("aa_fill_mode" in CarProfiles.PROFILE_KEYS)
         assertTrue("aa_auto_crop" in CarProfiles.PROFILE_KEYS)
         removed.forEach { assertFalse(it in CarProfiles.PROFILE_KEYS) }
+    }
+
+    @Test
+    fun `the music repair is on in a preview and off in a release, and a stored choice wins`() {
+        val none = FakeSharedPreferences().context()
+        assertTrue(AppSettings.lateBluetoothRepair(none, default = true))
+        assertFalse(AppSettings.lateBluetoothRepair(none, default = false))
+        // With no stored choice, the default is what the running build is.
+        assertEquals(BuildIdentity.current.isPreview, AppSettings.lateBluetoothRepair(none))
+
+        val off = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to false)).context()
+        assertFalse(AppSettings.lateBluetoothRepair(off, default = true))
+        val on = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to true)).context()
+        assertTrue(AppSettings.lateBluetoothRepair(on, default = false))
     }
 }

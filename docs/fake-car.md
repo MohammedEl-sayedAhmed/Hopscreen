@@ -47,6 +47,7 @@ What a test phone with Android 12 did:
 | `replug` | A normal session of 15 s (`--after`). Then the tool resets the USB port, waits 3 s (`--gap`), and starts accessory mode again. `--times N` makes N re-plugs. The reset ends accessory mode on the phone, as a pulled cable does. The 5 V line stays up. | The phone's path after a pulled cable and a new plug-in: the read error, the end of the session, the detach and the new start. The tool prints one report for each link, with the time to the first picture. |
 | `touch` | A normal session with a tap in the middle of the car screen and a drag from left to right. `--tap X,Y` and `--drag X1,Y1,X2,Y2` set other points. | The phone reads touch messages and passes them to the car screen. Check the result on the phone or in the app's log. |
 | `late-answer` | The case of ticket 158. When the phone's first message comes more than 10 s after the accessory start, the car answers the start, takes 3 pictures, and then stops reading and sending. A late car never asks for a key frame. With `--limit 0`, every start is late. | What the phone does when the car stops serving the link after a late start: the write watchdog and the restarts that get no answer. |
+| `late-bluetooth` | The case of ticket 233. A normal session. Then, 10 s after the first picture (`--after`), the car sends `BT_ADDR` with `NeedAutoConnect` 0, as when its Bluetooth music link comes up. | With "Repair music after a late Bluetooth connection" on, the phone sends AppStatus again in the open session, and the video goes on. The phone needs a real Bluetooth speaker or headset that connects during the run (see below). |
 
 Options for every scenario:
 
@@ -97,7 +98,8 @@ The numbers in this example are made up.
 - **A picture** is one video frame with an access unit. The phone sends a config frame (SPS and PPS) before each one. The report counts the config frames apart.
 - **Frames per second** and **longest gap** come from the times at which the pictures reach the laptop. A pause before a new phone start is not a gap.
 - **Last picture** is the time of the last picture, and the time from it to the end of the run. When the car stops reading, the time counts to that stop. The frame rate and the longest gap come only from the pictures that came. A long time here shows a video that stopped and did not start again.
-- **Phone starts** counts the AppStatus blocks. A second start means that the phone closed its session and opened the link again.
+- **Phone starts** counts the AppStatus blocks. A second start means that the phone closed its session and opened the link again. With `late-bluetooth`, it can also be the second AppStatus of an open session.
+- **Key frame … after AppStatus N** is an event. It comes when the phone sends AppStatus again after a picture. In an open session, pictures come before this key frame. After a new start of the link, none come.
 - **Writes not taken** counts car messages that the phone did not read in 0.25 s. This happens while the app has no open session.
 - **End** is the reason why the run of the car ended: the time was over, the USB link went away, or you stopped the tool. The car cannot see why the phone closed a session. The app's log has that reason.
 
@@ -116,6 +118,7 @@ A saved video can show the map and the position of the phone. The output of `--v
 ## What the fake car cannot prove
 
 - **Bluetooth.** Music and calls go over the phone's Bluetooth link to the car. The tool has no Bluetooth side. Its `BT_ADDR` message carries a made-up address. `--bt-status` and `--need-auto-connect` only show what the app logs for these numbers.
+- **The music repair of ticket 233.** The app sends the second AppStatus only when the phone also gets a new Bluetooth music output. So turn on a paired speaker or headset during `late-bluetooth`. The run then shows that the repeated start messages do not stop the video. It cannot show that a car plays the music again.
 - **The wheel buttons.** The tool sends no key events.
 - **The timing of a real head unit.** The tool follows the order and the rough gaps of one recorded car. It reads the video as fast as the laptop can. A real head unit decodes each frame and can read more slowly.
 - **Other cars.** The tool speaks only the JSON (5A5A) format of QDLink. It does not speak the older `!BIN` format or CarbitLink.

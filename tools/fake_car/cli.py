@@ -16,8 +16,10 @@ SCENARIOS = {
     "replug": "a normal session, then the USB link is cut and opened again",
     "touch": "a normal session with a tap and a drag on the car screen",
     "late-answer": "ticket 158: after a late first message, the car takes 3 pictures and then stops",
+    "late-bluetooth": "ticket 233: a normal session, then the car's Bluetooth music link comes up",
 }
-DURATIONS = {"normal": 30, "stops-reading": 45, "silent": 45, "replug": 20, "touch": 20, "late-answer": 45}
+DURATIONS = {"normal": 30, "stops-reading": 45, "silent": 45, "replug": 20, "touch": 20, "late-answer": 45,
+             "late-bluetooth": 60}
 
 
 def _number(text):
@@ -116,6 +118,8 @@ def parser():
             p.add_argument("--tap", type=_numbers(2, "a tap as X,Y"), action="append", metavar="X,Y", help="a tap at this point of the car screen")
             p.add_argument("--drag", type=_numbers(4, "a drag as X1,Y1,X2,Y2"), action="append", metavar="X1,Y1,X2,Y2", help="a drag between two points")
             p.add_argument("--touch-after", type=_number, default=2.0, metavar="S", help="seconds after the first picture (default 2)")
+        if name == "late-bluetooth":
+            p.add_argument("--after", type=_number, default=10.0, metavar="S", help="seconds after the first picture (default 10)")
         if name == "late-answer":
             p.add_argument("--limit", type=_number, default=10.0, metavar="S",
                            help="the car's limit in seconds between the accessory start and the phone's first message (default 10; 0 makes every start late)")
@@ -134,6 +138,8 @@ def scenario(args):
     elif args.scenario == "silent":
         sc.answers = args.after is not None
         sc.silent_after = args.after
+    elif args.scenario == "late-bluetooth":
+        sc.bluetooth_after = args.after
     elif args.scenario == "touch":
         taps = [Tap(*t) for t in args.tap or []]
         drags = [Drag(*d) for d in args.drag or []]
