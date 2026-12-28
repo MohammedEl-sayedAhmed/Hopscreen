@@ -168,6 +168,14 @@ class PrayerRulesTest {
     }
 
     @Test
+    fun `an angle that comes too deep in the night is limited too`() {
+        // Paris on 5 June: the sun does reach 18 and 17 degrees, but 198 minutes before sunrise and 173 after sunset.
+        val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 6, 5), 48.8566, 2.3522, PrayerMethod.MWL, AsrRule.ONE))
+        assertEquals(144.0, Duration.between(day[Prayer.FAJR], day.sunrise).toMinutes().toDouble(), 1.0)
+        assertEquals(136.0, Duration.between(day[Prayer.MAGHRIB], day[Prayer.ISHA]).toMinutes().toDouble(), 1.0)
+    }
+
+    @Test
     fun `in winter the same place uses the angles`() {
         val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 12, 21), 59.33, 18.07, PrayerMethod.MWL, AsrRule.ONE))
         val night = Duration.ofHours(24).minus(Duration.between(day.sunrise, day[Prayer.MAGHRIB])).toMinutes()

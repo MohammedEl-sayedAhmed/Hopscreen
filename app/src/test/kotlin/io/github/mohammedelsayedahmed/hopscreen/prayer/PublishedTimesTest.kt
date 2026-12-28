@@ -10,8 +10,8 @@ import org.junit.Test
 
 /**
  * The calculation against times that somebody else published. Every number here was read from the named page on
- * 2026-12-28, and none was calculated for the test. A time may be 2 minutes away: the sources round in their own way,
- * and none of them says how.
+ * 2026-12-28, and none was calculated for the test. A time may be 1 minute away: the sources round in their own way,
+ * and none of them says how. The ticket allows 2, but then a wrong angle could pass.
  */
 class PublishedTimesTest {
 
@@ -28,7 +28,7 @@ class PublishedTimesTest {
         val wrong = names.indices.mapNotNull { i ->
             val local = ours[i].atZone(city.zone)
             val away = Duration.between(theirs[i], local.toLocalTime()).toMinutes()
-            if (local.toLocalDate() == date && abs(away) <= 2) null else "${names[i]}: ${local.toLocalTime()} against ${theirs[i]}"
+            if (local.toLocalDate() == date && abs(away) <= 1) null else "${names[i]}: ${local.toLocalTime()} against ${theirs[i]}"
         }
         assertTrue("$method on $date: $wrong", wrong.isEmpty())
     }
@@ -88,6 +88,11 @@ class PublishedTimesTest {
     fun `Makkah outside Ramadan`() {
         makkah(LocalDate.of(2026, 1, 15), "05:41 07:00 12:31 15:38 18:00 19:30")
         makkah(LocalDate.of(2026, 7, 15), "04:22 05:47 12:27 15:41 19:07 20:37")
+    }
+
+    @Test
+    fun `Makkah in autumn`() {
+        makkah(LocalDate.of(2026, 9, 23), "04:54 06:09 12:14 15:38 18:17 19:47")
     }
 
     @Test
