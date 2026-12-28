@@ -53,12 +53,15 @@ internal class LivingCarScreen(
         }
         release()
         try {
-            val new = CarWindow(context, display, shape, onStale)
+            // Only the window of now may ask. One that Android refused still hears of each change.
+            val new = CarWindow(context, display, shape) { if (it === window) onStale() }
             new.create()
             window = new
             fill(new, mode, screen)
             new.show()
             logger.log("new car screen: window ${++windows} for ${shape.width}x${shape.height} dpi=${shape.dpi}")
+            // A second new size while this window was made: nobody listened to the display then.
+            if (CarWindowShape.of(display) != shape) onStale()
         } catch (e: WindowManager.InvalidDisplayException) {
             logger.log("presentation failed: $e")
             release()

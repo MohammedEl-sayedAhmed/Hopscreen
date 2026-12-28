@@ -10,6 +10,13 @@
     <string name="car_lead">Open Android&#160;Auto, then tap</string>
     <string name="menu_start_server" translatable="false">Start head unit server</string>
     <string name="menu_stop_server" translatable="false">Stop head unit server</string>
+    <string name="car_all_apps">All apps</string>
+    <string name="music_nothing_plays">Nothing playing</string>
+    <string name="music_nothing_plays_hint">Tap to play the last one</string>
+    <!-- For screen readers: the music buttons on the car screen show only icons. -->
+    <string name="music_previous">Previous</string>
+    <string name="music_play_pause">Play or pause</string>
+    <string name="music_next">Next</string>
     <string name="notif_channel" translatable="false">Android Auto</string>
     <string name="notif_needs_tap_title">Android Auto needs a tap</string>
     <string name="notif_needs_tap_text">Your car is connected. Tap, then ⋮ → Start head unit server.</string>
