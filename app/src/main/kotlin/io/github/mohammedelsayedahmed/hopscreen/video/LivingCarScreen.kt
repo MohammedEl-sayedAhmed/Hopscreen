@@ -18,6 +18,7 @@ import io.github.mohammedelsayedahmed.hopscreen.carui.CallLook
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarBar
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarCalls
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarHome
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarStrip
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.HomeDoor
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
@@ -34,7 +35,8 @@ import kotlinx.coroutines.launch
  * All work happens on the main thread. [onStale] asks the owner to call [show] again.
  *
  * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden. The bar
- * (#253) stands above both, unless the driver wants Android Auto's own bar. A call (#257) shows on Home.
+ * (#253) stands above both, unless the driver wants Android Auto's own bar. A running call (#257) shows on Home, on the
+ * bar, and as a strip over Android Auto.
  */
 internal class LivingCarScreen(
     private val context: Context,
@@ -72,6 +74,7 @@ internal class LivingCarScreen(
 
     private val home = CarHome(context, calls, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
     private val bar = CarBar(::press)
+    private val strip = CarStrip(calls)
     private val door = HomeDoor(
         openPage = { AaSessionProbe.openPage(context, it) },
         // The end of the wheel's path (#141).
@@ -123,12 +126,14 @@ internal class LivingCarScreen(
             // The first parts, so that every other one stands above them. Home covers the frame.
             viewOf(frame, window).visibility = if (session?.area != null) View.VISIBLE else View.GONE
             bar.units = units
+            // Before the strip is placed: a call that runs through a new size gets its view at once.
+            strip.units = units
             placeHome(window)
             val ownBar = if (session != null) session.area == null else AppSettings.aaOwnBar(context)
             viewOf(bar.part, window).visibility = if (ownBar) View.GONE else View.VISIBLE
         } else {
             door.noLayout()
-            placeCall()
+            placeCall(window)
         }
         for ((part, visible) in parts) viewOf(part, window).visibility = if (visible) View.VISIBLE else View.GONE
         if (mode == CarDisplay.Mode.AA) {
@@ -148,7 +153,7 @@ internal class LivingCarScreen(
         page = null
     }
 
-    /** Home and the bar as the door says. */
+    /** Home, the bar and the call strip as the door says. */
     private fun placeHome(window: CarWindow) {
         val view = viewOf(home.part, window)
         val open = door.open
@@ -156,12 +161,15 @@ internal class LivingCarScreen(
         // driver must not wait for it later. Then [homeDrawn] hides it.
         view.alpha = if (open || view === drawnHome) 1f else 0f
         view.visibility = if (open || view !== drawnHome) View.VISIBLE else View.GONE
-        placeCall()
+        placeCall(window)
     }
 
-    /** What the door says about the calls. */
-    private fun placeCall() {
+    /** The call on the bar, and the strip over Android Auto. The strip gets its view with the first call that it shows. */
+    private fun placeCall(window: CarWindow) {
         bar.look = door.bar
+        val call = door.strip.takeIf { hasHome }
+        strip.call = call
+        if (call != null) viewOf(strip.part, window).visibility = View.VISIBLE else partViews[strip.part]?.view?.visibility = View.GONE
     }
 
     /** A call came, changed or ended. The page in front stays as it is. */
@@ -169,7 +177,7 @@ internal class LivingCarScreen(
         val look = CallLook.of(now)
         calls.show(look)
         door.calls = look
-        placeCall()
+        window?.let(::placeCall)
     }
 
     private fun homeDrawn(view: View) {
@@ -181,7 +189,7 @@ internal class LivingCarScreen(
 
     private fun pictureShows(video: AaVideo) {
         door.pictureShows(video)
-        placeCall()
+        window?.let(::placeCall)
     }
 
     /** A tap on our bar. */
