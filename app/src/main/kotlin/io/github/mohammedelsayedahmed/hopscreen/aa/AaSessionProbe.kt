@@ -132,7 +132,7 @@ class AaSessionProbe(
     /** Video and audio frames, their acks and pings as one line per second. */
     private val meter = io.github.mohammedelsayedahmed.hopscreen.diagnostics.TrafficMeter({ logger.log(it) })
     /** The playback state and the call state as one line per change (#131). Receive thread only. */
-    private val statusLog = AaStatusLog { logger.log(it) }
+    private val statusLog = AaStatusLog(onMusic = { onMusic?.invoke(it) }) { logger.log(it) }
     private val running = AtomicBoolean(false)
     private val sessionEnd = AaSessionEnd({ logger.log(it) }) { e ->
         logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -147,6 +147,9 @@ class AaSessionProbe(
      */
     @Volatile
     var onGaveUp: ((silentServer: Boolean) -> Unit)? = null
+    /** Called on the receive thread with each change of the music, and with null at each new connection (#233). */
+    @Volatile
+    var onMusic: ((state: AaStatusLog.Music?) -> Unit)? = null
     private var socket: Socket? = null
     private var worker: Thread? = null
 

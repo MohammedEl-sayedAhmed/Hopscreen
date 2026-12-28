@@ -23,7 +23,7 @@ def plan(*argv):
 
 class Scenarios(unittest.TestCase):
     def test_every_scenario_of_the_ticket_has_a_command(self):
-        self.assertEqual({"normal", "stops-reading", "silent", "replug", "touch", "late-answer"}, set(cli.SCENARIOS))
+        self.assertEqual({"normal", "stops-reading", "silent", "replug", "touch", "late-answer", "late-bluetooth"}, set(cli.SCENARIOS))
         for name in cli.SCENARIOS:
             self.assertEqual(name, plan(name).name)
             self.assertEqual(cli.DURATIONS[name], plan(name).duration)

@@ -59,7 +59,7 @@ def picture(n, key):
 
 class FakePhone:
     def __init__(self, clock, first_message=0.1, fps=30.0, sdk=31, encoder_delay=0.14, pause_before=None,
-                 restarts=(), gone_at=None, deaf_from=None):
+                 restarts=(), gone_at=None, deaf_from=None, repairs=False):
         self.clock = clock
         self.zero = clock()
         self.fps = fps
@@ -68,6 +68,7 @@ class FakePhone:
         self.pause_before = pause_before or {}  # picture number -> extra seconds before it
         self.gone_at = gone_at  # from this time on, the USB link is gone
         self.deaf_from = deaf_from  # from this time on, the phone takes no write
+        self.repairs = repairs  # ticket 233: NeedAutoConnect 0 gets AppStatus again, in the open session
         self.car_frames = []  # (time, Frame) of every car frame the phone took
         self.reads = []  # (time, size asked)
         self.video_sent = []  # the payload of each video frame, as the car should save it
@@ -75,6 +76,7 @@ class FakePhone:
         self._order = itertools.count()
         self._wire = bytearray()
         self._epoch = 0
+        self._sending = 0  # the session that sends video now
         self._args = None
         self._pictures = 0
         self._key_wanted = True
@@ -184,7 +186,11 @@ class FakePhone:
                 "SPEECH_ARGS", {"EncodingType": 1, "SampleRate": 16000, "ChannelConfig": 1, "AudioFormat": 16}))
         elif name == "VIDEO_CTRL" and para.get("PlayStatus") == 1:
             self._key_wanted = True
-            self._later(now, self.encoder_delay, self._picture(self._epoch))
+            if self._sending != self._epoch:  # else the video runs already, and only a key frame is due
+                self._sending = self._epoch
+                self._later(now, self.encoder_delay, self._picture(self._epoch))
+        elif name == "BT_ADDR" and para.get("NeedAutoConnect") == 0 and self.repairs:
+            self._later(now, 1.0, lambda t: self._put(app_status(self.sdk)))
         elif name == "KEY_FRAME_REQ":
             self._key_wanted = True
 

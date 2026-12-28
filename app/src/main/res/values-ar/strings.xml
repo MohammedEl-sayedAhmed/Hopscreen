@@ -103,6 +103,8 @@
     <string name="wireless_open_to_reconnect">افتح &#8296;Hopscreen&#8297; لإعادة الاتصال بـ &#8296;%1$s&#8297;</string>
     <string name="replug_title">وصّل الكابل مرة أخرى</string>
     <string name="replug_text">توقفت السيارة عن الرد. افصل الكابل من الهاتف، ثم وصّله مرة أخرى.</string>
+    <string name="replug_music_title">توقفت الموسيقى؟ وصّل الكابل مرة أخرى</string>
+    <string name="replug_music_text">اتصل بلوتوث السيارة بعد توصيل الكابل، لذلك توقف السيارة الموسيقى. افصل الكابل من الهاتف، ثم وصّله مرة أخرى.</string>
     <string name="ring_searching">جارٍ البحث</string>
     <string name="ring_waiting">بانتظار السيارة</string>
     <string name="ring_connecting">جارٍ الاتصال</string>
@@ -245,6 +247,7 @@
     <string name="dev_page_starting">جارٍ البدء</string>
     <string name="dev_page_not_responding">لا تستجيب</string>
     <string name="dev_page_closed">مغلقة</string>
+    <string name="dev_late_bluetooth">إصلاح الموسيقى بعد اتصال متأخر للبلوتوث</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
     <string name="dev_custom_size">حجم مخصص</string>
     <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>

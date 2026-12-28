@@ -11,7 +11,11 @@ class ReplugNoticeTest {
     /** The reason in the notice that shows now; null when none shows. */
     private var showing: String? = null
     private var shown = 0
-    private val notice = ReplugNotice(show = { showing = it; shown++ }, takeAway = { showing = null })
+    private val notice = ReplugNotice(
+        show = { showing = it; shown++ },
+        showMusic = { showing = MUSIC; shown++ },
+        takeAway = { showing = null },
+    )
 
     // The reasons that the service got in the drive logs.
     private val stuckWrite = "watchdog: a write has been stuck for 10s"
@@ -138,5 +142,69 @@ class ReplugNoticeTest {
         notice.sessionEnded(stuckWrite)
         notice.carShowsPicture()
         assertNull(showing)
+    }
+
+    // --- the music that stops after a late Bluetooth connection (#233) ---
+
+    @Test
+    fun theMusicNoticeShowsOneTimeForEachPlugIn() {
+        notice.cableStarted(200)
+        notice.carShowsPicture()
+        notice.musicStopped()
+        notice.musicStopped()
+        assertEquals(MUSIC, showing)
+        assertEquals(1, shown)
+
+        // A new session on the same plug-in, for example after a tap in the app.
+        notice.cableStarted(60_000)
+        notice.musicStopped()
+        assertEquals(1, shown)
+
+        notice.plugInOver()
+        assertNull(showing)
+        notice.cableStarted(200)
+        notice.musicStopped()
+        assertEquals(2, shown)
+    }
+
+    @Test
+    fun theMusicNoticeStaysWhileTheCarShowsThePicture() {
+        // The service reports the picture again with each state update.
+        notice.cableStarted(200)
+        notice.carShowsPicture()
+        notice.musicStopped()
+        notice.carShowsPicture()
+        assertEquals(MUSIC, showing)
+    }
+
+    @Test
+    fun theMusicNoticeGoesAwayOnUnplugAndDoesNotComeBack() {
+        notice.cableStarted(200)
+        notice.musicStopped()
+        notice.plugInOver()
+        assertNull(showing)
+        // The session can end a moment after the unplug.
+        notice.musicStopped()
+        assertNull(showing)
+        assertEquals(1, shown)
+    }
+
+    @Test
+    fun theTwoNoticesNeverShowTogether() {
+        // The late start asked first: its notice goes away before the music one shows.
+        val log = mutableListOf<String>()
+        val both = ReplugNotice(show = { log += "late" }, showMusic = { log += "music" }, takeAway = { log += "away" })
+        both.cableStarted(19_514)
+        both.sessionEnded(stuckWrite)
+        both.musicStopped()
+        assertEquals(listOf("late", "away", "music"), log)
+        // The music one shows: the end of a session posts no second notice.
+        both.sessionEnded(stuckWrite)
+        both.plugInOver()
+        assertEquals(listOf("late", "away", "music", "away"), log)
+    }
+
+    private companion object {
+        const val MUSIC = "music"
     }
 }

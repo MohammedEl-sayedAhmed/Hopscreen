@@ -63,6 +63,14 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
             }
         }
 
+        GroupLabel(stringResource(R.string.adv_sound))
+        DashGroup {
+            SwitchRow(
+                stringResource(R.string.dev_late_bluetooth), null,
+                AppSettings.lateBluetoothRepair(context), "devtools.late_bluetooth_repair",
+            ) { AppSettings.putBoolean(context, AppSettings.KEY_LATE_BLUETOOTH_REPAIR, it) }
+        }
+
         GroupLabel(stringResource(R.string.dev_group_picture))
         DashGroup {
             val custom = AppSettings.resolutionMode(context) == AppSettings.ResolutionMode.CUSTOM

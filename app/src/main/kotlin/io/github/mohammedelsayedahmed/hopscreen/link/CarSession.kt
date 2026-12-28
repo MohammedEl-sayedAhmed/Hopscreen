@@ -4,6 +4,7 @@ import android.content.Context
 
 import android.hardware.usb.UsbAccessory
 import android.util.Log
+import android.view.MotionEvent
 import io.github.mohammedelsayedahmed.hopscreen.aa.AndroidAutoServer
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
@@ -25,6 +26,8 @@ class CarSession(
     private val accessory: UsbAccessory?,
     /** Wireless sessions hand the running Android Auto session to the next car link instead of closing it. */
     private val keepAndroidAuto: Boolean = false,
+    /** The car stops the music because its Bluetooth connected after the cable (#233). Main thread, can come more than once. */
+    private val onMusicStopped: () -> Unit = {},
     private val onEnded: (String) -> Unit,
 ) : MirrorHost {
 
@@ -34,6 +37,8 @@ class CarSession(
     private var lastBitRate: Int = -1
     private var encoder: CarVideoEncoder? = null
     private var pxc: PxcChannel? = null
+    /** Only for a QDLink car. */
+    @Volatile private var lateBluetooth: LateBluetoothWatch? = null
     private val features = CarFeatures(context)
     private val locationSetting = LocationSettingWatch(
         { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sharedPreferences(context) },
@@ -90,7 +95,10 @@ class CarSession(
         }
         locationSetting.start()
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
-            QdTransport(conn, logger, this, onClosed = ::onTransportClosed).also { it.start() }
+            QdTransport(conn, logger, this, onClosed = ::onTransportClosed).also {
+                lateBluetooth = LateBluetoothWatch(context, logger, it::repeatAppStatus, onMusicStopped).also(LateBluetoothWatch::start)
+                it.start()
+            }
         } else {
             AdbTransport(conn, logger, channels(), ::onTransportClosed).also { it.start() }
         }
@@ -135,6 +143,7 @@ class CarSession(
 
     private fun release() {
         released = true
+        lateBluetooth?.stop()
         io.github.mohammedelsayedahmed.hopscreen.voice.VoiceButton.linkEnded(context, this)
         pictureSignal.clear()
         aaWatchdog.removeCallbacksAndMessages(null)
@@ -178,7 +187,12 @@ class CarSession(
     }
 
     override fun onCarCodes(codes: io.github.mohammedelsayedahmed.hopscreen.car.CarCodes) {
+        lateBluetooth?.carInfo()
         io.github.mohammedelsayedahmed.hopscreen.car.CarIdentityFinder.onCar(context, codes, logger)
+    }
+
+    override fun onCarBluetooth(needAutoConnect: Int?) {
+        lateBluetooth?.carBluetooth(needAutoConnect)
     }
 
     // --- car home screen actions ---
@@ -429,6 +443,7 @@ class CarSession(
         val myProbe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
         // A session taken over from an earlier link must show the hint on this one.
         myProbe?.onGaveUp = { silent -> main.post { onAaNotResponding(silent) } }
+        myProbe?.onMusic = { state -> lateBluetooth?.music(state) }
         display.showAa(
             videoWidth = config.resolution.width,
             videoHeight = config.resolution.height,
@@ -483,11 +498,13 @@ class CarSession(
         }
         lastBitRate = bitRate
         encoder?.release()
+        encoder = null
         val enc = CarVideoEncoder(config.encodeWidth, config.encodeHeight, fps, bitRate, ::onEncodedFrame, logger::log)
         try {
             enc.start()
         } catch (e: Exception) {
             logger.log("encoder start failed: $e")
+            enc.release()
             return
         }
         synchronized(frameLock) {
@@ -516,6 +533,7 @@ class CarSession(
     }
 
     override fun onTouch(touch: CarTouch) {
+        if (touch.action and MotionEvent.ACTION_MASK == MotionEvent.ACTION_DOWN) lateBluetooth?.carTouch()
         val c = config ?: return
         val enc = encoder ?: return
         // Car coordinates are in its own screen size; the encoder may be a few pixels smaller.
@@ -538,6 +556,7 @@ class CarSession(
             pullQueue.clear()
         }
         logger.log("data stream open; encoded so far=$framesEncoded, requesting keyframe")
+        lateBluetooth?.videoStart()
         ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.STREAMING) }
         encoder?.requestKeyFrame()
         display.redraw()

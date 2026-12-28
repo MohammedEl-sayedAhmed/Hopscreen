@@ -91,8 +91,8 @@ class UsbLinkForegroundService : Service() {
     private val phoneLog by lazy { DiagnosticLogger(this, "phone") }
     private val serviceLog by lazy { DiagnosticLogger(this, "service") }
 
-    // #158: asks for a new plug-in when the car stopped serving a cable start that came late.
-    private val replugNotice = ReplugNotice(show = ::notifyReplug, takeAway = ::cancelReplug)
+    // Asks for a new plug-in when the car stopped serving a cable start that came late (#158), or stops the music (#233).
+    private val replugNotice = ReplugNotice(show = ::notifyReplug, showMusic = ::notifyMusicStopped, takeAway = ::cancelReplug)
     private var wirelessLink: WirelessLink? = null
     private var wirelessTarget: RememberedCar? = null
     private var connectingTo: String? = null
@@ -270,7 +270,7 @@ class UsbLinkForegroundService : Service() {
         adbProbe?.stop()
         session?.stop()
         lateinit var s: CarSession
-        s = CarSession(this, accessory) { reason ->
+        s = CarSession(this, accessory, onMusicStopped = { if (session === s) replugNotice.musicStopped() }) { reason ->
             handler.post {
                 Log.i(TAG, "session ended: $reason")
                 // A replaced session's end must not stop the service under the new one.
@@ -646,21 +646,32 @@ class UsbLinkForegroundService : Service() {
 
     /**
      * Asks the driver to plug the cable in again: the car stopped serving the link after a late start (#158).
-     * It pops up with a sound (#218), so it does not use this service's quiet channel. A locked phone does
-     * not hide its text, which holds nothing private.
      */
-    private fun notifyReplug(reason: String) {
+    private fun notifyReplug(reason: String) =
+        postReplug(R.string.replug_title, R.string.replug_text, "re-plug notice", "the car stopped answering after a late start", "session ended: $reason")
+
+    /** Asks the driver to plug the cable in again: the car stops the music, because its Bluetooth connected after the cable (#233). */
+    private fun notifyMusicStopped() =
+        postReplug(R.string.replug_music_title, R.string.replug_music_text, "late bluetooth: notice", "the music stopped by itself", null)
+
+    /**
+     * Posts one of the two notices that ask for a new plug-in. Both have the same ID, so only one can show.
+     * It pops up with a sound (#218), so it does not use this service's quiet channel. A locked phone does
+     * not hide its text, which holds nothing private. [name], [why] and [detail] are for the log.
+     */
+    private fun postReplug(title: Int, body: Int, name: String, why: String, detail: String?) {
+        val inBrackets = detail?.let { " ($it)" }.orEmpty()
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
-            serviceLog.log("re-plug notice not shown: notifications are off (session ended: $reason)")
+            serviceLog.log("$name not shown: notifications are off$inBrackets")
             return
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val text = getString(R.string.replug_text)
+        val text = getString(body)
         val channel = AndroidAutoServer.driverChannel(this)
         val n = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_stat_hopscreen)
             // No "Made by" line here: it takes the room of the title, and a driver reads the title at a glance.
-            .setContentTitle(getString(R.string.replug_title))
+            .setContentTitle(getString(title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -676,10 +687,9 @@ class UsbLinkForegroundService : Service() {
         // The user can turn the channel off. Android then drops the notice and gives no error.
         val importance = runCatching { manager.getNotificationChannel(channel)?.importance }.getOrNull()
         serviceLog.log(when {
-            posted.isFailure -> "re-plug notice not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}"
-            importance == NotificationManager.IMPORTANCE_NONE ->
-                "re-plug notice not shown: its channel $channel is off (session ended: $reason)"
-            else -> "re-plug notice shown: the car stopped answering after a late start (session ended: $reason, channel importance ${importance ?: "unknown"})"
+            posted.isFailure -> "$name not shown: ${posted.exceptionOrNull()?.javaClass?.simpleName}"
+            importance == NotificationManager.IMPORTANCE_NONE -> "$name not shown: its channel $channel is off$inBrackets"
+            else -> "$name shown: $why (${detail?.let { "$it, " }.orEmpty()}channel importance ${importance ?: "unknown"})"
         })
     }
 

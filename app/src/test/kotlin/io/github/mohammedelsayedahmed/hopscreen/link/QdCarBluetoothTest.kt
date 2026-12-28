@@ -54,6 +54,22 @@ class QdCarBluetoothTest {
     }
 
     @Test
+    fun `each BT_ADDR hands NeedAutoConnect to the session, and nothing that is not a number`() {
+        val seen = mutableListOf<Int?>()
+        val session = object : MirrorHost by host {
+            override fun onCarBluetooth(needAutoConnect: Int?) {
+                seen += needAutoConnect
+            }
+        }
+        val qd = QdTransport(mock(UsbAccessoryConnection::class.java), logger, session) {}
+        for (json in listOf(btAddr(0, 1), btAddr(0, 0), """{"CMD":"BT_ADDR"}""", """{"CMD":"BT_ADDR","PARA":{"NeedAutoConnect":"$address"}}""")) {
+            QdFrames.json(QdFrames.TYPE_CMD, json).let { qd.feed(it, it.size) }
+        }
+
+        assertEquals(listOf(1, 0, null, null), seen)
+    }
+
+    @Test
     fun `BT_ADDR sends nothing and changes nothing on the host`() {
         cmd(btAddr(status = 0, needAutoConnect = 0))
 

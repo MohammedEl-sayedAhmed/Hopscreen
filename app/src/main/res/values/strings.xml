@@ -108,6 +108,8 @@
     <string name="wireless_open_to_reconnect">Open Hopscreen to reconnect to %1$s</string>
     <string name="replug_title">Plug the cable in again</string>
     <string name="replug_text">The car stopped answering. Pull the cable out of the phone, then plug it in again.</string>
+    <string name="replug_music_title">Music stopped? Plug the cable in again</string>
+    <string name="replug_music_text">The car’s Bluetooth connected after the cable, so the car stops the music. Pull the cable out of the phone, then plug it in again.</string>
     <string name="ring_searching">Searching</string>
     <string name="ring_waiting">Waiting for the car</string>
     <string name="ring_connecting">Connecting</string>
@@ -254,6 +256,7 @@
     <string name="dev_page_starting">Starting</string>
     <string name="dev_page_not_responding">Not responding</string>
     <string name="dev_page_closed">Closed</string>
+    <string name="dev_late_bluetooth">Repair music after a late Bluetooth connection</string>
     <string name="dev_group_picture">Picture tests</string>
     <string name="dev_custom_size">Custom size</string>
     <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>
