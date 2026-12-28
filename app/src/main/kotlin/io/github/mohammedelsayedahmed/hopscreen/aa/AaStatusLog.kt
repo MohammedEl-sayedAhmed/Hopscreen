@@ -92,7 +92,7 @@ class AaStatusLog(
         const val MSG_PHONE_STATUS = 0x8001
 
         private const val UNREADABLE = "unreadable"
-        private const val CALL_INACTIVE = 3L
+        internal const val CALL_INACTIVE = 3L
         private const val MAX_APP_NAME = 40
 
         /** At most this many call states in one line; the rest as `+N more`. */

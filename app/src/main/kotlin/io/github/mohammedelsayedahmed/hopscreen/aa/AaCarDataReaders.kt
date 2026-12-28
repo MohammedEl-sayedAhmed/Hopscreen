@@ -9,6 +9,9 @@ internal class RawMessage(val body: ByteArray, val atMs: Long)
 /** The last song data and the last playback state of one session. Each session has its own [covers]. */
 internal class RawSong(val covers: CoverCache, val metadata: RawMessage? = null, val status: RawMessage? = null)
 
+/** The last phone status, and the [reader] that knows the calls before it. */
+internal class RawCalls(val reader: CallReader, val message: RawMessage)
+
 /** The last cover of one session, so the same picture is decoded once, also when it cannot be decoded. */
 internal class CoverCache(private val decode: (data: ByteArray, offset: Int, length: Int) -> ImageBitmap?) {
     private var bytes: ByteArray? = null
@@ -137,14 +140,15 @@ internal class SongReader {
  * call_duration_seconds = 2, caller_number = 3, caller_id = 4. The notes of open-android-auto
  * (`oaa/phone/PhoneStatusMessage.proto`) have the same fields, with 2 as the "elapsed seconds since call connected".
  *
- * One thread at a time.
+ * It belongs to the session, not to a screen: a screen that comes back gets the known start of each call.
  */
 internal class CallReader {
     private var last = emptyList<CarCall>()
 
     /** The calls in [raw]. A message that cannot be read changes nothing. Never throws. */
-    fun read(raw: RawMessage?): List<CarCall> {
-        last = if (raw == null) emptyList() else runCatching { calls(raw) }.getOrDefault(last)
+    @Synchronized
+    fun read(raw: RawMessage): List<CarCall> {
+        last = runCatching { calls(raw) }.getOrDefault(last)
         return last
     }
 

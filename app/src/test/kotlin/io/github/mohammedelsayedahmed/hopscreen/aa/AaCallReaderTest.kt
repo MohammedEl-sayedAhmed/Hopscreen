@@ -114,12 +114,4 @@ class AaCallReaderTest {
         assertEquals(CallReader.MAX_CALLS, read(*Array(500) { call(4) }).size)
         assertEquals(now, read(call(1, seconds = -1, number = NUMBER_2)).single().startedAtMs)
     }
-
-    @Test
-    fun `without a session there is no call`() {
-        read(call(1))
-        assertEquals(emptyList<CarCall>(), reader.read(null))
-        now += 50_000
-        assertEquals("a new session knows nothing of the last one", now, read(call(1)).single().startedAtMs)
-    }
 }

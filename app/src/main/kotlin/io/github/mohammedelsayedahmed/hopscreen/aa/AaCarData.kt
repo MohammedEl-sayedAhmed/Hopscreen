@@ -61,6 +61,7 @@ data class CarCall(
  * A screen asks by collecting [song] or [calls] (`collectAsState()` in Compose) and stops asking when it stops
  * collecting. While nobody collects, nothing is decoded and both are empty. The session keeps only the last message of
  * each kind as it came, because Android Auto sends a song once: a screen that opens in the middle of a song needs it.
+ * It also keeps the start times of the calls that a screen has shown, until the last call ends.
  *
  * Personal data: this class and its readers have no logger, and no `toString()` here shows a text. Everything is in
  * memory only and is gone when the session ends.
@@ -71,7 +72,7 @@ class AaCarData internal constructor(
     private val settleMs: Long = SETTLE_MS,
 ) {
     private val rawSong = MutableStateFlow<RawSong?>(null)
-    private val rawCalls = MutableStateFlow<RawMessage?>(null)
+    private val rawCalls = MutableStateFlow<RawCalls?>(null)
     private var current: Session? = null
 
     /** The song; null when there is no session or nothing is known yet. */
@@ -93,8 +94,7 @@ class AaCarData internal constructor(
     }
 
     private fun readCalls(): Flow<List<CarCall>> = flow {
-        val reader = CallReader()
-        rawCalls.collect { emit(reader.read(it)) }
+        rawCalls.collect { emit(it?.reader?.read(it.message) ?: emptyList()) }
     }
 
     /** A new session. It takes the place of an older one that has not ended yet. */
@@ -107,8 +107,9 @@ class AaCarData internal constructor(
     /** One connection to Android Auto. */
     internal inner class Session {
         private val covers = CoverCache(decodeCover)
+        private var callReader = CallReader()
 
-        /** Keeps [body] if it is about the song or the calls. It reads nothing and never waits for a reader. */
+        /** Keeps [body] if it is about the song or the calls. It reads no personal data and never waits for a reader. */
         fun onMessage(channelId: Int, messageId: Int?, body: ByteArray) {
             val isMedia = channelId == AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS
             when {
@@ -119,7 +120,9 @@ class AaCarData internal constructor(
                     rawSong.value = RawSong(covers, metadata = rawSong.value?.metadata, status = RawMessage(body, nowMs()))
                 }
                 channelId == AaServiceDiscovery.CHANNEL_PHONE_STATUS && messageId == AaStatusLog.MSG_PHONE_STATUS -> ifCurrent {
-                    rawCalls.value = RawMessage(body, nowMs())
+                    // The next call can be the same person again: it must not get the start time of this one.
+                    if (AaStatusLog.callStates(body)?.all { it == AaStatusLog.CALL_INACTIVE } == true) callReader = CallReader()
+                    rawCalls.value = RawCalls(callReader, RawMessage(body, nowMs()))
                 }
             }
         }

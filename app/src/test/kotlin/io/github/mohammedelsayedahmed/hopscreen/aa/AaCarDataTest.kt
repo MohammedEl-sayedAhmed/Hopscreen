@@ -201,6 +201,39 @@ class AaCarDataTest {
     }
 
     @Test
+    fun `a screen that comes back during a call gets the same start, and the next call a new one`() {
+        val data = carData()
+        val session = data.start()
+        /** What a screen sees that opens now and closes again. */
+        fun look(): CarCall {
+            val screen = data.calls.watch(CopyOnWriteArrayList())
+            waitFor("the call") { data.calls.value.size == 1 }
+            val call = data.calls.value.single()
+            screen.cancel()
+            waitFor("the closed screen") { data.calls.value.isEmpty() }
+            Thread.sleep(50)
+            return call
+        }
+        session.calls(call(1))
+        val start = look().startedAtMs!!
+        session.calls(call(2)) // the phone sends 0 as the length
+        assertEquals(start, look().startedAtMs)
+        session.calls(call(1))
+        assertEquals(start, look().startedAtMs)
+
+        // While no screen is open, the call ends and the same person calls again.
+        session.calls()
+        session.calls(call(1))
+        val next = look().startedAtMs!!
+        assertTrue("$next is after $start", next >= start + 50)
+
+        session.end()
+        val new = data.start()
+        new.calls(call(1))
+        assertTrue("a new session knows no old start", look().startedAtMs!! >= next + 50)
+    }
+
+    @Test
     fun `messages of other channels and ids are not kept`() {
         val data = carData()
         val session = data.start()
