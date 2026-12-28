@@ -14,7 +14,9 @@
 //
 // Shared parts for a page of ours: BarRig.kt opens a car screen with the bar and a still Android Auto, HomeOnCar.kt opens
 // and taps Home, Looks.kt has the sizes, day, night and Arabic for the pictures, and MadeUpSong.kt has the songs.
+// CallScreen.kt has the callers. Their numbers come from the range that is kept free for films, +44 7700 900000 to 900999.
 // FakePhone.kt is the phone's side of a real session: use it for what the app sends to Android Auto and gets from it.
+// Secrets.kt searches all logs and files for something that must stay private.
 //
 // At GitHub, the sections run in groups at the same time. A new section runs in the group "rest" by itself. car-screen.yml
 // has the other groups: a section that takes more than about 2 minutes gets one of its own there.
@@ -42,6 +44,8 @@ private val SECTIONS = listOf(
     homeChecks,
     songChecks,
     barChecks,
+    callChecks,
+    callPictures,
 )
 
 /**

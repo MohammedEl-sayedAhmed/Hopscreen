@@ -1,6 +1,6 @@
 # Check the car screen on an emulator at GitHub
 
-**Ticket**: #252, for the steps of #240. #260 added Home, the song card, the bar and three more groups.
+**Ticket**: #252, for the steps of #240. #260 added Home, the song card, the bar and three more groups. #257 added a call and two more groups.
 **Date**: 2026-12-28
 **Status**: accepted (PR for #252)
 
@@ -63,13 +63,13 @@
 6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
 7. The pictures stay for 14 days as a download, with one sheet for each screen size. Everybody can download them, so they hold only made-up data.
 8. The check is not required. A pull request that does not touch the car screen does not start it, and a required check that never starts would block the merge.
-9. **Five groups.** `pages` runs pages, cover, encoder, language and touch. `home`, `song` and `bar` run the one section with their name. `rest` runs every section that is in no other group: today only rate, so the next steps of #240 have room. One red group does not stop the other one. A run by hand with named sections uses one machine.
+9. **Seven groups.** `pages` runs pages, cover, encoder, language and touch. `home`, `song`, `bar`, `call` and `callpictures` run the one section with their name. `rest` runs every section that is in no other group: today only rate, so the next steps of #240 have room. One red group does not stop the other one. A run by hand with named sections uses one machine.
 10. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
 
 ## Consequences
 
 - The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the hand-over of the APKs. The groups start at the same time, so they do not add up.
-- On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. With the five groups, one run took: bar 252 s, pages 202 s, home 191 s, rate 125 s, song 116 s.
+- On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. With the first five groups, one run took: bar 252 s, pages 202 s, home 191 s, rate 125 s, song 116 s.
 - A run stops after 20 minutes of work: 8 for the build, 11 for the groups and 1 for the last job. The wait for a free machine comes on top.
 - The program has 400 s at GitHub. The job ends after 11 minutes (660 s), and the logs and the pictures of a hang stay only when the program ends before that. In all runs so far, the program started 87 to 211 s after its job, so it ended in time. This is no guarantee, because the script gives the emulator up to 300 s. When the program starts later than about 250 s, a hang loses `logcat.txt` and the pictures. Change both limits together.
 - Before the bar had its own group, rate and bar together took 397 s of the 400 s. When `rest` gets too long, give a section its own group: its name goes into the matrix and into `OWN_GROUP` in the workflow.
