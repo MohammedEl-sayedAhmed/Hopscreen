@@ -44,7 +44,7 @@ All numbers are **units** on a screen of 1760 x 720. On that screen, 1 unit is 1
 | Not designed | W below 1200, and portrait screens. |
 
 - The left part keeps its size. The right part takes the rest of the width.
-- The smallest text is 28 units and the smallest touch target is 100 units (previous and next before Android Auto). In px:
+- On the narrow layout, the smallest text is 28 units and the smallest touch target is 100 units (previous and next before Android Auto). In px:
 
   | Screen | Text | Touch target |
   |---|---|---|
