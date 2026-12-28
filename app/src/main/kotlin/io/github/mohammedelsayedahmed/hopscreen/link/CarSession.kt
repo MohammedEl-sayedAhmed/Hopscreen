@@ -444,6 +444,7 @@ class CarSession(
         // A session taken over from an earlier link must show the hint on this one.
         myProbe?.onGaveUp = { silent -> main.post { onAaNotResponding(silent) } }
         myProbe?.onMusic = { state -> lateBluetooth?.music(state) }
+        myProbe?.onExit = display::openHome
         display.showAa(
             videoWidth = config.resolution.width,
             videoHeight = config.resolution.height,

@@ -9,6 +9,9 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarHome
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
+import io.github.mohammedelsayedahmed.hopscreen.carui.HomeDoor
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
 
@@ -16,6 +19,8 @@ import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
  * What [CarDisplay] shows while the switch "New car screen" is on (#241, AgDR-0028): one [CarWindow] that stays for the
  * whole car link. A page change only adds, shows or hides something in it, so Android Auto's video keeps its surface.
  * All work happens on the main thread. [onStale] asks the owner to call [show] again.
+ *
+ * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden.
  */
 internal class LivingCarScreen(
     private val context: Context,
@@ -43,6 +48,16 @@ internal class LivingCarScreen(
     private val parts = LinkedHashMap<CarPart, Boolean>()
     private val partViews = mutableMapOf<CarPart, Made<View>>()
 
+    private val home = CarHome(context, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
+    private val door = HomeDoor { logger.log("new car screen: $it") }
+
+    /** The view that already drew the look that Home has over Android Auto. */
+    private var drawnHome: View? = null
+
+    /** True when the window has a size that Home has a layout for. Any thread. */
+    @Volatile var hasHome = false
+        private set
+
     /** Brings the window to this page. It makes a new window only when the old one cannot stay. */
     fun show(display: Display, mode: CarDisplay.Mode, screen: CarScreen) {
         val shape = CarWindowShape.of(display)
@@ -69,16 +84,61 @@ internal class LivingCarScreen(
     }
 
     private fun fill(window: CarWindow, mode: CarDisplay.Mode, screen: CarScreen) {
+        val session = video.takeIf { mode == CarDisplay.Mode.AA }
+        val units = CarUnits(window.shape.width, window.shape.height)
+        hasHome = units.designed
+        if (hasHome) {
+            home.units = units
+            home.guide = if (session == null) screen else null
+            if (session == null) door.withoutAndroidAuto(screen) else door.withAndroidAuto(session)
+            // The first part, so that every other one stands above it.
+            placeHome(window)
+        } else {
+            door.noLayout()
+        }
         for ((part, visible) in parts) viewOf(part, window).visibility = if (visible) View.VISIBLE else View.GONE
         if (mode == CarDisplay.Mode.AA) {
             val video = video ?: return
             if (window.videoView?.video !== video) window.videoView = AaVideoView(viewContext(window), video, logger)
-            page?.let { window.layer.removeView(it.view) }
-            page = null
+            removePage(window)
         } else {
-            showPage(window, screen)
+            if (hasHome) removePage(window) else showPage(window, screen)
             window.videoView = null
         }
+    }
+
+    private fun removePage(window: CarWindow) {
+        page?.let { window.layer.removeView(it.view) }
+        page = null
+    }
+
+    private fun placeHome(window: CarWindow) {
+        val view = viewOf(home.part, window)
+        val open = door.open
+        // Android Auto comes to the front. Home still draws once, see-through, because the first drawing is slow and the
+        // driver must not wait for it later. Then [homeDrawn] hides it.
+        view.alpha = if (open || view === drawnHome) 1f else 0f
+        view.visibility = if (open || view !== drawnHome) View.VISIBLE else View.GONE
+    }
+
+    private fun homeDrawn(view: View) {
+        if (view === drawnHome || view !== partViews[home.part]?.view) return
+        drawnHome = view
+        // Not during the drawing that runs now.
+        view.post { window?.let(::placeHome) }
+    }
+
+    /** The driver tapped Android Auto's exit icon. The video keeps its surface and goes on below Home. */
+    fun openHome() {
+        val window = window?.takeIf { hasHome } ?: return
+        door.exitIcon()
+        placeHome(window)
+    }
+
+    /** All apps: Android Auto is in front again. */
+    private fun closeHome() {
+        door.allApps()
+        window?.let(::placeHome)
     }
 
     private fun showPage(window: CarWindow, screen: CarScreen) {
@@ -194,6 +254,8 @@ internal class LivingCarScreen(
         window = null
         page = null
         partViews.clear()
+        drawnHome = null
+        hasHome = false
         router.forget()
     }
 }

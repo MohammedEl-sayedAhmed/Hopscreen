@@ -86,6 +86,16 @@ class CarDisplay(
         showCurrent()
     }
 
+    /**
+     * The driver tapped Android Auto's exit icon. Opens Home over Android Auto, which goes on below it. Returns false
+     * when there is no Home: the switch is off, or the screen has a size without a layout. Any thread.
+     */
+    fun openHome(): Boolean {
+        val living = living?.takeIf { it.hasHome && mode == Mode.AA } ?: return false
+        main.post { living.openHome() }
+        return true
+    }
+
     private var aaVideoSize: Pair<Int, Int>? = null
     private var aaMargin: Pair<Int, Int> = 0 to 0
     private var aaOnSurface: ((Surface?) -> Unit)? = null
