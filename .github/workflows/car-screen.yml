@@ -87,8 +87,12 @@ jobs:
           retention-days: 1
 
   car-screen:
-    name: Car screen
+    name: Car screen (${{ matrix.case }})
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fail, crash, hang, quit, emulator]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -142,13 +146,15 @@ jobs:
       - name: Start the emulator
         run: |
           mkdir -p result
-          nohup "$ANDROID_HOME/emulator/emulator" -avd car-screen -port 5554 -no-window -no-audio -no-boot-anim \
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ${{ matrix.case == 'emulator' && 'missing' || 'car-screen' }} -port 5554 -no-window -no-audio -no-boot-anim \
             -no-snapshot -no-metrics -camera-back none -gpu swiftshader_indirect -memory 4096 -cores 4 \
             > result/emulator.log 2>&1 &
 
       - name: Run the checks
         env:
-          SECTIONS: ${{ inputs.sections }}
+          SECTIONS: ${{ matrix.case }}
+          RUN_SECONDS: 60
+          BOOT_SECONDS: ${{ matrix.case == 'emulator' && 60 || 300 }}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           .github/scripts/car_screen_checks.sh result "$SECTIONS"
@@ -161,7 +167,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: car-screen
+          name: car-screen-${{ matrix.case }}
           path: result
           if-no-files-found: ignore
           retention-days: 14
