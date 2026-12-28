@@ -3,6 +3,7 @@ package io.github.mohammedelsayedahmed.hopscreen.video
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.DisplayMetrics
 import android.view.Display
@@ -18,23 +19,28 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 internal data class CarWindowShape(val width: Int, val height: Int, val dpi: Int) {
     /**
      * True when the window that was made for this shape can stay on a display that now has the shape [display].
-     * Only a new size or density needs a new window: our views keep sizes in px of the old density, and Android
-     * 10 and 11 close a `Presentation` by themselves then. A new encoder surface, page or language does not.
+     * Only a new size or density needs a new window, because our views keep sizes in px of the old density.
+     * A new encoder surface, page or language does not.
      */
     fun canStay(showing: Boolean, display: CarWindowShape) = showing && this == display
 
+    val widthDp get() = width * DisplayMetrics.DENSITY_DEFAULT / dpi
+    val heightDp get() = height * DisplayMetrics.DENSITY_DEFAULT / dpi
+
     companion object {
         @Suppress("DEPRECATION") // The replacement needs Android 11, and a virtual display has no system bars.
-        fun of(display: Display): CarWindowShape {
-            val metrics = DisplayMetrics().also(display::getRealMetrics)
-            return CarWindowShape(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
-        }
+        fun of(display: Display) = of(DisplayMetrics().also(display::getRealMetrics))
+
+        fun of(metrics: DisplayMetrics) = CarWindowShape(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
     }
 }
 
 /**
  * The one window of the new car screen (#241): Android Auto's video at the bottom, our [layer] above it.
- * [onStale] runs when the display changes and when Android closes the window because of that.
+ * [onStale] runs when the display changes.
+ *
+ * On Android 10 and 11, [getContext] can still have the size and the density of the display from before. Views need
+ * a context for [shape].
  */
 internal class CarWindow(
     context: Context,
@@ -67,7 +73,15 @@ internal class CarWindow(
             it.setViewTreeSavedStateRegistryOwner(owner)
         }
         setContentView(root)
-        setOnCancelListener { onStale() }
+    }
+
+    /**
+     * Android 10 and 11 cancel a `Presentation` whose resources do not match the display. After a new size, Android
+     * hands out the old resources again, so every new window would cancel itself too. [onDisplayChanged] already
+     * brings the right window, and the end of the car link uses [dismiss].
+     */
+    override fun cancel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) super.cancel()
     }
 
     override fun onStart() {

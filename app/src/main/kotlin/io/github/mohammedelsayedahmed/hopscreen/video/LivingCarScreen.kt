@@ -129,10 +129,23 @@ internal class LivingCarScreen(
 
     private fun languages(): LocaleList = context.resources.configuration.locales
 
-    /** From Android 12 on, a window has the phone's language, also when the driver chose another one for this app only. */
+    /**
+     * The context for a view in the window. The window's own one is not always right: from Android 12 on, it has the
+     * phone's language, also when the driver chose another one for this app only. On Android 10 and 11, it can have the
+     * size and the density from before a new size.
+     */
     private fun viewContext(window: CarWindow): Context {
-        if (window.context.resources.configuration.locales == languages()) return window.context
-        return window.context.createConfigurationContext(Configuration().apply { setLocales(languages()) })
+        val resources = window.context.resources
+        val shape = window.shape
+        if (resources.configuration.locales == languages() && CarWindowShape.of(resources.displayMetrics) == shape) return window.context
+        return window.context.createConfigurationContext(Configuration().apply {
+            setLocales(languages())
+            densityDpi = shape.dpi
+            screenWidthDp = shape.widthDp
+            screenHeightDp = shape.heightDp
+            smallestScreenWidthDp = minOf(shape.widthDp, shape.heightDp)
+            orientation = if (shape.width > shape.height) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        })
     }
 
     /** Sends one car touch, in car-display pixels, to the layer and to the video, each with its own fingers. */

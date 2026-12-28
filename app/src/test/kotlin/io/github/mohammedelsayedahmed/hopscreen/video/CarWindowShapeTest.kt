@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.video
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,12 @@ class CarWindowShapeTest {
         assertFalse(built.canStay(showing = true, display = CarWindowShape(1280, 720, 213)))
         assertFalse(built.canStay(showing = true, display = CarWindowShape(1760, 1080, 213)))
         assertFalse(built.canStay(showing = true, display = CarWindowShape(1760, 720, 160)))
+    }
+
+    @Test
+    fun `the size in dp follows the density`() {
+        assertEquals(1322 to 540, built.widthDp to built.heightDp)
+        assertEquals(901 to 540, CarWindowShape(800, 480, 142).let { it.widthDp to it.heightDp })
     }
 
     @Test
