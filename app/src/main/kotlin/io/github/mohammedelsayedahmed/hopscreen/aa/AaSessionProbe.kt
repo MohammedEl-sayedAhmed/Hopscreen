@@ -9,7 +9,6 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.io.DataInputStream
 import java.net.InetSocketAddress
@@ -1036,9 +1035,10 @@ class AaSessionProbe(
                         if (sensorType == SENSOR_NIGHT_MODE) {
                             nightSensorStarted = true
                             nightMessages.update()
-                            // The driver's own choice must not wait for the next ping. The first value is the one of now.
+                            // The driver's own choice must not wait for the next ping. The first value sends nothing, unless
+                            // the look changed since the line above.
                             nightWatch?.cancel()
-                            nightWatch = CoroutineScope(Dispatchers.IO).launch { NightMode.night.drop(1).collect { nightMessages.update() } }
+                            nightWatch = CoroutineScope(Dispatchers.IO).launch { NightMode.night.collect { nightMessages.update() } }
                         }
                     }
                     // Logs only: the status channels get no reply, as before. Never throws.

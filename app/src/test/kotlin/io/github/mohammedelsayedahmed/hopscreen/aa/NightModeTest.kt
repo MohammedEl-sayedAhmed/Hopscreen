@@ -135,6 +135,15 @@ class NightModeTest {
     }
 
     @Test
+    fun `after the new car screen goes off, an old choice does not reach Android Auto`() {
+        val phone = PhoneAt(newScreen)
+        NightMode.forget()
+        NightMode.choose(phone.context, CarLook.DAY)
+        phone.prefs.edit().putBoolean(AppSettings.KEY_NEW_CAR_SCREEN, false).apply()
+        assertNull("nobody can see the choice now, and there is no location", NightMode.current(phone.context))
+    }
+
+    @Test
     fun `an unknown stored look is Auto`() {
         assertEquals(CarLook.AUTO, AppSettings.carLook(PhoneAt().context))
         assertEquals(CarLook.AUTO, AppSettings.carLook(PhoneAt("car_look" to "sepia").context))
