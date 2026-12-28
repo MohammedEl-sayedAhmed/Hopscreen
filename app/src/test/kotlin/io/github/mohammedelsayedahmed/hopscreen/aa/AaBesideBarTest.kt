@@ -98,6 +98,19 @@ class AaBesideBarTest {
     }
 
     @Test
+    fun `a change from a size to a number keeps the picture until the driver types`() {
+        val cars = listOf(1760 to 720, 1920 to 720, 2560 to 720, 1280 to 720, 1024 to 600, 800 to 480)
+        // Our bar, Android Auto's own bar on the new screen, and the old screen.
+        val screens = listOf(listOf(newScreen), listOf(newScreen, AppSettings.KEY_AA_OWN_BAR to true), listOf())
+        for ((width, height) in cars) for (size in UiSize.entries) for (quality in listOf("auto", "720", "1080")) for (screen in screens) {
+            val stored = (screen + listOf("aa_ui_size" to size.stored, "aa_picture_size" to quality)).toTypedArray()
+            val before = config(width, height, *stored)
+            val number = arrayOf<Pair<String, Any>>("video_dpi_auto" to false, "video_dpi_manual" to "${before.numberNow}")
+            assertEquals("$size $quality on ${width}x$height, $screen", before, config(width, height, *stored, *number))
+        }
+    }
+
+    @Test
     fun `without our bar the picture is the same as before`() {
         for ((width, height) in listOf(1760 to 720, 1280 to 720, 1024 to 600, 800 to 480, 1080 to 1920)) {
             for (fill in listOf("fit", "fill")) {

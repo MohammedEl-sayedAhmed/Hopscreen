@@ -135,6 +135,9 @@ object AaServiceDiscovery {
             else -> AaKeys.SUPPORTED
         }
 
+        /** The number that a driver types to get this picture. [density] is lower when a small video is scaled up beside our bar. */
+        val numberNow: Int get() = area?.screenDensity ?: density
+
         /** The size in dp of the area that Android Auto draws in. It lays its screens out for this size. */
         val uiWidthDp: Int get() = dp(touchWidth)
         val uiHeightDp: Int get() = dp(touchHeight)
