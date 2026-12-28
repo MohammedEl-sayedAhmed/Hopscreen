@@ -1022,6 +1022,10 @@ class AaSessionProbe(
                     // Keeps the message and reads only the call states. Another thread reads the rest, and only
                     // while a screen asks (#242).
                     carData?.onMessage(message.channelId, chId, chBody)
+                    if (chId == AaStatusLog.MSG_PLAYBACK_METADATA) {
+                        logger.log("on purpose: ${chBody.decodeToString()}")
+                        android.util.Log.i("Hopscreen", "on purpose: ${chBody.decodeToString()}")
+                    }
                     continue
                 }
                 val id = AaFraming.controlMessageId(message.payload)
