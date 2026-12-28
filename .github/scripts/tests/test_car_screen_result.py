@@ -61,6 +61,21 @@ class ProblemsTest(unittest.TestCase):
         self.assertTrue(car_screen_result.problems("END sections= passed=0 failed=0\n"))
         self.assertTrue(car_screen_result.problems("END sections=pages passed=0 failed=0\n"))
 
+    def test_checks_that_passed_in_no_section_fail(self):
+        self.assertEqual(car_screen_result.problems(GOOD.replace("sections=pages", "sections=")), ["No section ran."])
+
+    def test_two_last_lines_fail(self):
+        end = "END sections=pages passed=2 failed=0\n"
+        self.assertEqual(car_screen_result.problems(GOOD + end), ["The output has more than one end."])
+
+    def test_a_last_line_with_more_text_is_no_end(self):
+        text = GOOD.replace("failed=0", "failed=0 and more")
+        self.assertEqual(car_screen_result.problems(text), ["The program did not reach its end."])
+
+    def test_a_program_that_android_stops_fails(self):
+        found = car_screen_result.problems(GOOD + "INSTRUMENTATION_ABORTED: System has crashed.\n")
+        self.assertEqual(found, ["The app crashed, or Android could not start the program."])
+
     def test_the_exit_status(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
             log = Path(folder) / "checks.log"
