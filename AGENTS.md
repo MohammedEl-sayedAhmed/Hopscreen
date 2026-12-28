@@ -18,8 +18,8 @@ Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed
 Needs JDK 17 and the Android SDK (platform 37.1, build-tools 36.0.0). The sdkmanager package is `platforms;android-37.1`.
 
 ```bash
-# build both flavors and run their unit tests (the same command as CI)
-./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest
+# build both flavors, run their unit tests, compile the car screen checks (the same command as CI)
+./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest compileGithubDebugAndroidTestKotlin
 
 # check the merged manifests of both flavors (run it after the build above)
 python3 .github/scripts/check_manifests.py

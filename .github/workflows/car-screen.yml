@@ -99,8 +99,10 @@ jobs:
         group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "rest"]') }}
     permissions:
       contents: read
-    # The emulator needs /dev/kvm, and the runner's normal user cannot open it. The container gets this one device and
-    # nothing more: no --privileged, no added capability. Inside the container, the user is root.
+    # The emulator needs /dev/kvm, and the runner's normal user cannot open it. So the container gets this device, with
+    # no --privileged and no added capability. The container is no wall: its user is root, and GitHub gives every job
+    # container the Docker socket of the machine. Root in it can take over the machine, as the normal user of our other
+    # jobs can too. The machine holds no secret, the token can only read, and GitHub deletes the machine afterwards.
     # harden-runner does not support container jobs, so this job has none (AgDR-0030).
     container:
       image: eclipse-temurin:17-jdk-noble@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4
@@ -157,6 +159,9 @@ jobs:
 
       - name: Run the checks
         env:
+          # The program starts up to 210 s after its job. It must stop before timeout-minutes ends the job, or the logs
+          # and the pictures of a hang are lost.
+          RUN_SECONDS: 400
           SECTIONS: ${{ inputs.sections || (matrix.group == 'pages' && env.PAGES_GROUP) || format('except:{0}', env.PAGES_GROUP) }}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
@@ -176,6 +181,7 @@ jobs:
           retention-days: 14
 
   # One check with one clear answer for the pull request. It is green only when every group passed.
+  # It has no harden-runner: it runs one line of our own, has no rights and downloads nothing.
   car-screen:
     name: Car screen
     if: always()

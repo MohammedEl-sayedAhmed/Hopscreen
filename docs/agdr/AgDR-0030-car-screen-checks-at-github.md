@@ -26,7 +26,8 @@
 | Option | For | Against |
 |--------|-----|---------|
 | A step as root on the machine that opens the device for every user | GitHub's own advice, short. | A root step in a workflow was not wanted. It changes the whole machine. |
-| **A container that gets this one device** | A documented setting of GitHub Actions (`options: --device`). Nothing else of the machine changes. | A second job, and the user inside the container is root. `harden-runner` does not support container jobs. |
+| **A job container that gets this device** | A documented setting of GitHub Actions (`options: --device`). Our steps change nothing on the machine. | A second job, and the user inside the container is root. GitHub also gives it the Docker socket of the machine. `harden-runner` does not support container jobs. |
+| A container that a step starts with `docker run --device /dev/kvm` | It gets no Docker socket, and `harden-runner` could stay in the job. | Not tried. All emulator steps then go into one script, and we hand over the files and stop the container ourselves. |
 | No virtual machine help | No rights at all. | Too slow for the checks. |
 
 ### Who starts the emulator
@@ -55,8 +56,8 @@
 ## Decision
 
 1. The check program is in `app/src/androidTest/`. It uses only `android.app.Instrumentation`, no test library. Each section is one file and one line in `CarScreenChecks.kt`.
-2. The workflow `car-screen.yml` builds both APKs once, like Android CI does. The emulator jobs get them, run in a container, and have no Gradle. The last job, "Car screen", gives the pull request one answer: it is green only when every group passed.
-3. **The container** is `eclipse-temurin:17-jdk-noble` with a fixed digest. It gets `/dev/kvm` and nothing more: no `--privileged`, no added capability. **The user inside the container is root, and Docker gives it a device that the runner's normal user may not open.** GitHub deletes the machine after the job.
+2. The workflow `car-screen.yml` builds both APKs once, like Android CI does. The emulator jobs get them, run in a container, and have no Gradle. The last job, "Car screen", gives the pull request one answer: it is green only when every group passed. Android CI compiles the check program for every change, so a rename in the app cannot break it unseen.
+3. **The container** is `eclipse-temurin:17-jdk-noble` with a fixed digest. We add only `/dev/kvm`: no `--privileged`, no added capability. **The user inside the container is root, and the container is no wall.** GitHub gives every job container the Docker socket of the machine, so root in it can take over the machine. The normal user of our other jobs can do that too, because it is in the group `docker`. The machine holds no secret, the token can only read, and GitHub deletes the machine after the job.
 4. The emulator jobs have no `harden-runner`, because that action does not support container jobs. They have `contents: read`, no secret and no saved token. The build job has `harden-runner`. The last job runs one line of our own, has no rights and downloads nothing.
 5. **A green check means that the program reached its end and that nothing failed.** `am instrument` ends with status 0 also after a crash. So the program writes a last line with its numbers of PASS and FAIL, and `car_screen_result.py` compares them with the lines in the output. No last line, other numbers, no PASS or one FAIL: the job fails.
 6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
@@ -69,7 +70,9 @@
 
 - The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the hand-over of the APKs. The groups start at the same time, so they do not add up.
 - On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. In two groups, that is about 190 s for `pages` and 155 s for `rest`.
-- A run stops after 20 minutes: 8 for the build, 11 for the groups and 1 for the last job. When `rest` gets too long, move sections to the list `PAGES_GROUP` in the workflow, or add a third group.
+- A run stops after 20 minutes of work: 8 for the build, 11 for the groups and 1 for the last job. The wait for a free machine comes on top.
+- The program has 400 s at GitHub. It started 87 to 210 s after its job, so it always ends before the 11 minutes (660 s) are over. Only then do the logs and the pictures of a hang stay. Change both limits together.
+- When `rest` gets too long, move sections to the list `PAGES_GROUP` in the workflow, or add a third group.
 - The emulator reaches about 16 pictures per second, not 30. So a limit for a time or a rate must be wide. The rate check fails only below 70 % of the old car screen. A smaller loss shows only on a phone.
 - Google's tools (`cmdline-tools`) have a fixed version and a checksum. The emulator and the Android image are always the newest ones, because `sdkmanager` offers no older ones. An update there can break the check with no change in our code.
 - Dependabot keeps the actions current. The digest of the container and the version of `cmdline-tools` need an update by hand.
@@ -79,13 +82,14 @@
 ## Evidence
 
 - [The first full run](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52346220515): 71 checks passed in all six sections, on one machine.
-- [A run that was broken on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52348186231), with one job for each case. Every job failed, for the right reason:
+- [A run where only the group `rest` was broken on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52360642688): `rest` failed, `pages` passed, and "Car screen" failed.
+- [A run that was broken on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52348186231), with one job for each case. It is from before the split into two groups. Every job failed, for the right reason:
 
   | What was broken | What the job said |
   |---|---|
   | One check fails | The FAIL line |
   | The app crashes | "The app crashed" and "The program did not reach its end" |
-  | The program hangs | "The program was stopped after 60 s" (600 s in a normal run) |
+  | The program hangs | "The program was stopped after 60 s" (400 s in a normal run) |
   | The program ends too early, with no error | "The program did not reach its end" |
   | The emulator does not start | "The emulator did not start in 60 s" (300 s in a normal run) |
 
