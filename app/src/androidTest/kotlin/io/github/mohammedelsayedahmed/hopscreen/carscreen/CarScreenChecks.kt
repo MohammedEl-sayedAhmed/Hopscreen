@@ -1,3 +1,20 @@
+// How to add a section, for example for a new page:
+//
+//  1. Add one file, such as HomeChecks.kt, with one value:
+//
+//         internal val homeChecks = Section("home") {
+//             val rig = rig(on = true)                      // a car screen with the switch "New car screen" on
+//             val picture = rig.car.after { rig.display.showStatus(CarScreen.WAITING) }
+//             pictures.save("home-waiting", picture)        // for the contact sheet of this screen size
+//             check("Home shows the clock", ..., "detail")  // one PASS or FAIL line
+//             rig.end()
+//         }
+//
+//  2. Add homeChecks to SECTIONS below. The name of a section has only small letters.
+//
+// The block runs with a Bench (Bench.kt): rig(), phone, pictures, say() and check(). Only made-up songs, names and times
+// go into a picture, because everybody can download it. The machine is slow and its speed changes, so wait with
+// waitUntil() and not with a fixed time, and give each measured time a wide limit.
 package io.github.mohammedelsayedahmed.hopscreen.carscreen
 
 import android.app.Instrumentation
@@ -7,7 +24,7 @@ import android.util.Log
 /** One group of checks. Each group has its own file. */
 internal class Section(val name: String, val run: Bench.() -> Unit)
 
-/** All sections, in the order in which they run. A new section needs one file and one line here. */
+/** All sections, in the order in which they run. */
 private val SECTIONS = listOf(
     pageChecks,
     coverChecks,

@@ -11,7 +11,7 @@ Hopscreen is a Kotlin Android app. Its app ID is `io.github.mohammedelsayedahmed
 - Kotlin 2.4.21, JVM target 17, Android min SDK 29, target SDK 36 (compile SDK 37.1). The Android Gradle Plugin compiles Kotlin itself; the Compose compiler plugin sets the Kotlin version. Keep Kotlin below 2.4.30 until CodeQL supports newer versions, or the Kotlin scan fails.
 - Jetpack Compose with Material 3, AndroidX Preference
 - Gradle 9.9.3 wrapper, Android Gradle Plugin 9.5.3. The root `build.gradle.kts` raises a few build-tool packages to patched versions (constraints on the build and lint classpaths). Remove a line there when the plugin brings that version itself.
-- JUnit 4 and Mockito for unit tests. No instrumented tests.
+- JUnit 4 and Mockito for unit tests. The car screen has a check program for an emulator, with no test library (AgDR-0030).
 
 ## Commands
 
@@ -26,6 +26,10 @@ python3 .github/scripts/check_manifests.py
 
 # unit tests of one flavor
 ./gradlew testGithubDebugUnitTest
+
+# check the car screen on a running emulator, never on a phone (docs/building.md)
+./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
+.github/scripts/car_screen_checks.sh /tmp/car-screen
 
 # install on a connected phone
 ./gradlew installGithubDebug
@@ -57,6 +61,7 @@ app/src/github/            only the github flavor: self-update from GitHub Relea
 app/src/play/              only the play flavor: AppUpdates, a seam that does nothing
 app/src/test/kotlin/       unit tests of both flavors
 app/src/testGithub/kotlin/ unit tests of the update code
+app/src/androidTest/       check program of the car screen; runs on an emulator at GitHub (car-screen.yml)
 docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Direct, QDLink over USB
 tools/fake_car/            laptop tool that plays a QDLink car over USB, to test the car link on a phone with no car (docs/fake-car.md)
 ```
@@ -68,7 +73,7 @@ tools/fake_car/            laptop tool that plays a QDLink car over USB, to test
 - No coverage tool is set up. Add a unit test for each protocol or parsing change.
 - Commit messages are short imperative sentences.
 - Commits, PR titles and PR descriptions carry no tool-attribution lines, such as a co-author trailer for an assistant or a "Generated with" note. The Footprints check fails a PR that has one.
-- Each PR runs Android CI (build and unit tests), CodeQL, dependency review, a gitleaks secret scan and the Footprints check. Pin every action in `.github/` to a full commit SHA, with the version in a comment.
+- Each PR runs Android CI (build and unit tests), CodeQL, dependency review, a gitleaks secret scan and the Footprints check. A PR that changes the car screen also runs Car screen, which is not required. Pin every action in `.github/` to a full commit SHA, with the version in a comment.
 - The code uses no DI framework and no ViewModel. Shared state lives in objects such as `ConnectionStateHolder`.
 
 ## Traps

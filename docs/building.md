@@ -28,7 +28,36 @@ The first command builds both flavors and runs their unit tests. The second comm
 
 [CodeQL](../.github/workflows/codeql.yml) builds `assembleGithubDebug` and `assemblePlayDebug` to scan the code.
 
+[Car screen](../.github/workflows/car-screen.yml) runs on a pull request that changes the car screen. It builds `assembleGithubDebug` and `assembleGithubDebugAndroidTest`. See [Check the car screen](#check-the-car-screen).
+
 A release or a preview ([build-apk.yml](../.github/workflows/build-apk.yml)) runs `testGithubDebugUnitTest` and `assembleGithubRelease`.
+
+## Check the car screen
+
+The check program in `app/src/androidTest/` runs inside the app on an Android emulator. It takes the place of the car and of Android Auto, opens each page, sends touches, and looks at the pictures that the car would get. See [AgDR-0030](agdr/AgDR-0030-car-screen-checks-at-github.md).
+
+**At GitHub.** The check "Car screen" starts by itself on a pull request that changes the car screen. To start it by hand, open Actions, then "Car screen", then "Run workflow". The button is there when the workflow is on `main`. You can name some sections only, such as `pages,touch`.
+
+The result is at the bottom of the run's page, in the download `car-screen`. GitHub keeps it for 14 days:
+
+- `checks.log`: one line for each check, with PASS or FAIL.
+- `car-screen/all-1760x720.png` and the others: all pictures of one screen size on one sheet. The folders next to them have the pictures in full size.
+- `logcat.txt` and `emulator.log`: for a crash, or an emulator that did not start.
+
+**On your computer.** The emulator needs about 4 GB of free memory, a processor with virtual machines turned on, and the Android 16 image. The script stops when the device is not an emulator, because the checks change the clock and the language, and remove Hopscreen first.
+
+```bash
+sdkmanager emulator platform-tools "system-images;android-36;default;x86_64"
+avdmanager create avd --name car-screen --package "system-images;android-36;default;x86_64" --device pixel_6
+emulator -avd car-screen -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -memory 4096 &
+
+./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
+.github/scripts/car_screen_checks.sh /tmp/car-screen              # all sections
+.github/scripts/car_screen_checks.sh /tmp/car-screen pages,touch  # some of them
+adb -s emulator-5554 emu kill
+```
+
+**A new section.** The comment at the top of `CarScreenChecks.kt` says how to add one.
 
 ## Flavors
 
