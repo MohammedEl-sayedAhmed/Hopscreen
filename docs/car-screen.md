@@ -13,9 +13,10 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 |---|---|
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
 | Home: the song with its cover and its colours (#251) | Built |
-| The bar, and Android Auto beside it (#253) | Built, without the states of a call. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
-| Home: speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
-| The call strip, Settings | Not built |
+| The bar, and Android Auto beside it (#253) | Built. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
+| A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call |
+| Home: speed and trip, prayer, widget, Settings card | Not built. A card that is not built does not show |
+| Settings | Not built |
 
 A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen.
 
@@ -37,6 +38,12 @@ Where the code differs from the sheet:
 - **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame.
 - **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
+- **A call button takes no press for one second** after a press, and after another call or other buttons came to its place. Hang up comes where Answer stood. Of two calls, the second one takes the place of the first when that one ends. So a finger that was on its way never ends the wrong call.
+- **The strip hides on one page of Android Auto only:** the Phone page that the driver opened with our bar. The app does not know a page that the driver opens inside Android Auto. With Android Auto's own bar, the strip shows on every page.
+- **The strip needs a picture of Android Auto.** Before the first one, it does not show.
+- **A number on the strip** gets smaller than 28 where 28 is too wide, down to 20. On the narrow strip, this is so beside a call time above one hour.
+- **A number or "Unknown number" on the call card** has the size and the weight of a name.
+- **A call never changes the page.** A driver on Maps sees a ringing call on the Phone button and in Android Auto's own card.
 
 ## Units and other screen sizes
 
