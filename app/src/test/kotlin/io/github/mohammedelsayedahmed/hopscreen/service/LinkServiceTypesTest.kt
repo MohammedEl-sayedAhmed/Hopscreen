@@ -171,6 +171,11 @@ class LinkServiceTypesTest {
     }
 
     @Test
+    fun `a precise location is enough too`() {
+        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = false, sendToCar = true))
+    }
+
+    @Test
     fun `the names for the log`() {
         assertEquals("microphone", LinkServiceTypes.names(mic))
         assertEquals("location", LinkServiceTypes.names(location))
