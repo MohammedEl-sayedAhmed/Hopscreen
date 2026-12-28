@@ -6,12 +6,15 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.ARABIC_TITL
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.MEDIA
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.NAME_2
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.NUMBER_2
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.ODD_TITLE
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.PERSONAL
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.PHONE
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.call
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.metadata
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.phoneStatus
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarDataMessages.playback
+import io.github.mohammedelsayedahmed.hopscreen.carui.SongCard
+import io.github.mohammedelsayedahmed.hopscreen.carui.songCards
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.FakeSharedPreferences
 import java.io.DataInputStream
@@ -185,6 +188,9 @@ class AaCarDataSessionTest {
         val data = AaCarData.shared
         val scope = CoroutineScope(Dispatchers.Default + Job())
         scope.launch { data.song.collect {} }
+        // The music card of #251 reads the song in this way.
+        val cards = CopyOnWriteArrayList<SongCard?>()
+        scope.launch { data.song.songCards().collect { cards += it } }
         scope.launch { data.calls.collect {} }
         try {
             session {
@@ -194,6 +200,14 @@ class AaCarDataSessionTest {
                 waitFor("the song") { data.song.value?.title == AaCarDataMessages.TITLE }
                 send(MEDIA, AaStatusLog.MSG_PLAYBACK_METADATA, metadata(title = ARABIC_TITLE, cover = null))
                 waitFor("the Arabic song") { data.song.value?.title == ARABIC_TITLE }
+                waitFor("the card of the Arabic song") { cards.lastOrNull()?.title == ARABIC_TITLE }
+                send(MEDIA, AaStatusLog.MSG_PLAYBACK_METADATA, metadata(title = ODD_TITLE))
+                waitFor("the card of the song with the unusual title") { cards.lastOrNull()?.let { it.title == ODD_TITLE && it.playing } == true }
+                // A gap between two songs: the card keeps its look and logs nothing about it.
+                send(MEDIA, AaStatusLog.MSG_PLAYBACK_STATUS, playback(1, 0))
+                waitFor("the stopped song") { data.song.value?.state == AaStatusLog.Music.STOPPED }
+                send(MEDIA, AaStatusLog.MSG_PLAYBACK_STATUS, playback(2, 0))
+                waitFor("the song after the gap") { data.song.value?.state == AaStatusLog.Music.PLAYING }
 
                 send(PHONE, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(call(1), call(4, number = NUMBER_2, name = ARABIC_NAME)))
                 waitFor("two calls") { data.calls.value.map { it.name } == listOf(AaCarDataMessages.NAME, ARABIC_NAME) }
@@ -213,6 +227,8 @@ class AaCarDataSessionTest {
             scope.cancel()
         }
 
+        assertTrue("the cards were made", cards.count { it != null } >= 3)
+        assertNothingPersonalIn(cards.joinToString())
         assertNothingPersonalIn(logText)
         assertNothingPersonalIn(logcat.joinToString("\n"))
         assertTrue("the messages were logged by size", logText.split(AaMessageLine.OMITTED).size > 8)
@@ -221,6 +237,12 @@ class AaCarDataSessionTest {
             listOf("call status: none", "call status: IN_CALL, INCOMING", "call status: unreadable (30B)", "call status: ON_HOLD, IN_CALL"),
             lines("call status: ").distinct(),
         )
-        assertEquals(listOf("media status: PLAYING (app=Tunebox, at 30 s)", "media status: unreadable (2B)"), lines("media status: ").distinct())
+        assertEquals(
+            listOf(
+                "media status: PLAYING (app=Tunebox, at 30 s)", "media status: STOPPED (app=Tunebox, at 0 s)",
+                "media status: PLAYING (app=Tunebox, at 0 s)", "media status: unreadable (2B)",
+            ),
+            lines("media status: ").distinct(),
+        )
     }
 }

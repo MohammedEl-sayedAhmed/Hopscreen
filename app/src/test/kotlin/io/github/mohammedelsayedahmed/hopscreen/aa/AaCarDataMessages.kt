@@ -13,6 +13,9 @@ internal object AaCarDataMessages {
     const val ARTIST = "Nobody In Particular"
     const val ALBUM = "Some Made Up Album"
     const val ARABIC_TITLE = "أغنية من الخيال"
+
+    /** A title with signs that a format call, a pattern or a markup reader would take as its own. */
+    const val ODD_TITLE = "Zq%s {0} %d \\n \$9 <b>'; -- %n عنوان"
     const val ARABIC_NAME = "اسم غير حقيقي"
     const val NAME = "Made Up Name1"
     const val NUMBER = "+10000000000000"
@@ -20,7 +23,7 @@ internal object AaCarDataMessages {
     const val NUMBER_2 = "+20000000000000"
 
     /** Every text above: none of them may reach a log line or a `toString()`. */
-    val PERSONAL = listOf(TITLE, ARTIST, ALBUM, ARABIC_TITLE, ARABIC_NAME, NAME, NUMBER, NAME_2, NUMBER_2)
+    val PERSONAL = listOf(TITLE, ARTIST, ALBUM, ARABIC_TITLE, ODD_TITLE, ARABIC_NAME, NAME, NUMBER, NAME_2, NUMBER_2)
 
     /** A made-up picture. It is text, so that a leak of its bytes is easy to find. */
     val COVER = "COVER-BYTES-".repeat(2_700).toByteArray()
