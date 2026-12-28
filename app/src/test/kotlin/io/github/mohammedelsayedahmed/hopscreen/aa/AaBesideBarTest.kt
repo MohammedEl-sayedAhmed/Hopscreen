@@ -6,6 +6,7 @@ import android.util.DisplayMetrics
 import io.github.mohammedelsayedahmed.hopscreen.link.CaptureConfig
 import io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.UiSize
 import io.github.mohammedelsayedahmed.hopscreen.settings.FakeSharedPreferences
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,8 +53,24 @@ class AaBesideBarTest {
         fun size(name: String) = describe(config(1760, 720, newScreen, "aa_ui_size" to name))
         assertEquals("1920x1080 1690x680 177 1528x615", size("small"))
         assertEquals("1920x1080 1708x680 213 1283x511", size("medium"))
-        // Under the 450 dp of AgDR-0027: the letters keep the size that the driver chose (AgDR-0031).
-        assertEquals("1920x1080 1728x680 256 1080x425", size("large"))
+        // 256 without our bar. The area is lower than the screen, and it keeps the 450 dp of AgDR-0027 (AgDR-0031).
+        assertEquals("1920x1080 1722x680 241 1143x451", size("large"))
+    }
+
+    @Test
+    fun `no size gives Android Auto less than 450 dp of height beside our bar`() {
+        val cars = listOf(1760 to 720, 1920 to 720, 1920 to 1080, 1280 to 720, 1024 to 600, 2560 to 720, 800 to 480, 480 to 272)
+        for ((width, height) in cars) for (size in UiSize.entries) for (quality in listOf("auto", "720", "1080")) {
+            val c = config(width, height, newScreen, "aa_ui_size" to size.stored, "aa_picture_size" to quality)
+            val name = "$size $quality on ${width}x$height"
+            assertNotNull(name, c.area)
+            // The exact size: the rounded one can hide 449.6.
+            val heightDp = c.touchHeight * 160f / c.density
+            assertTrue("$name gives $heightDp dp", heightDp >= 450f)
+            // The reported limit has a width too.
+            val widthDp = c.touchWidth * 160f / c.density
+            assertTrue("$name gives $widthDp dp of width", widthDp >= 748f)
+        }
     }
 
     @Test
@@ -74,7 +91,10 @@ class AaBesideBarTest {
 
     @Test
     fun `a typed number stays the density`() {
-        assertEquals(200, config(1760, 720, newScreen, "video_dpi_auto" to false, "video_dpi_manual" to "200").density)
+        // Also above 241: the driver typed it, and without our bar nothing stops it either.
+        for (typed in listOf(200, 300)) {
+            assertEquals(typed, config(1760, 720, newScreen, "video_dpi_auto" to false, "video_dpi_manual" to "$typed").density)
+        }
     }
 
     @Test

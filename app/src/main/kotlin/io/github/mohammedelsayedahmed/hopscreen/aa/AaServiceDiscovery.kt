@@ -268,7 +268,10 @@ object AaServiceDiscovery {
     /** Null when no car is known yet, and on a screen that our own pages have no layout for. */
     private fun areaBesideBar(context: Context, video: AaResolution): AaArea? {
         val (width, height) = CarScreenInfo.pictureWidth to CarScreenInfo.pictureHeight
-        return AaArea.beside(width, height, video.width, video.height, AppSettings.videoDpi(context, width, height))
+        val chosen = AppSettings.videoDpi(context, width, height)
+        // A typed number is the driver's own choice, so it has no limit, as without our bar.
+        val density = if (AppSettings.videoDpiAuto(context)) AaArea.tallEnough(chosen, width, height) else chosen
+        return AaArea.beside(width, height, video.width, video.height, density)
     }
 
     /** Widest car screen that 720p covers without stretching. */

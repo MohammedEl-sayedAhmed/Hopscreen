@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.video
 
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.HomeLayout
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -58,6 +59,9 @@ data class AaArea(
         /** Android Auto's own bar, measured with the real one (#239). */
         private const val OWN_BAR_DP = 80
 
+        /** Android Auto is reported to change the density by itself in a lower area (AgDR-0027). Not measured. */
+        private const val LOWEST_AREA_DP = 450
+
         private fun ownBar(density: Int) = ceil(OWN_BAR_DP * density / 160f).toInt()
 
         /** The build sheet's place of the picture, on whole pixels. */
@@ -72,8 +76,17 @@ data class AaArea(
         }
 
         /**
-         * The area on a screen of [screenWidth] x [screenHeight] in a video of this size. [density] is the one that the
-         * whole screen would get, so the letters are as large as without our bar. Null when the screen has no layout.
+         * [density] of the whole screen, or a lower one when the area beside our bar would get less than
+         * [LOWEST_AREA_DP] of height. Its own bar would then have another width than the one we hide.
+         */
+        fun tallEnough(density: Int, screenWidth: Int, screenHeight: Int): Int {
+            val highest = visibleOn(screenWidth, screenHeight).height * 160 / LOWEST_AREA_DP
+            return minOf(density, highest.coerceAtLeast(AppSettings.DPI_RANGE.first))
+        }
+
+        /**
+         * The area on a screen of [screenWidth] x [screenHeight] in a video of this size. [density] is the one for the
+         * pixels of the screen (see [tallEnough]). Null when the screen has no layout.
          */
         fun beside(screenWidth: Int, screenHeight: Int, videoWidth: Int, videoHeight: Int, density: Int): AaArea? {
             if (!CarUnits(screenWidth, screenHeight).designed) return null

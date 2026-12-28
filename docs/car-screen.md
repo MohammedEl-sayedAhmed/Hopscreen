@@ -117,7 +117,7 @@ Narrow: each button is 102 x 102, at x 9 and 5 higher.
 | Android Auto has not started | Maps, Phone and Voice use off |
 
 **Android Auto's picture** lies at x 140, y 20, with the size W - 160 by 680 and corner 40.
-Android Auto's own bar is 80 dp wide: 89 at the size "Small", 107 at "Medium" and 128 at "Large". So Android Auto's area starts at x 51, 33 or 12, and our bar hides that bar.
+Android Auto's own bar is 80 dp wide: 89 at the size "Small", 107 at "Medium" and 121 at "Large". So Android Auto's area starts at x 51, 33 or 19, and our bar hides that bar.
 
 ## 2. Home
 

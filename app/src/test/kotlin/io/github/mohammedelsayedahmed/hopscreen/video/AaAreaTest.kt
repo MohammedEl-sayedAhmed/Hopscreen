@@ -14,7 +14,8 @@ class AaAreaTest {
 
     private val screens = listOf(1760 to 720, 1280 to 720, 1024 to 600, 800 to 480)
 
-    private fun density(width: Int, height: Int, size: UiSize) = AppSettings.autoVideoDpi(width, height, size)
+    private fun density(width: Int, height: Int, size: UiSize) =
+        AaArea.tallEnough(AppSettings.autoVideoDpi(width, height, size), width, height)
 
     private fun area(width: Int, height: Int, size: UiSize = UiSize.SMALL): AaArea {
         val video = AaServiceDiscovery.defaultResolution(portrait = false, AaSize.AUTO, carLongSide = width)
@@ -40,7 +41,7 @@ class AaAreaTest {
         assertEquals(PixelBox(-64, -180, 1856, 900), small.videoOn(1760, 720))
         // Android Auto's area starts at x 51.
         assertEquals(51, small.videoOn(1760, 720).left + small.widthMargin / 2)
-        assertEquals(listOf(89, 107, 128), UiSize.entries.map { area(1760, 720, it).ownBar })
+        assertEquals(listOf(89, 107, 121), UiSize.entries.map { area(1760, 720, it).ownBar })
     }
 
     @Test
@@ -79,8 +80,20 @@ class AaAreaTest {
     }
 
     @Test
-    fun `the letters are as large as without our bar`() {
-        for ((w, h) in screens) for (size in UiSize.entries) assertEquals(density(w, h, size), area(w, h, size).density)
+    fun `the letters are as large as without our bar, except at Large`() {
+        for ((w, h) in screens) for (size in listOf(UiSize.SMALL, UiSize.MEDIUM)) {
+            assertEquals("$w x $h $size", AppSettings.autoVideoDpi(w, h, size), area(w, h, size).density)
+        }
+        // Without our bar: 256, 256, 213 and 170.
+        assertEquals(listOf(241, 241, 201, 161), screens.map { (w, h) -> area(w, h, UiSize.LARGE).density })
+    }
+
+    @Test
+    fun `a density that is low enough stays, and a very small screen gets the lowest one`() {
+        assertEquals(241, AaArea.tallEnough(242, 1760, 720))
+        assertEquals(241, AaArea.tallEnough(241, 1760, 720))
+        assertEquals(177, AaArea.tallEnough(177, 1760, 720))
+        assertEquals(80, AaArea.tallEnough(80, 400, 200))
     }
 
     @Test
