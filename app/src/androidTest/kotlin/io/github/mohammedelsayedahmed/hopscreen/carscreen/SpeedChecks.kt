@@ -257,7 +257,8 @@ private fun Bench.phonePage() {
         pictures.save("phone-home-page-typed", program.uiAutomation.takeScreenshot())
     }
     program.runOnMainSync { page.finish() }
-    SystemClock.sleep(500)
+    // The numbers go when the page is gone. A page that still closes can write the one of its field again.
+    checkNotNull(waitUntil(20_000) { page.isDestroyed }) { "the page did not close" }
     setting(AppSettings.KEY_FUEL_USE, null)
     setting(AppSettings.KEY_FUEL_PRICE, null)
 }
