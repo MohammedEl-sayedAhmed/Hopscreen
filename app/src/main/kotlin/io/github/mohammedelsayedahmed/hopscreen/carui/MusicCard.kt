@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
@@ -196,8 +197,8 @@ private fun Cover(cover: ImageBitmap?, size: Int) {
 }
 
 /**
- * The song and the artist, one line each: a longer text ends with "…". Each text takes the full width, so an Arabic
- * title starts at the right also on an English page.
+ * The song and the artist, one line each: a longer text ends with "…". Each text starts at the side of its own
+ * language: an Arabic title at the right, also on an English page.
  */
 @Composable
 private fun SongTexts(card: SongCard, gap: Int) {
@@ -205,11 +206,17 @@ private fun SongTexts(card: SongCard, gap: Int) {
     val colors = CarUi.colors
     val arabicPage = LocalConfiguration.current.locales[0].language == "ar"
     Column {
-        card.title?.let { CarText(it, CarType.title(units.pick(if (arabicPage) 46f else 50f, 42f)), colors.text, Modifier.fillMaxWidth()) }
+        card.title?.let { CarText(it, CarType.title(units.pick(if (arabicPage) 46f else 50f, 42f)), colors.text, Modifier.fillMaxWidth(), align = sideOf(it)) }
         if (card.title != null && card.artist != null) Spacer(Modifier.height(gap.dp))
-        card.artist?.let { CarText(it, CarType.text(units.pick(36f, 32f)), colors.text, Modifier.fillMaxWidth()) }
+        card.artist?.let { CarText(it, CarType.text(units.pick(36f, 32f)), colors.text, Modifier.fillMaxWidth(), align = sideOf(it)) }
     }
 }
+
+private fun sideOf(text: String) = if (startsRightToLeft(text)) TextAlign.Right else TextAlign.Left
+
+/** The style of both times. They are digits, so their line is the same in every language. */
+@Composable
+private fun timeStyle() = CarType.text(28f).copy(lineHeight = 1.25.em)
 
 /**
  * The progress line with both times. It never mirrors. Only this part changes while a song plays, and only while the
@@ -242,7 +249,7 @@ private fun Progress(card: SongCard, paint: CardPaint, moves: Boolean, modifier:
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PlayedTime(card, now, paint.text2)
-                CarText(songTime(length), CarType.text(28f), paint.text2)
+                CarText(songTime(length), timeStyle(), paint.text2)
             }
         }
     }
@@ -252,7 +259,7 @@ private fun Progress(card: SongCard, paint: CardPaint, moves: Boolean, modifier:
 @Composable
 private fun PlayedTime(card: SongCard, now: LongState, color: Color) {
     val text by remember(card) { derivedStateOf { songTime(card.positionAt(now.longValue)) } }
-    CarText(text, CarType.text(28f), color)
+    CarText(text, timeStyle(), color)
 }
 
 @Composable

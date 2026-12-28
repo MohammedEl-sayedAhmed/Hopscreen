@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog
 import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
+import java.text.Bidi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -117,3 +118,6 @@ internal fun songTime(ms: Long): String {
     val minutes = seconds / 60 % 60
     return if (hours > 0) "$hours:${two(minutes)}:${two(seconds % 60)}" else "$minutes:${two(seconds % 60)}"
 }
+
+/** True for a text that a reader starts at the right, as Arabic: its first letter decides, not a digit or a sign. */
+internal fun startsRightToLeft(text: String): Boolean = !Bidi(text, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()

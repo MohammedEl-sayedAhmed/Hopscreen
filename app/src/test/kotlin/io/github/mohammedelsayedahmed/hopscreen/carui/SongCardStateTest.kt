@@ -186,6 +186,16 @@ class SongCardStateTest {
     }
 
     @Test
+    fun `a text starts at the side of its first letter`() {
+        assertTrue(startsRightToLeft("أغنية من الخيال"))
+        assertTrue(startsRightToLeft("12 أغنية (Live)"))
+        assertFalse(startsRightToLeft("Paper Boats At Noon"))
+        assertFalse(startsRightToLeft("Live في القاهرة"))
+        assertFalse(startsRightToLeft("1999"))
+        assertFalse(startsRightToLeft(""))
+    }
+
+    @Test
     fun `no text form shows the song`() {
         val card = state.show(song(title = UNUSUAL, artist = ARTIST), nowMs = 1_000)!!
         for (text in listOf(card.toString(), state.toString(), "$card", listOf(card).toString())) {
