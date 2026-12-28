@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -49,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -58,7 +56,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
@@ -114,38 +111,31 @@ fun SettingBlock(
 
 /**
  * A short list shown as one bar, the chosen part filled. No dialog. The chosen part also gets a check mark,
- * unless the longest label would then break over two lines (four choices on a narrow phone).
+ * but not in a bar of more than three: there it leaves too little room for the label.
  */
 @Composable
 fun SegmentedBar(options: List<Opt>, selected: Int, log: String, onSelect: (Int) -> Unit) {
-    val edge = if (options.size > 3) 4.dp else 8.dp
-    val gap = if (options.size > 3) 4.dp else 6.dp
-    val labelStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val widest = with(LocalDensity.current) { options.maxOf { measurer.measure(it.label, labelStyle, maxLines = 1).size.width }.toDp() }
-        val roomForCheck = widest + gap + 16.dp <= maxWidth / options.size - edge * 2
-        Row(Modifier.fillMaxWidth().clip(PillShape).border(1.dp, Dash.Dim, PillShape).selectableGroup()) {
-            options.forEachIndexed { index, option ->
-                val on = index == selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .background(if (on) Dash.Text else Color.Transparent)
-                        .selectable(selected = on, role = Role.RadioButton, onClick = tracked("$log.${option.log}") { onSelect(index) })
-                        .padding(horizontal = edge),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        if (on && roomForCheck) Icon(Icons.Rounded.Check, contentDescription = null, tint = Dash.Background, modifier = Modifier.size(16.dp))
-                        Text(
-                            option.label,
-                            color = if (on) Dash.Background else Dash.Text,
-                            style = labelStyle,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+    Row(Modifier.fillMaxWidth().clip(PillShape).border(1.dp, Dash.Dim, PillShape).selectableGroup()) {
+        options.forEachIndexed { index, option ->
+            val on = index == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .background(if (on) Dash.Text else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = tracked("$log.${option.log}") { onSelect(index) })
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (on && options.size <= 3) Icon(Icons.Rounded.Check, contentDescription = null, tint = Dash.Background, modifier = Modifier.size(16.dp))
+                    Text(
+                        option.label,
+                        color = if (on) Dash.Background else Dash.Text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

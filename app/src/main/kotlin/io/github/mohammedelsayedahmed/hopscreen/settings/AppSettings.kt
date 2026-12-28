@@ -161,6 +161,18 @@ object AppSettings {
     }
 
     /**
+     * Chooses the typed number. A driver who never typed one starts from [densityNow], the density in use,
+     * so the picture does not change until they type.
+     */
+    fun useDpiNumber(context: Context, densityNow: Int) {
+        val p = prefs(context)
+        p.edit {
+            if (!p.contains("video_dpi_manual")) putString("video_dpi_manual", densityNow.toString())
+            putBoolean("video_dpi_auto", false)
+        }
+    }
+
+    /**
      * The density to ask Android Auto for. [width] x [height] is the area that Android Auto draws in: the
      * video without its margins. A typed number wins over the size. A higher density draws everything larger.
      */

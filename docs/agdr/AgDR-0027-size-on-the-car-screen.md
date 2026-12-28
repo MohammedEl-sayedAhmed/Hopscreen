@@ -63,7 +63,7 @@ One dp is meant to be about 1/160 inch. The car does not report a physical size.
 4. The density stays from 80 to 640, the range of a typed number. The old range of 120 to 320 is too low for Large on 1080 lines (384), and too high for a very small screen.
 5. When the car screen fits inside the video, the margins leave exactly its size: 1760x720 gets a width margin of 160 and a height margin of 360. When it does not fit, only the shape is matched, as before.
 6. The margins are total pixels of both sides, and they are even numbers. A drive proved "total" for the height.
-7. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it.
+7. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it. For a driver who never typed one, **Number** starts from the density in use.
 8. "Whole picture" and "Fill the screen" send no margin, so their visible part is the whole video. Medium keeps the old look there.
 9. The preview on the phone sends no margin, because it shows and touches the whole video.
 

@@ -163,6 +163,17 @@ class AdvancedSettingsTest {
     }
 
     @Test
+    fun `Number starts from the density in use, and a number typed before stays`() {
+        val fresh = FakeSharedPreferences()
+        AppSettings.useDpiNumber(fresh.context(), densityNow = 177)
+        assertFalse(AppSettings.videoDpiAuto(fresh.context()))
+        assertEquals(177, AppSettings.videoDpi(fresh.context(), 1760, 720))
+        val typed = FakeSharedPreferences(mapOf("video_dpi_manual" to "200"))
+        AppSettings.useDpiNumber(typed.context(), densityNow = 177)
+        assertEquals(200, AppSettings.videoDpi(typed.context(), 1760, 720))
+    }
+
+    @Test
     fun `Developer tools stay hidden until they are opened, and then stay open`() {
         val prefs = FakeSharedPreferences()
         val context = prefs.context()
