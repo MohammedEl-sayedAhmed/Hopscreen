@@ -13,7 +13,8 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 |---|---|
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
 | Home: the song with its cover and its colours (#251) | Built |
-| Home: speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
+| Home: the next prayer beside the clock (#258) | Built. The driver turns it on in the phone app: Settings, Car screen, Home page |
+| Home: speed and trip, widget, the prayer under the widget, Settings card, call card | Not built. A card that is not built does not show |
 | The bar, the call strip, Settings | Not built. The strip of the bar stays empty |
 
 Where the code differs from the sheet:
@@ -30,6 +31,7 @@ Where the code differs from the sheet:
 - **Fonts** are the phone's own ones.
 - **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
+- **The next prayer** follows the rules "Next prayer" under the clock card. The sheet gives only its sizes and its place.
 
 ## Units and other screen sizes
 
@@ -174,7 +176,25 @@ Android Auto's own bar is about 89 wide at the size "Small". So the picture star
 | Prayer name and time | 44, weight 600 | 32 |
 | Time left | 32, text2 | 28 |
 
-### The widget box
+### Next prayer
+
+The phone calculates the times itself and sends nothing ([AgDR-0032](agdr/AgDR-0032-prayer-times.md)).
+
+| Item | Rule |
+|---|---|
+| Texts | "Dhuhr 11:57" and "in 1 h 33 min". Below one hour: "in 32 min". Whole hours: "in 2 h". In the minute of the prayer: "now" |
+| Arabic | "الظهر 11:57" and "بعد ساعة و33 دقيقة", with the plural forms of Arabic. In the minute of the prayer: "الآن" |
+| Time | 12 or 24 hours like the clock beside it, in the phone's time zone |
+| After Isha | Fajr of the next day |
+| Change | Together with the clock's minute. A new setting on the phone shows at the next minute |
+| Icon and text | 20 apart (narrow 12). The text ends 32 before the card's edge (narrow 20) |
+| A long name | Gets smaller, down to 70%, like every text |
+| Arabic on the narrow layout | 36, as in English. The sheet gives no other size |
+| Hidden | The driver has it off, the phone knows no place, or the sun does not rise or set on that day. Then the clock stays where it is |
+| Friday | The name stays "Dhuhr" |
+
+The place is the phone's last known one, so it can be old.
+
 
 | Case | Rule |
 |---|---|
