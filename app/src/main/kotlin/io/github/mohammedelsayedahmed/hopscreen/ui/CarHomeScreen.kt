@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.carui.PrayerPlace
 import io.github.mohammedelsayedahmed.hopscreen.prayer.AsrRule
 import io.github.mohammedelsayedahmed.hopscreen.prayer.PrayerMethod
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -37,6 +38,7 @@ fun CarHomeScreen(onBack: () -> Unit) {
         DashGroup {
             SwitchRow(stringResource(R.string.car_home_prayer), stringResource(R.string.car_home_prayer_body), prayer, "car_home.prayer") {
                 AppSettings.setCarHomePrayer(context, it)
+                if (!it) PrayerPlace.shared.forget()
             }
         }
         if (prayer) {
