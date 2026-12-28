@@ -32,6 +32,8 @@ data class AaArea(
     val heightMargin: Int,
     /** The density to ask Android Auto for, for the pixels of the video. */
     val density: Int,
+    /** The same density for the pixels of the screen: the size or the number in Settings. */
+    val screenDensity: Int,
     /** Screen pixels for one pixel of the video. */
     val scale: Float,
 ) {
@@ -102,7 +104,7 @@ data class AaArea(
                 // Rounded down to even, so the area can be one pixel larger. That pixel is at the right or at the bottom.
                 widthMargin = margin(videoWidth, visible.width / scale + ownBar(asked)),
                 heightMargin = margin(videoHeight, visible.height / scale),
-                density = asked, scale = scale,
+                density = asked, screenDensity = density, scale = scale,
             )
         }
     }

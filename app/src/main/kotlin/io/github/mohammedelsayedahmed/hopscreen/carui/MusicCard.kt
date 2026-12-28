@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -47,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
@@ -162,7 +162,8 @@ private fun SongOnCard(look: SongLook, modifier: Modifier, keys: MusicKeys, move
         } else {
             Column(Modifier.padding(start = edge, top = edge, end = edge)) {
                 Cover(card.cover, 210)
-                Spacer(Modifier.height(18.dp))
+                // Arabic letters stand lower in their line, so the same distance needs less space.
+                Spacer(Modifier.height((if (card.title?.let(::startsRightToLeft) == true) 12 else 18).dp))
                 SongTexts(card, gap = 4)
             }
         }
@@ -196,20 +197,40 @@ private fun Cover(cover: ImageBitmap?, size: Int) {
 }
 
 /**
- * The song and the artist, one line each: a longer text ends with "…". Each text takes the full width, so an Arabic
- * title starts at the right also on an English page.
+ * The song and the artist (docs/car-screen.md, "Long texts of a song"). Beside the cover, the song has up to two
+ * lines. A text that still does not fit gets a little smaller, but stays readable from the driver's seat, and then
+ * ends with "…". Each text starts at the side of its own language: an Arabic title at the right, also on an English page.
  */
 @Composable
 private fun SongTexts(card: SongCard, gap: Int) {
     val units = CarUi.units
     val colors = CarUi.colors
-    val arabicPage = LocalConfiguration.current.locales[0].language == "ar"
+    // Under the cover of the narrow layout the line is lower, so the artist keeps its distance from the progress line.
+    val arabicLine = units.pick(1.45f, 1.3f)
     Column {
-        card.title?.let { CarText(it, CarType.title(units.pick(if (arabicPage) 46f else 50f, 42f)), colors.text, Modifier.fillMaxWidth()) }
+        card.title?.let {
+            val size = units.pick(if (startsRightToLeft(it)) 46f else 50f, 42f)
+            CarText(
+                it, CarType.title(size).forSongText(it, arabicLine, latinLine = 1.12f, latinSpacing = -0.015f), colors.text, Modifier.fillMaxWidth(),
+                maxLines = units.pick(2, 1), align = sideOf(it), smallest = units.pick(42f, 34f) / size,
+            )
+        }
         if (card.title != null && card.artist != null) Spacer(Modifier.height(gap.dp))
-        card.artist?.let { CarText(it, CarType.text(units.pick(36f, 32f)), colors.text, Modifier.fillMaxWidth()) }
+        card.artist?.let {
+            val size = units.pick(36f, 32f)
+            CarText(
+                it, CarType.text(size).forSongText(it, arabicLine, latinLine = 1.25f), colors.text, Modifier.fillMaxWidth(),
+                align = sideOf(it), smallest = units.pick(30f, 28f) / size,
+            )
+        }
     }
 }
+
+private fun sideOf(text: String) = if (startsRightToLeft(text)) TextAlign.Right else TextAlign.Left
+
+/** The style of both times. They are digits, so their line is the same in every language. */
+@Composable
+private fun timeStyle() = CarType.text(28f).copy(lineHeight = 1.25.em)
 
 /**
  * The progress line with both times. It never mirrors. Only this part changes while a song plays, and only while the
@@ -242,7 +263,7 @@ private fun Progress(card: SongCard, paint: CardPaint, moves: Boolean, modifier:
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PlayedTime(card, now, paint.text2)
-                CarText(songTime(length), CarType.text(28f), paint.text2)
+                CarText(songTime(length), timeStyle(), paint.text2)
             }
         }
     }
@@ -252,7 +273,7 @@ private fun Progress(card: SongCard, paint: CardPaint, moves: Boolean, modifier:
 @Composable
 private fun PlayedTime(card: SongCard, now: LongState, color: Color) {
     val text by remember(card) { derivedStateOf { songTime(card.positionAt(now.longValue)) } }
-    CarText(text, CarType.text(28f), color)
+    CarText(text, timeStyle(), color)
 }
 
 @Composable

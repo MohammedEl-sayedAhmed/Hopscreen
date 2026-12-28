@@ -31,7 +31,7 @@
 
 - While Home shows, the phone still decodes the video. This costs power and heat. If a drive shows that it matters, the second option can come back for a Home that stays open long.
 - Android Auto can answer our "projected" in a way that we do not know, for example with its own exit page below Home. Then All apps would show that page.
-- With the switch on, the exit icon no longer ends Android Auto. The driver ends it on the phone or with the cable.
+- Where Home has a layout, the exit icon no longer ends Android Auto. The driver ends it with the Home or Back key of the car, on the phone, or with the cable. On a screen without a layout, the exit icon still ends it (decision 3).
 - The log gets one line when Home opens and one when it closes, with the reason.
 
 ## Evidence
