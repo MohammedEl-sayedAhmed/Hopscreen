@@ -193,6 +193,13 @@
     <string name="prayer_asr_one_body">When a shadow is as long as its object</string>
     <string name="prayer_asr_two">Hanafi</string>
     <string name="prayer_asr_two_body">When a shadow is twice as long as its object</string>
+    <string name="car_home_widget">Weather</string>
+    <string name="car_widget_none">None</string>
+    <string name="car_widget_body">Home shows the widget of a weather app on this phone, beside the clock. Its own app keeps it up to date. Hopscreen reads nothing from it and sends nothing.</string>
+    <string name="car_widget_no_weather">No weather app on this phone offers a widget.</string>
+    <string name="car_widget_others">Other widgets</string>
+    <string name="car_widget_gone">Hopscreen can no longer show the widget that you chose, so choose one again.</string>
+    <string name="car_widget_silent">This widget shows nothing in Hopscreen, so open its app once or choose another widget.</string>
     <string name="settings_send_location">Send location to the car</string>
     <string name="settings_send_location_body">When the car asks, Hopscreen sends your position, speed, altitude and heading, and the time of the reading.</string>
     <string name="settings_group_app">App</string>
