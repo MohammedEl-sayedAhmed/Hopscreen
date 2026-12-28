@@ -21,10 +21,13 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  * Not thread-safe: call it from the session's receive thread only. [callInProgress] can be read from any thread.
  */
 class AaStatusLog(
-    /** Called with each change of the playback state: true for PLAYING, false for any other state, null when it is not known. */
-    private val onMusic: (playing: Boolean?) -> Unit = {},
+    /** Called with each change of the playback state; null when it is not known. */
+    private val onMusic: (state: Music?) -> Unit = {},
     private val log: (String) -> Unit,
 ) {
+
+    /** The playback state. [PAUSED] also stands for a state that the protos do not name. */
+    enum class Music { PLAYING, PAUSED, STOPPED }
 
     internal data class MediaStatus(val state: Long, val app: String?, val seconds: Long?)
 
@@ -63,7 +66,7 @@ class AaStatusLog(
         if (key == lastMedia) return
         lastMedia = key
         log(if (status == null) "media status: unreadable (${body.size}B)" else mediaLine(status))
-        onMusic(status?.let { it.state == MEDIA_PLAYING })
+        onMusic(status?.let { music(it.state) })
     }
 
     private fun onPhoneStatus(body: ByteArray) {
@@ -89,11 +92,16 @@ class AaStatusLog(
 
         private const val UNREADABLE = "unreadable"
         private const val CALL_INACTIVE = 3L
-        private const val MEDIA_PLAYING = 2L
         private const val MAX_APP_NAME = 40
 
         /** At most this many call states in one line; the rest as `+N more`. */
         internal const val MAX_CALLS_SHOWN = 8
+
+        private fun music(state: Long) = when (state) {
+            1L -> Music.STOPPED
+            2L -> Music.PLAYING
+            else -> Music.PAUSED
+        }
 
         /** The state, the app name and the position of a playback status, or null if [body] is not one. */
         internal fun mediaStatus(body: ByteArray): MediaStatus? {

@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.link
 
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog.Music
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,8 +44,9 @@ class LateBluetoothTest {
     private fun a2dpUp(ms: Long) = at(ms) { rules.a2dpUp(it) }
     private fun a2dpDown(ms: Long) = at(ms) { rules.a2dpDown() }
     private fun btAddr(ms: Long, needAutoConnect: Int?) = at(ms) { rules.carBluetooth(needAutoConnect, it) }
-    private fun play(ms: Long) = at(ms) { rules.music(true, it) }
-    private fun pause(ms: Long) = at(ms) { rules.music(false, it) }
+    private fun play(ms: Long) = at(ms) { rules.music(Music.PLAYING, it) }
+    private fun pause(ms: Long) = at(ms) { rules.music(Music.PAUSED, it) }
+    private fun stopped(ms: Long) = at(ms) { rules.music(Music.STOPPED, it) }
     private fun touch(ms: Long) = at(ms) { rules.carTouch() }
 
     /** The car's answer to an AppStatus, as at a normal start. */
@@ -159,6 +161,18 @@ class LateBluetoothTest {
         at(200_000)
 
         assertEquals(listOf(9_800L), sentAt)
+    }
+
+    @Test
+    fun `one 0 counts for one time only, also when a second output comes up beside the first`() {
+        lateBluetooth()
+        a2dpUp(100_000)
+        at(200_000)
+        assertEquals(listOf(9_800L), sentAt)
+
+        btAddr(200_500, 0)
+        at(300_000)
+        assertEquals(listOf(9_800L, 201_500L), sentAt)
     }
 
     @Test
@@ -345,14 +359,68 @@ class LateBluetoothTest {
     fun `the short stop between two songs is no stop`() {
         lateBluetooth()
         play(30_000)
-        pause(33_000)
+        stopped(33_000)
         play(34_600)
-        at(49_599)
+        at(44_999)
         assertEquals(2, lines.size) // AppStatus and "no answer"
         at(60_000)
 
         assertEquals(emptyList<Long>(), stoppedAt)
         assertEquals("late bluetooth: music played for 15 s", lines.last())
+    }
+
+    @Test
+    fun `a pause by the driver just after a new song began is no stop by the car`() {
+        lateBluetooth()
+        play(30_000)
+        stopped(210_000)
+        play(210_400)
+        pause(215_400)
+        at(300_000)
+
+        assertEquals(emptyList<Long>(), stoppedAt)
+    }
+
+    @Test
+    fun `two songs are one run, so a stop in the second one counts from the first start`() {
+        lateBluetooth()
+        play(30_000)
+        stopped(30_500)
+        play(31_000)
+        pause(33_000)
+        at(60_000)
+
+        assertEquals(listOf(35_000L), stoppedAt)
+        assertEquals("late bluetooth: music stopped by itself after 3.0 s", lines.last())
+    }
+
+    @Test
+    fun `after PAUSED, or 2 s after STOPPED, a new run starts`() {
+        lateBluetooth()
+        play(30_000)
+        pause(50_000)
+        play(50_400)
+        pause(51_000)
+        at(60_000)
+        assertEquals(listOf(53_000L), stoppedAt)
+
+        play(70_000)
+        stopped(90_000)
+        play(92_000)
+        pause(93_000)
+        at(100_000)
+        assertEquals(listOf(53_000L, 95_000L), stoppedAt)
+    }
+
+    @Test
+    fun `a run between 12 and 15 s leaves a line in the log`() {
+        lateBluetooth()
+        play(30_000)
+        pause(43_500)
+        at(60_000)
+
+        assertEquals(emptyList<Long>(), stoppedAt)
+        assertEquals("late bluetooth: music stopped after 13.5 s, not counted: it played longer than 12 s", lines.last())
     }
 
     @Test

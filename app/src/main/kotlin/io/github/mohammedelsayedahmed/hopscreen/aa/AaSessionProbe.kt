@@ -147,9 +147,9 @@ class AaSessionProbe(
      */
     @Volatile
     var onGaveUp: ((silentServer: Boolean) -> Unit)? = null
-    /** Called on the receive thread when the music starts or stops, and with null at each new connection (#233). */
+    /** Called on the receive thread with each change of the music, and with null at each new connection (#233). */
     @Volatile
-    var onMusic: ((playing: Boolean?) -> Unit)? = null
+    var onMusic: ((state: AaStatusLog.Music?) -> Unit)? = null
     private var socket: Socket? = null
     private var worker: Thread? = null
 

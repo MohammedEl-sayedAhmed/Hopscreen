@@ -1,12 +1,15 @@
 package io.github.mohammedelsayedahmed.hopscreen.link
 
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog.Music
+
 /**
  * What to do when the car's Bluetooth music link comes up while the car link is already open (#233, AgDR-0026).
  *
- * The car sets up the phone's music when it gets AppStatus, the first message of the phone. When the music link
- * (A2DP) comes up later, the car sends `NeedAutoConnect` 0, and then it stops the music a few seconds after each start
- * (#131). So this class sends AppStatus one more time, [WAIT_MS] after both events. **No car has shown yet that this
- * repairs the music.** When the music still stops by itself, it asks for a notice that tells the driver to plug the
+ * The car seems to set up the phone's music when it gets AppStatus, the first message of the phone. When its Bluetooth
+ * comes up later, it sends `NeedAutoConnect` 0, and then it stops the music a few seconds after each start (#131). A
+ * music link (A2DP) that comes up late is not enough as a sign: in 5 links of the logs the car then sent 1, and the
+ * music was normal. So this class waits for both, A2DP and the 0, and sends AppStatus one more time [WAIT_MS] later.
+ * **No car has shown yet that this repairs the music.** When the music still stops by itself, it asks for a notice that tells the driver to plug the
  * cable in again.
  *
  * One object for each opening of the car link. It has no clock and no Android types: each call gets the time in
@@ -16,7 +19,7 @@ internal class LateBluetooth(
     private val openedAt: Long,
     /** The switch in Developer tools. Off: nothing is sent, and the log says what would have been sent. */
     private val repairOn: () -> Boolean,
-    /** A phone call is on, or the assistant talks. */
+    /** A phone call is on, or the assistant talks. The phone reports the assistant only from Android 16 QPR2 on. */
     private val busy: () -> Boolean,
     /** The car shows the phone's picture (AgDR-0014). */
     private val pageOpen: () -> Boolean,
@@ -47,6 +50,8 @@ internal class LateBluetooth(
     // The music.
     private var playingSince: Long? = null
     private var touched = false
+    /** The start of a run that ended with STOPPED, and that end. The next song goes on with the run. */
+    private var lastRun: Pair<Long, Long>? = null
     private var stop: Stop? = null
     private var playedLogged = false
 
@@ -95,22 +100,28 @@ internal class LateBluetooth(
         if (playingSince != null) touched = true
     }
 
-    /** Android Auto says that the music plays or not; null when that is not known, as after a new connection. */
-    fun music(playing: Boolean?, now: Long) {
-        when (playing) {
-            true -> {
+    /** The playback state from Android Auto; null when it is not known, as after a new connection. */
+    fun music(state: Music?, now: Long) {
+        when (state) {
+            Music.PLAYING -> {
                 stop = null
                 if (playingSince == null) {
-                    playingSince = now
-                    touched = false
+                    // STOPPED and then PLAYING is the next song of the same run. After PAUSED, a new run starts.
+                    val before = lastRun?.takeIf { (_, end) -> now - end < GAP_MS }
+                    playingSince = before?.first ?: now
+                    if (before == null) touched = false
                 }
+                lastRun = null
             }
-            false -> {
-                playingSince?.let { if (decidedAt != null) stop = Stop(it, now, touched, busy(), pageOpen()) }
+            Music.PAUSED, Music.STOPPED -> {
+                val since = playingSince
+                if (since != null && decidedAt != null) stop = Stop(since, now, touched, busy(), pageOpen())
+                lastRun = if (since != null && state == Music.STOPPED) since to now else null
                 playingSince = null
             }
             null -> {
                 playingSince = null
+                lastRun = null
                 stop = null
             }
         }
@@ -157,6 +168,7 @@ internal class LateBluetooth(
         playedLogged = false
         stop = null
         val why = "A2DP came up at ${sinceOpen(a2dpUpAt)} and NeedAutoConnect 0 came at ${sinceOpen(zeroAt)}"
+        zeroAt = null // One 0 counts for one time only.
         if (!repairOn()) {
             log("the switch is off. AppStatus would go out again ${sinceOpen(now)} after the link opened: $why")
             return
@@ -170,8 +182,11 @@ internal class LateBluetooth(
     private fun judge(s: Stop) {
         val ran = s.stoppedAt - s.startedAt
         val decided = decidedAt ?: return
-        // A stop after a longer run is a normal pause.
-        if (ran > SELF_STOP_MS) return
+        // A stop after a longer run is a normal pause. From PLAYED_MS on, the log has its line already.
+        if (ran > SELF_STOP_MS) {
+            if (ran < PLAYED_MS) log("music stopped after ${seconds(ran)}, not counted: it played longer than 12 s")
+            return
+        }
         val normal = when {
             s.touched -> "the driver touched the car's screen"
             s.busy || busy() -> "a call or the assistant is on"
@@ -201,13 +216,16 @@ internal class LateBluetooth(
 
         /**
          * Music that plays again before this did not stop. Between two songs, Android Auto reports STOPPED and then
-         * PLAYING at most 1.6 s later (car logs of December 2026).
+         * PLAYING. In the car logs from 10 December 2026 on, that took at most 1.6 s after a run of 12 s or less, with
+         * one exception at the start of a link. After longer runs, it took more than 2 s in 11 of 327 cases. Such a run
+         * is too long to count anyway ([SELF_STOP_MS]).
          */
         const val GAP_MS = 2_000L
 
         /**
          * A run that starts this soon after the repair time is not judged. At a normal start, the car can pause the
-         * first run too: the logs have it up to 4.7 s after the link opened.
+         * first run too. In 7 of 62 links of the logs, it did so for [GAP_MS] or longer with the QDLink page open. These runs
+         * began less than 4 s after the link opened, and the pause came at 4.3 to 4.7 s.
          */
         const val SETTLE_MS = 5_000L
 

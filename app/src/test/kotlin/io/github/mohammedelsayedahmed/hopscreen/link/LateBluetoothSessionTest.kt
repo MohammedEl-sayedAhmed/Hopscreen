@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.Surface
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog.Music
 import io.github.mohammedelsayedahmed.hopscreen.car.CarCodes
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
@@ -219,6 +220,24 @@ class LateBluetoothSessionTest {
         verify(second, never()).release()
     }
 
+    @Test
+    fun `an encoder that fails after a running one leaves no released encoder behind`() {
+        closeables.remove(encoders)
+        encoders.close()
+        encoders = mockConstruction(CarVideoEncoder::class.java) { encoder, made ->
+            if (made.count == 2) doThrow(IllegalStateException("made-up encoder fault")).`when`(encoder).start()
+            `when`(encoder.inputSurface).thenReturn(mock(Surface::class.java))
+        }.closeLater()
+        val qd = transport(session())
+        qd.car(carInfo, videoSupReq, videoArgs(), videoCtrl)
+        qd.car(carInfo, videoSupReq, videoArgs(bitRate = 2_000_000), videoCtrl)
+        qd.car(carInfo, videoSupReq, videoArgs(bitRate = 2_000_000), videoCtrl)
+
+        assertEquals("the car's next request gets a new encoder", 3, encoders.constructed().size)
+        verify(encoders.constructed()[0], times(1)).release()
+        verify(encoders.constructed()[2], never()).release()
+    }
+
     private fun assertFrames(expected: List<ByteArray>, actual: List<ByteArray>) {
         assertEquals(expected.map { it.toList() }, actual.map { it.toList() })
     }
@@ -332,20 +351,20 @@ class LateBluetoothSessionTest {
         // The start of the encoder puts Android Auto on the car's screen, and the session listens to its music.
         session.onCaptureConfig(CaptureConfig(1760, 720, 60, 1, 3_801_600, 0, 0, 0, align = 2))
         session.onCarShowsPicture()
-        val music = mockingDetails(probe).invocations.last { it.method.name == "setOnMusic" }.arguments[0]
+        val listener = mockingDetails(probe).invocations.last { it.method.name == "setOnMusic" }.arguments[0]
         @Suppress("UNCHECKED_CAST")
-        val playing = music as (Boolean?) -> Unit
+        val music = listener as (Music?) -> Unit
         pass(10_000)
-        playing(true)
+        music(Music.PLAYING)
         pass(500)
         session.onTouch(CarTouch.single(MotionEvent.ACTION_DOWN, 10, 10))
-        playing(false)
+        music(Music.PAUSED)
         pass(5_000)
         assertEquals("the driver touched the screen", 0, musicStops)
-        playing(true)
+        music(Music.PLAYING)
         session.onTouch(CarTouch.single(MotionEvent.ACTION_UP, 10, 10))
         pass(500)
-        playing(false)
+        music(Music.PAUSED)
         pass(5_000)
 
         assertEquals(1, musicStops)

@@ -442,7 +442,7 @@ class CarSession(
         val myProbe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
         // A session taken over from an earlier link must show the hint on this one.
         myProbe?.onGaveUp = { silent -> main.post { onAaNotResponding(silent) } }
-        myProbe?.onMusic = { playing -> lateBluetooth?.music(playing) }
+        myProbe?.onMusic = { state -> lateBluetooth?.music(state) }
         display.showAa(
             videoWidth = config.resolution.width,
             videoHeight = config.resolution.height,

@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -28,6 +29,7 @@ internal class LateBluetoothWatch(
     private val rules = LateBluetooth(
         openedAt = SystemClock.elapsedRealtime(),
         repairOn = { AppSettings.lateBluetoothRepair(context) },
+        // Android reports the assistant only from 16 QPR2 on (see LockedAssistant). Before that, only a call is seen here.
         busy = { audio.mode != AudioManager.MODE_NORMAL || AaSessionProbe.active?.callInProgress == true },
         pageOpen = { ConnectionStateHolder.snapshot.carShowsPicture },
         sendAppStatus = sendAppStatus,
@@ -71,7 +73,7 @@ internal class LateBluetoothWatch(
     fun carInfo() = event { rules.carInfo() }
     fun videoStart() = event { rules.videoStart(it) }
     fun carTouch() = event { rules.carTouch() }
-    fun music(playing: Boolean?) = event { rules.music(playing, it) }
+    fun music(state: AaStatusLog.Music?) = event { rules.music(state, it) }
 
     private fun event(run: (now: Long) -> Unit) {
         val now = SystemClock.elapsedRealtime()

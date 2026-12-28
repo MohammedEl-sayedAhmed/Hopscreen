@@ -291,7 +291,7 @@ class AaStatusLogTest {
 
     @Test
     fun `each change of the playback state is passed on, and a new connection makes it unknown`() {
-        val music = mutableListOf<Boolean?>()
+        val music = mutableListOf<AaStatusLog.Music?>()
         val status = AaStatusLog(onMusic = { music += it }) {}
         // PLAYING, a new position only, PAUSED, STOPPED, PLAYING.
         listOf(playback(2, seconds = 1), playback(2, seconds = 2), playback(3), playback(1), playback(2))
@@ -299,6 +299,9 @@ class AaStatusLogTest {
         status.onMessage(phone, AaStatusLog.MSG_PHONE_STATUS, phoneStatus(call(1)))
         status.reset()
 
-        assertEquals(listOf(true, false, false, true, null), music)
+        assertEquals(
+            listOf(AaStatusLog.Music.PLAYING, AaStatusLog.Music.PAUSED, AaStatusLog.Music.STOPPED, AaStatusLog.Music.PLAYING, null),
+            music,
+        )
     }
 }
