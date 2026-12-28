@@ -12,12 +12,18 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | Part | State |
 |---|---|
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
-| Home: the song, speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
+| Home: the song with its cover and its colours (#251) | Built |
+| Home: speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
 | The bar, the call strip, Settings | Not built. The strip of the bar stays empty |
 
 Where the code differs from the sheet:
 
-- **"Nothing plays"** has three buttons, not one. Previous and next are the same as before Android Auto. Until the song is built, this card also shows while music plays.
+- **"Nothing plays"** has three buttons, not one. Previous and next are the same as before Android Auto.
+- **The colours from the cover** have a fixed lightness, the one of the example below. Only the hue and the strength come from the cover, so no colour needs a correction. The hue is the one with the largest area. A cover without a colour gives greys.
+- **The song and the artist** follow the rule "Long texts of a song" under the music card.
+- **Three looks of the song have no drawing.** No cover: a note in a raised square, with card, ink and track. A length that is not known: no line and no times. Paused or stopped: the play icon on accent.
+- **A gap between two songs** keeps the playing look for 2 seconds. A stop that goes on shows after about 2.5 seconds, because the song data first waits 0.5 seconds for the end of a song change.
+- **The progress** is drawn again twice a second, and only while Home shows.
 - **The line of the start guide** is the text that the app had before: "Open Android Auto, then tap". It has one line on both layouts.
 - **Three states of the guide have no drawing.** "Starting": the title and a moving line of 360 x 8 (narrow 280). "Closed": the title and one ink button, 120 high (narrow 104). "Not responding": two marked rows, at y 140 and y 236 in the phone drawing.
 - **The date** has the form of the phone's language, for example "Monday, December 28".
@@ -143,6 +149,17 @@ Android Auto's own bar is about 89 wide at the size "Small". So the picture star
 | Times | 28, 12 under the line | the same |
 | Play or pause | 156 round, accent, 44 above the card's lower edge | 128, 32 above |
 | Previous, next | 116 round target, icon 72, gap 56 | 102, icon 63, gap 18 |
+
+**Long texts of a song.** Most real titles are longer than the one in the drawing.
+
+| Text | Wide | Narrow |
+|---|---|---|
+| Song | Up to two lines at 50 (Arabic 46). If two lines are not enough, smaller, down to 42. Then "…" | One line, 42 down to 34. Then "…". Two lines would reach the progress line |
+| Artist | One line, 36 down to 30. Then "…" | One line, 32 down to 28. Then "…" |
+
+- The song and the artist stay centred beside the cover as one block. Two lines, the gap and the artist fit into the 240 of the cover.
+- Each text starts at the side of its own language and runs in its direction: an Arabic title at the right, also on an English page. So a mixed title, such as an Arabic name with "(Live)", keeps the order of its words.
+- A text is Arabic when its first letter is. An Arabic text gets the higher line of Arabic letters: 1.45 beside the cover, and 1.3 under the cover of the narrow layout, with 12 between the cover and the song.
 
 ### Clock card
 

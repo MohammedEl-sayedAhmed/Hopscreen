@@ -30,7 +30,10 @@ class AaTlsChannel(
         val messageType: Int,
         val payload: ByteArray,
         val frames: Int,
-    )
+    ) {
+        /** Without the payload: a data class prints its bytes, and they can be a song or a caller (#242). */
+        override fun toString() = "Message(${AaFraming.channelName(channelId)}, ${payload.size}B)"
+    }
 
     private var pending = ByteArray(0)
     private val assembler = AaMessageAssembler()
