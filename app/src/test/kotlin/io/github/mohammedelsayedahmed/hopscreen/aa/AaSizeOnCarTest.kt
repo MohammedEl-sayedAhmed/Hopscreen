@@ -168,7 +168,8 @@ class AaSizeOnCarTest {
     }
 
     @Test
-    fun `texts in the preview are as large as in the other apps of the phone`() {
+    fun `texts in the preview are about as large as in the other apps of the phone`() {
+        // The whole screen stands for the area between the system bars, which is a little smaller.
         for ((width, height, dpi) in listOf(Triple(2772, 1280, 520), Triple(1280, 2772, 520), Triple(2400, 1080, 440), Triple(1600, 720, 320))) {
             val c = preview(width, height, dpi)
             val scale = maxOf(width.toFloat() / c.resolution.width, height.toFloat() / c.resolution.height)

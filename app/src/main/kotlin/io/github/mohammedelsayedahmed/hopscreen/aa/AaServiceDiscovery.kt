@@ -137,8 +137,8 @@ object AaServiceDiscovery {
      * [AaResolution] values (see the class doc) -- there is no way to
      * request an arbitrary custom size from the phone, so "Custom
      * width/height" picks whichever is closest by pixel count *among
-     * resolutions matching the car's orientation setting*, rather than being
-     * sent verbatim. A portrait car asking for a landscape resolution (or
+     * resolutions matching the car's orientation setting*, up to 1080p,
+     * rather than being sent verbatim. A portrait car asking for a landscape resolution (or
      * vice versa) is what made the old "native res" option look wrong/huge
      * on a portrait head unit -- AA has separate portrait codec-resolution
      * values (6-9) and picking from the landscape set regardless of the
@@ -154,7 +154,7 @@ object AaServiceDiscovery {
      * scales that same buffer up to fill the *phone's* much bigger screen,
      * so UI drawn for a small car panel's dp-width ends up looking tiny
      * relative to the phone. The phone's own density, divided by that scale,
-     * makes the preview look like a normal-sized app on it.
+     * makes the preview look about like a normal-sized app on it.
      */
     fun configFromSettings(context: Context, preview: Boolean = false): Config {
         // Car orientation/resolution settings (and CarScreenInfo, which only
@@ -231,7 +231,8 @@ object AaServiceDiscovery {
         // still the owner's explicit choice, honoured in preview too --
         // only the *auto* case gets overridden with the phone's own density.
         val density = if (preview && AppSettings.videoDpiAuto(context)) {
-            // As AaPreviewActivity scales the picture: until it fills the phone's screen.
+            // Nearly as AaPreviewActivity scales the picture. It leaves the system bars free, so the texts come out a
+            // little smaller than in other apps: by calculation 11% on a phone with 2772 x 1280 pixels.
             val scale = maxOf(metrics.widthPixels.toFloat() / resolution.width, metrics.heightPixels.toFloat() / resolution.height)
             (metrics.densityDpi / scale).roundToInt().coerceIn(AppSettings.DPI_RANGE)
         } else {
@@ -251,8 +252,9 @@ object AaServiceDiscovery {
     private const val P720_LONG_SIDE = 1280
 
     /**
-     * The long side of the largest video to ask for. Android Auto wants H.265 for 1440p and larger, and Hopscreen offers
-     * only H.264. It accepts such a session, but it never starts the video and ends the session after 3 seconds (#248).
+     * The long side of the largest video to ask for. Hopscreen offers only H.264. With 1440p, Android Auto accepts the
+     * session but never starts the video, and it soon ends the session (#248). Another head unit app says that 1440p
+     * works only with H.265.
      */
     private const val H264_LONG_SIDE = 1920
 
