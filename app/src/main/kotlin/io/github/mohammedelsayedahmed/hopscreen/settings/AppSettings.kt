@@ -138,8 +138,8 @@ object AppSettings {
     const val KEY_UI_SIZE = "aa_ui_size"
 
     /**
-     * How large Android Auto draws (AgDR-0027). [dpiAt720] is the density for a visible short side of
-     * 720 px. dp = px * 160 / density, so the short side gets about 650, 541 or 450 dp. Large must not go
+     * How large Android Auto draws (AgDR-0027). [dpiAt720] is the density when the area that
+     * Android Auto draws in has a short side of 720 px. dp = px * 160 / density, so that side gets about 650, 541 or 450 dp. Large must not go
      * below 450 dp: under that, Android Auto can change the density by itself. SMALL is the default.
      * MEDIUM is the look from before the sizes on 1280x720 and 1920x1080 screens.
      */
@@ -162,12 +162,14 @@ object AppSettings {
 
     /**
      * Chooses the typed number. A driver who never typed one starts from [densityNow], the density in use,
-     * so the picture does not change until they type.
+     * so the picture does not change until they type. A stored [DEFAULT_DPI_MANUAL] counts as never typed:
+     * a car profile stores that default for a driver who typed nothing.
      */
     fun useDpiNumber(context: Context, densityNow: Int) {
         val p = prefs(context)
         p.edit {
-            if (!p.contains("video_dpi_manual")) putString("video_dpi_manual", densityNow.toString())
+            val typed = p.getString("video_dpi_manual", null)?.toIntOrNull()
+            if (videoDpiAuto(context) && (typed == null || typed == DEFAULT_DPI_MANUAL)) putString("video_dpi_manual", densityNow.toString())
             putBoolean("video_dpi_auto", false)
         }
     }
@@ -184,7 +186,7 @@ object AppSettings {
     /** The density that a typed number or a size may give. */
     val DPI_RANGE = 80..640
 
-    /** The density of [size] for a visible area of [width] x [height]. It rounds down, so the area never gets fewer dp than the size says. */
+    /** The density of [size] when Android Auto draws in [width] x [height]. It rounds down, so the area never gets fewer dp than the size says. */
     fun autoVideoDpi(width: Int, height: Int, size: UiSize): Int =
         (minOf(width, height) * size.dpiAt720 / 720).coerceIn(DPI_RANGE)
 
@@ -210,7 +212,7 @@ object AppSettings {
     fun aaAutoCrop(context: Context): Boolean =
         prefs(context).getBoolean("aa_auto_crop", DEFAULT_AUTO_CROP)
 
-    /** Picture size Android Auto draws at, when no Custom resolution is set. */
+    /** The "Picture quality" choice: the video size to ask Android Auto for, when no Custom resolution is set. */
     enum class AaSize(val stored: String) { AUTO("auto"), P720("720"), P1080("1080") }
 
     /**
@@ -263,7 +265,7 @@ object AppSettings {
 
     private const val OLD_DOWNSCALE_KEY = "video_downscale_720p"
 
-    /** The new picture-size value for an old "Downscale resolution" value, or null to keep Auto. */
+    /** The new "Picture quality" value for an old "Downscale resolution" value, or null to keep Auto. */
     internal fun migratedPictureSize(oldDownscale: Boolean): String? = if (oldDownscale) null else "1080"
 
     /**

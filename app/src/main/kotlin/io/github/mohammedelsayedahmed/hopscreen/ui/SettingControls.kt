@@ -111,7 +111,8 @@ fun SettingBlock(
 
 /**
  * A short list shown as one bar, the chosen part filled. No dialog. The chosen part also gets a check mark,
- * but not in a bar of more than three: there it leaves too little room for the label.
+ * but not in a bar of more than three: there it leaves too little room for the label. Such a bar also has
+ * thinner edges, so that no label breaks on a narrow phone with large text.
  */
 @Composable
 fun SegmentedBar(options: List<Opt>, selected: Int, log: String, onSelect: (Int) -> Unit) {
@@ -124,7 +125,7 @@ fun SegmentedBar(options: List<Opt>, selected: Int, log: String, onSelect: (Int)
                     .heightIn(min = 48.dp)
                     .background(if (on) Dash.Text else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton, onClick = tracked("$log.${option.log}") { onSelect(index) })
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = if (options.size <= 3) 8.dp else 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

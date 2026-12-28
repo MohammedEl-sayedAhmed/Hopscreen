@@ -120,7 +120,7 @@ object AaServiceDiscovery {
         /** Declare only the required system sink, so AA plays media and guidance on the phone itself. */
         val phoneMediaAudio: Boolean = false,
     ) {
-        /** The size of the visible area in dp, which is what Android Auto lays its screens out for. */
+        /** The size in dp of the area that Android Auto draws in. It lays its screens out for this size. */
         val uiWidthDp: Int get() = dp(touchWidth)
         val uiHeightDp: Int get() = dp(touchHeight)
 
@@ -143,9 +143,9 @@ object AaServiceDiscovery {
      */
     /**
      * [preview] is true only for the on-phone Car Preview test screen, never
-     * for a real car. The auto-DPI formula below keeps AA's logical UI width
-     * constant (~541dp) regardless of which resolution is picked, which is
-     * the right calibration for a real car panel -- but Car Preview then
+     * for a real car. The density of a chosen size gives the short side
+     * the same dp (AppSettings.UiSize) regardless of which resolution is
+     * picked, which is right for a real car panel -- but Car Preview then
      * scales that same buffer up to fill the *phone's* much bigger screen,
      * so UI drawn for a small car panel's dp-width ends up looking tiny
      * relative to the phone. Declaring the phone's own real density instead

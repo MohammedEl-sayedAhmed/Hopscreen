@@ -3,9 +3,11 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
 import android.content.Context
 import android.content.res.Resources
 import android.util.DisplayMetrics
+import io.github.mohammedelsayedahmed.hopscreen.link.CaptureConfig
 import io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.UiSize
 import io.github.mohammedelsayedahmed.hopscreen.settings.FakeSharedPreferences
+import io.github.mohammedelsayedahmed.hopscreen.video.AaPictureGeometry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -105,6 +107,36 @@ class AaSizeOnCarTest {
     fun `a typed number wins over the size`() {
         val c = config(1760, 720, "video_dpi_auto" to false, "video_dpi_manual" to "200", "aa_ui_size" to "large")
         assertEquals("1920x1080 1760x720 200 1408x576", describe(c))
+    }
+
+    @Test
+    fun `a typed number gives fewer dp on a screen smaller than the video`() {
+        val typed = arrayOf<Pair<String, Any>>("video_dpi_auto" to false, "video_dpi_manual" to "200")
+        // Before the exact margins, these were 1536x628, 982x576 and 960x576 dp (AgDR-0027).
+        assertEquals("1920x1080 1760x720 200 1408x576", describe(config(1760, 720, *typed)))
+        assertEquals("1280x720 1024x600 200 819x480", describe(config(1024, 600, *typed)))
+        assertEquals("1280x720 800x480 200 640x384", describe(config(800, 480, *typed)))
+    }
+
+    @Test
+    fun `Fill takes the density from the whole video, so a wide screen shows fewer dp than the size says`() {
+        val c = config(1760, 720, "aa_fill_mode" to "fill")
+        assertEquals(265, c.density)
+        val scale = AaPictureGeometry(c.resolution.width, c.resolution.height, c.widthMargin, c.heightMargin).scale(1760, 720, fill = true)
+        assertEquals(474f, 720 / scale * 160 / c.density, 0.5f)
+    }
+
+    @Test
+    fun `CarbitLink rounds to a multiple of 16, so 600 and 1080 pixels are scaled a little`() {
+        fun scale(width: Int, height: Int): Float {
+            val c = config(width, height)
+            val drawn = CaptureConfig(width, height, 30, 1, 0, 0, 0, 0)
+            return AaPictureGeometry(c.resolution.width, c.resolution.height, c.widthMargin, c.heightMargin).scale(drawn.encodeWidth, drawn.encodeHeight, fill = false)
+        }
+        assertEquals(1f, scale(1760, 720), 0f)
+        assertEquals(0.987f, scale(1024, 600), 0.0005f)
+        assertEquals(0.993f, scale(1920, 1080), 0.0005f)
+        assertEquals(0.993f, scale(1080, 1920), 0.0005f)
     }
 
     @Test

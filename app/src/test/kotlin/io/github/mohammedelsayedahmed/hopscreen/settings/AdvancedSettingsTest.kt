@@ -174,6 +174,13 @@ class AdvancedSettingsTest {
     }
 
     @Test
+    fun `a second tap on Number keeps a typed 160`() {
+        val prefs = FakeSharedPreferences(mapOf("video_dpi_auto" to false, "video_dpi_manual" to "160"))
+        AppSettings.useDpiNumber(prefs.context(), densityNow = 177)
+        assertEquals(160, AppSettings.videoDpi(prefs.context(), 1760, 720))
+    }
+
+    @Test
     fun `Developer tools stay hidden until they are opened, and then stay open`() {
         val prefs = FakeSharedPreferences()
         val context = prefs.context()
@@ -195,7 +202,7 @@ class AdvancedSettingsTest {
     }
 
     @Test
-    fun `a car profile keeps the picture size and the fit choice`() {
+    fun `a car profile keeps the size, the picture quality and the fit choice`() {
         assertTrue("aa_picture_size" in CarProfiles.PROFILE_KEYS)
         assertTrue("aa_ui_size" in CarProfiles.PROFILE_KEYS)
         assertTrue("aa_fill_mode" in CarProfiles.PROFILE_KEYS)

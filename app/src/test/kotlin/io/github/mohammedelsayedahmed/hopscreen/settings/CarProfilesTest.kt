@@ -37,6 +37,7 @@ class CarProfilesTest {
         saveThenLoad(prefs) {
             AppSettings.setFitChoice(context, AppSettings.FitChoice.FILL)
             AppSettings.putString(context, "video_dpi_manual", "240")
+            AppSettings.putString(context, "aa_ui_size", "large")
             AppSettings.putBoolean(context, "video_dpi_auto", false)
             AppSettings.putString(context, "aa_picture_size", "1080")
             AppSettings.putString(context, "aa_audio_route", "device_only")
@@ -46,6 +47,7 @@ class CarProfilesTest {
         assertEquals(AaFillMode.FIT, AppSettings.aaFillMode(context))
         assertEquals(AppSettings.FitChoice.BEST, AppSettings.fitChoice(context))
         assertTrue(AppSettings.videoDpiAuto(context))
+        assertEquals(AppSettings.UiSize.SMALL, AppSettings.uiSize(context))
         assertEquals(160, AppSettings.manualVideoDpi(context))
         assertEquals(AaSize.AUTO, AppSettings.aaSize(context))
         assertEquals(AaAudioRoute.PHONE_DIRECT, AppSettings.aaAudioRoute(context))
@@ -62,7 +64,7 @@ class CarProfilesTest {
         // Writing the defaults changes nothing that the readers return.
         val before = listOf(
             AppSettings.aaFillMode(context), AppSettings.aaAutoCrop(context), AppSettings.aaSize(context),
-            AppSettings.videoDpiAuto(context), AppSettings.manualVideoDpi(context), AppSettings.aaAudioRoute(context),
+            AppSettings.videoDpiAuto(context), AppSettings.uiSize(context), AppSettings.manualVideoDpi(context), AppSettings.aaAudioRoute(context),
             AppSettings.carOrientation(context), AppSettings.resolutionMode(context), AppSettings.frameRate(context),
             AppSettings.videoBitrateKbps(context), AppSettings.customResolution(context),
         )
@@ -71,7 +73,7 @@ class CarProfilesTest {
         editor.apply()
         val after = listOf(
             AppSettings.aaFillMode(context), AppSettings.aaAutoCrop(context), AppSettings.aaSize(context),
-            AppSettings.videoDpiAuto(context), AppSettings.manualVideoDpi(context), AppSettings.aaAudioRoute(context),
+            AppSettings.videoDpiAuto(context), AppSettings.uiSize(context), AppSettings.manualVideoDpi(context), AppSettings.aaAudioRoute(context),
             AppSettings.carOrientation(context), AppSettings.resolutionMode(context), AppSettings.frameRate(context),
             AppSettings.videoBitrateKbps(context), AppSettings.customResolution(context),
         )
@@ -110,6 +112,15 @@ class CarProfilesTest {
         assertEquals("small", prefs.getString("aa_ui_size", null))
         load(mapOf("video_dpi_auto" to true, "aa_ui_size" to "medium"))
         assertEquals("medium", prefs.getString("aa_ui_size", null))
+    }
+
+    @Test
+    fun `after a profile with no typed number, Number starts from the density in use`() {
+        val prefs = FakeSharedPreferences()
+        saveThenLoad(prefs) {}
+        assertEquals("the profile stores the default", "160", prefs.getString("video_dpi_manual", null))
+        AppSettings.useDpiNumber(prefs.context(), densityNow = 265)
+        assertEquals(265, AppSettings.videoDpi(prefs.context(), 1920, 1080))
     }
 
     @Test

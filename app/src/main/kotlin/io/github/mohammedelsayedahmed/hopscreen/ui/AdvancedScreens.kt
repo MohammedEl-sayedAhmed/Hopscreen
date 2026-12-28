@@ -86,12 +86,11 @@ fun CarPictureScreen(onBack: () -> Unit) {
             val sizes = UiSize.values()
             val labels = listOf(stringResource(R.string.adv_ui_size_small), stringResource(R.string.adv_ui_size_medium), stringResource(R.string.adv_ui_size_large))
             val bySize = AppSettings.videoDpiAuto(context)
-            val density = AaServiceDiscovery.configFromSettings(context).density
             SegmentedBar(
                 sizes.mapIndexed { i, s -> Opt(s.stored, labels[i]) } + Opt("number", stringResource(R.string.adv_ui_size_number)),
                 if (bySize) AppSettings.uiSize(context).ordinal else sizes.size,
                 "advanced.ui_size",
-            ) { if (it < sizes.size) AppSettings.setUiSize(context, sizes[it]) else AppSettings.useDpiNumber(context, density) }
+            ) { if (it < sizes.size) AppSettings.setUiSize(context, sizes[it]) else AppSettings.useDpiNumber(context, AaServiceDiscovery.configFromSettings(context).density) }
             if (!bySize) {
                 NumberField(
                     value = AppSettings.manualVideoDpi(context).toString(),
@@ -102,7 +101,7 @@ fun CarPictureScreen(onBack: () -> Unit) {
                 ) { AppSettings.putString(context, "video_dpi_manual", it) }
             }
             Text(
-                if (bySize) stringResource(R.string.adv_dpi_now, density) else stringResource(R.string.adv_dpi_help),
+                if (bySize) stringResource(R.string.adv_dpi_now, AaServiceDiscovery.configFromSettings(context).density) else stringResource(R.string.adv_dpi_help),
                 color = Dash.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 10.dp),
