@@ -18,8 +18,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  * A car screen with our bar, and with a made-up Android Auto that gets the settings of a real session. Its picture is
  * blocks for a map and a black bar of 80 dp at its left. The empty margins of the video are pink, so that a picture shows
  * any mistake. The picture stands still until [paint] draws it again.
+ *
+ * Without [session], the buttons of the bar only write into [asked]. With it, they send keys to a [FakePhone].
  */
-internal class BarRig(private val bench: Bench, width: Int, height: Int) {
+internal class BarRig(private val bench: Bench, width: Int, height: Int, session: Boolean = false) {
     val rig: CarRig
     val config: AaServiceDiscovery.Config
     private val unit = height / 720f
@@ -46,11 +48,13 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int) {
         rig = bench.rig(true, width, height)
         CarScreenInfo.update(width, height)
         config = AaServiceDiscovery.configFromSettings(bench.app)
-        // No real session runs here, so nothing would take a key.
-        val openPage: (AaPage) -> Boolean = { asked += it.log; true }
-        val askAssistant: () -> Unit = { asked += "assistant" }
-        HomeDoor::class.java.getDeclaredField("openPage").apply { isAccessible = true }.set(rig.door, openPage)
-        HomeDoor::class.java.getDeclaredField("askAssistant").apply { isAccessible = true }.set(rig.door, askAssistant)
+        if (!session) {
+            // Nothing would take a key.
+            val openPage: (AaPage) -> Boolean = { asked += it.log; true }
+            val askAssistant: () -> Unit = { asked += "assistant" }
+            HomeDoor::class.java.getDeclaredField("openPage").apply { isAccessible = true }.set(rig.door, openPage)
+            HomeDoor::class.java.getDeclaredField("askAssistant").apply { isAccessible = true }.set(rig.door, askAssistant)
+        }
     }
 
     fun openAndroidAuto() = rig.display.showAa(
@@ -72,8 +76,8 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int) {
         val before = rig.car.pictures
         paint()
         if (waitUntil(10_000) { rig.car.pictures > before } == null) {
-            // Seen once, right after the phone turned. This picture stands still, and a real Android Auto sends the next one.
-            bench.say("INFO no new picture at the car in 10 s, with $before pictures before. The video is painted again.")
+            // Seen once, right after the phone turned. The reason is not known, so a person must see this line.
+            bench.say("WARN no new picture at the car in 10 s, with $before pictures before. The video is painted again.")
             rig.car.after(::paint)
         }
         checkNotNull(waitUntil { rig.inFront.androidAuto }) { "the first picture was not seen" }

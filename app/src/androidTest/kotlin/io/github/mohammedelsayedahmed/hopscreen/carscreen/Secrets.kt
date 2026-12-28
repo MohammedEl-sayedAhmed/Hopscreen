@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.carscreen
 
 import android.util.Log
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ProtocolSniffer
 import java.io.File
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
@@ -18,13 +19,23 @@ internal class Secret(val name: String, bytes: ByteArray) {
     fun isIn(line: String) = forms.any { line.contains(it, ignoreCase = true) }
 }
 
-/** The names of the secrets that are in this text. Each byte is one letter, so it also finds Arabic and parts of a picture. */
+/** The names of the secrets that are in this text. Each byte is one letter, so it also finds Arabic. */
 private fun found(input: InputStream, secrets: List<Secret>): Set<String> {
     val names = mutableSetOf<String>()
     input.bufferedReader(StandardCharsets.ISO_8859_1).useLines { lines ->
         for (line in lines) secrets.filter { it.isIn(line) }.mapTo(names) { it.name }
     }
     return names
+}
+
+/** Checks that the search finds each of [secrets] in [bytes], in each form in which the app could write these bytes. */
+internal fun Bench.searchKnows(what: String, secrets: List<Secret>, bytes: ByteArray) {
+    val forms = mapOf(
+        "a file" to bytes, "text" to bytes.decodeToString().toByteArray(),
+        "the app's hex of 256 bytes" to ProtocolSniffer.hexPreview(bytes, 256).toByteArray(),
+    )
+    val missed = forms.flatMap { (form, written) -> (secrets.map { it.name } - found(written.inputStream(), secrets)).map { "$it as $form" } }
+    check("the search knows $what as a file, as text and as hex", missed.isEmpty(), missed)
 }
 
 /**

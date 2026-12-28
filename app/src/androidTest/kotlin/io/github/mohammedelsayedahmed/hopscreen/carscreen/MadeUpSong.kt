@@ -10,6 +10,8 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.AaProtobuf
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
 
 /** A song that nobody made. [metadata] and [status] are the two messages that Android Auto sends for it. */
 internal data class MadeUpSong(
@@ -35,7 +37,7 @@ internal data class MadeUpSong(
         val ARABIC = MadeUpSong("مراكب ورق وقت الضهر", "عدّادين الشبابيك", MadeUpCover.BLUE)
         val LONG = MadeUpSong(
             "A Very Long Song Title That Does Not Fit Into One Line Of The Card", "And An Artist With A Name That Is Much Too Long As Well",
-            MadeUpCover.BLUE, seconds = 3725, at = 3605,
+            MadeUpCover.TEAL, seconds = 3725, at = 3605,
         )
 
         /** Titles with two directions: "(Live)" and "?" must stand at the end of the title, on each page. */
@@ -59,12 +61,26 @@ internal class MadeUpCover(val ground: Int, private val water: Int, private val 
         paint.color = boat
         canvas.drawPath(Path().apply { moveTo(120f, 360f); lineTo(480f, 360f); lineTo(400f, 450f); lineTo(200f, 450f); close() }, paint)
         canvas.drawPath(Path().apply { moveTo(300f, 140f); lineTo(300f, 340f); lineTo(170f, 340f); close() }, paint)
-        ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        withMark(ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())
+    }
+
+    /** Puts [MARK] into the picture as a PNG comment, right after the header. No picture shows it. */
+    private fun withMark(png: ByteArray): ByteArray {
+        val chunk = "tEXtComment\u0000$MARK".toByteArray(Charsets.ISO_8859_1)
+        val crc = CRC32().apply { update(chunk) }.value.toInt()
+        val whole = ByteBuffer.allocate(chunk.size + 8).putInt(chunk.size - 4).put(chunk).putInt(crc).array()
+        return png.copyOf(HEADER) + whole + png.copyOfRange(HEADER, png.size)
     }
 
     companion object {
+        /** A text in each cover, so that a search finds a cover also when its other bytes are lost on their way through a text. */
+        const val MARK = "Tin-Harbour-Cover-Mark"
+
+        /** The PNG signature and the first chunk. */
+        private const val HEADER = 33
         val PLUM = MadeUpCover(Color.rgb(96, 40, 110), Color.rgb(52, 20, 66), Color.rgb(250, 232, 190), Color.rgb(240, 150, 60))
         val BLUE = MadeUpCover(Color.rgb(30, 90, 170), Color.rgb(16, 50, 110), Color.WHITE, Color.rgb(250, 210, 80))
+        val TEAL = MadeUpCover(Color.rgb(20, 120, 110), Color.rgb(10, 70, 66), Color.rgb(240, 244, 236), Color.rgb(250, 190, 90))
         val LIGHT = MadeUpCover(Color.rgb(250, 248, 240), Color.rgb(236, 240, 244), Color.rgb(222, 226, 232), Color.rgb(255, 250, 225))
         val DARK = MadeUpCover(Color.rgb(8, 8, 12), Color.rgb(4, 6, 16), Color.rgb(24, 28, 44), Color.rgb(30, 18, 18))
     }

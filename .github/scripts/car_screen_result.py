@@ -3,6 +3,7 @@
 `am instrument` ends with status 0 also after a crash, so its output decides. A run passes only when the program wrote
 its last line, `END sections=pages,touch passed=12 failed=0`, when the PASS and FAIL lines before it agree with these
 numbers, and when nothing failed. Everything else is a failure: a FAIL line, a crash, a hang, or no output at all.
+A WARN line fails nothing. It becomes a warning on the page of the run, so that a person sees it.
 
   python3 .github/scripts/car_screen_result.py CHECKS_LOG
 
@@ -39,6 +40,9 @@ def problems(text):
 def main(path):
     file = Path(path)
     text = file.read_text(encoding="utf-8", errors="replace") if file.exists() else ""
+    for line in text.splitlines():
+        if line.startswith("WARN "):
+            print("::warning title=Car screen::" + line.removeprefix("WARN ").replace("%", "%25"))
     found = problems(text)
     if found:
         print("\nThe car screen checks FAILED:")

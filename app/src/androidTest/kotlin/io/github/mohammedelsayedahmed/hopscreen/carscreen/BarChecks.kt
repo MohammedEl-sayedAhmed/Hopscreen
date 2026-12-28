@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaKeys
 import io.github.mohammedelsayedahmed.hopscreen.carui.BarButton
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
@@ -18,6 +19,7 @@ internal val barChecks = Section("bar") {
     nothingOfTheOtherBarShows(1024, 600, "medium")
     setting(AppSettings.KEY_UI_SIZE, null)
     buttons()
+    keysOfTheButtons()
     coverOnMusic()
     otherBar()
     rates()
@@ -127,6 +129,24 @@ private fun Bench.buttons() {
     check("no tap on the bar reaches Android Auto", rig.touches.isEmpty(), rig.touches)
     reaction(screen)
     rig.end()
+}
+
+/** The same buttons with a whole session: Android Auto gets the key of each page, and the one of the wheel's voice button. */
+private fun Bench.keysOfTheButtons() {
+    val screen = BarRig(this, 1760, 720, session = true)
+    screen.startVideo()
+    val auto = FakePhone(this)
+    auto.connect(screen.rig)
+    val pages = listOf(BarButton.MAPS, BarButton.MUSIC, BarButton.PHONE)
+    for (button in pages + BarButton.VOICE) {
+        val before = auto.keys().size
+        screen.tap(button)
+        waitUntil(5000) { auto.keys().size >= before + 2 }
+    }
+    val wanted = (pages.map { it.page!!.keycode } + AaKeys.KEYCODE_SEARCH).flatMap { listOf("$it down", "$it up") }
+    check("Android Auto gets the keys of Maps, Music, Phone and voice", auto.keys() == wanted, auto.keys())
+    auto.end()
+    screen.rig.end()
 }
 
 /** The time from a finger on Home to the first picture with the pressed button, and from its end to the picture of Home. */

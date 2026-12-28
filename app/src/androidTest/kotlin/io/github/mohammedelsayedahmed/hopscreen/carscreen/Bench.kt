@@ -10,7 +10,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 /** What a section works with: the phone, the car screens that it opens, the pictures and the report. */
 internal class Bench(val program: Instrumentation, private val report: Report) {
     val app: Context = program.targetContext.applicationContext
-    val phone = Phone(program, app)
+    val phone = Phone(program, app, ::say)
     val pictures = Pictures(app)
 
     /** The car's side reads its pictures on this thread. */

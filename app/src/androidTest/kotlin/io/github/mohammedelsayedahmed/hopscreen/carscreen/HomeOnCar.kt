@@ -31,6 +31,10 @@ internal val CarRig.door: HomeDoor
     get() = LivingCarScreen::class.java.getDeclaredField("door").apply { isAccessible = true }.get(display.living) as HomeDoor
 internal val CarRig.inFront: BarLook get() = door.bar
 
+/** True when Home drew once and is ready for the driver. */
+internal val CarRig.homeDrew
+    get() = LivingCarScreen::class.java.getDeclaredField("drawnHome").apply { isAccessible = true }.get(display.living) != null
+
 /** True when the car's picture has the clock card and the ground of Home, in the colours of [night]. */
 internal fun CarRig.homeShows(night: Boolean? = NightMode.night.value): Boolean {
     // The app makes its window a moment after the first page was asked for.

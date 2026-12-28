@@ -13,7 +13,10 @@ internal val songChecks = Section("song") {
     songStaysPrivate()
 }
 
-/** The songs for one look. Everywhere: one in the language of the page, and one that is too long. */
+/**
+ * The songs for one look. Everywhere: one in the language of the page, and one that is too long. Two songs in a row have
+ * different covers, so the cover of the song before does not pass for the new one.
+ */
 private fun songsFor(look: Look): Map<String, MadeUpSong> = buildMap {
     val english = MadeUpSong.ENGLISH
     val wide = look.width == 1760
@@ -118,7 +121,8 @@ private fun Bench.hiddenCard() {
 
 /**
  * The song comes through a whole session, with the app's most detailed log turned on. After that, neither the system log
- * nor a file of the app has its title, its artist, its album or its cover.
+ * nor a file of the app has its title, its artist, its album or its cover. The search finds a cover by its mark
+ * ([MadeUpCover.MARK]). It does not find Base64, a picture that was saved again, or the first 32 bytes alone.
  */
 private fun Bench.songStaysPrivate() {
     setting("debug_verbose_logging", true)
@@ -139,16 +143,12 @@ private fun Bench.songStaysPrivate() {
     auto.end()
     rig.end()
 
+    val cover = Secret("the cover", MadeUpCover.MARK)
     val secrets = songs.flatMap { song ->
-        val cover = song.cover!!.png
-        // Some bytes from the middle of the cover, without a line break.
-        val part = cover.asList().drop(cover.size / 2).windowed(16).first { 10 !in it.map(Byte::toInt) && 13 !in it.map(Byte::toInt) }
         // The start of a text is enough. The lines of the app can be cut.
-        listOf(
-            Secret("the title", song.title.take(12)), Secret("the artist", song.artist!!.take(12)),
-            Secret("the cover", part.toByteArray()),
-        )
-    } + Secret("the album", MadeUpSong.ALBUM.take(18))
+        listOf(Secret("the title", song.title.take(12)), Secret("the artist", song.artist!!.take(12)))
+    } + Secret("the album", MadeUpSong.ALBUM.take(18)) + cover
+    searchKnows("a cover", listOf(cover), songs.first().cover!!.png)
     // The name of the music app is not private: the app writes it into its own log, next to the state of the music.
     staysPrivate("the song", secrets, written = MadeUpSong.MUSIC_APP)
 }

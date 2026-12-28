@@ -134,11 +134,17 @@ private fun Bench.exitIcon() {
 /** As after a reconnect: Android Auto shows at once, and the driver never saw Home on this car screen. */
 private fun Bench.firstOpening() {
     val rig = rig(true)
+    // Every picture from the start counts, because Home would cover the video only for a moment.
+    rig.car.watch = { rig.homeShows() }
     rig.startVideo()
-    val hidden = waitUntil { !rig.homeShows() && rig.car.number != null }
-    check("Home does not cover the video while it draws for the first time", hidden != null)
+    val drew = waitUntil { rig.homeDrew }
+    val before = rig.car.pictures
+    waitUntil { rig.car.pictures > before + 10 }
+    val covered = rig.car.watched
+    check("Home does not cover the video while it draws for the first time", drew != null && covered == 0, "Home shows in $covered of ${rig.car.pictures} pictures")
     rig.openHome()
-    check("Home opens for the first time", rig.homeShows())
+    check("Home opens for the first time, and the same search finds it", waitUntil(5000) { rig.car.watched > covered } != null)
+    rig.car.watch = null
     rig.end()
 }
 
@@ -262,7 +268,6 @@ private fun Bench.nextMinute() {
     waitUntil(40_000) { rig.car.pictures > seen }
     val late = System.currentTimeMillis() - Phone.FULL_MINUTE
     val after = rig.car.still()
-    pictures.save("home-next-minute", after)
     val changed = changedBox(before, after)
     check(
         "the clock changes with the next minute, and nothing else does",

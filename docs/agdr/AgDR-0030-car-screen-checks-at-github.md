@@ -93,7 +93,9 @@
   | The program ends too early, with no error | "The program did not reach its end" |
   | The emulator does not start | "The emulator did not start in 60 s" (300 s in a normal run) |
 
-- [A run where the app wrote the song into its logs on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52378772983): the section `song` found the title, the artist and the album in the app's log and in the system log. The other four groups passed.
+- [A run with two faults on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52389396105), on a branch that is removed again. The other three groups passed.
+  - The app wrote each message with a song into its logs, as text. The section `song` found the title, the artist, the album and the cover in the app's log and in the system log.
+  - Home covered the video while it drew for the first time. The section `home` saw it in 1 of 13 pictures.
 
 GitHub deletes the logs of a run after some time.
 

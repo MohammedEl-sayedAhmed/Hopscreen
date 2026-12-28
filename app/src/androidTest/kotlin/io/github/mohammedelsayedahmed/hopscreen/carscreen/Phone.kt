@@ -19,7 +19,7 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity
 import java.io.InputStream
 
 /** The settings of the phone that the checks change. */
-internal class Phone(private val program: Instrumentation, private val app: Context) {
+internal class Phone(private val program: Instrumentation, private val app: Context, private val say: (String) -> Unit) {
     val hasAppLanguages = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     private var languageChanged = false
     private var front: Activity? = null
@@ -105,7 +105,8 @@ internal class Phone(private val program: Instrumentation, private val app: Cont
             program.runOnMainSync { page.finish() }
             // The page was wide. Android is busy until the phone has turned back.
             val screen = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-            waitUntil(10_000) { page.isDestroyed && screen.rotation == Surface.ROTATION_0 }
+            val turned = waitUntil(10_000) { page.isDestroyed && screen.rotation == Surface.ROTATION_0 }
+            if (turned == null) say("INFO the phone did not turn back in 10 s")
             SystemClock.sleep(2000)
         }
         front = null

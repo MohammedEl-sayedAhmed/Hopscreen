@@ -289,13 +289,12 @@ private fun Bench.callerStaysPrivate() {
     auto.end()
     rig.end()
 
-    val secrets = callers.flatMap { (name, number) ->
-        // The start of a name is enough. The lines of the app can be cut.
-        listOf(
-            Secret("the name", name.take(12)), Secret("the number", number.drop(4)),
-            Secret("the number without spaces", number.drop(4).replace(" ", "")),
-        )
+    // The start of a name is enough. The lines of the app can be cut.
+    val asSent = callers.map { (name, number) -> listOf(Secret("the name", name.take(12)), Secret("the number", number.drop(4))) }
+    for ((caller, parts) in callers zip asSent) {
+        searchKnows("a caller", parts, MadeUpCall.status(MadeUpCall(State.RINGING, caller.first, caller.second)))
     }
+    val secrets = asSent.flatten() + callers.map { (_, number) -> Secret("the number without spaces", number.drop(4).replace(" ", "")) }
     // The state of a call is not private: the app writes it into its own log.
     staysPrivate("the caller", secrets, written = "call status: INCOMING")
 }
