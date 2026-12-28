@@ -269,7 +269,8 @@ object AaServiceDiscovery {
      *
      * `width_margin` and `height_margin` are total pixels, not pixels per side. A drive proved it for the
      * height: with height_margin 295 on 1920x1080, a 1760x720 car screen showed 1920x785 with no bars.
-     * The width works the same way in the message, but no drive has used a width margin yet.
+     * The width works the same way: with margins of 160 and 360, Android Auto 18.1 drew exactly 1760x720 in
+     * the middle of the video (a test phone with Google's desktop head unit).
      * Android Auto centers the visible area, so half of a margin is on each side. The margins are even for that.
      */
     fun autoMargin(resolution: AaResolution, carWidth: Int, carHeight: Int): Pair<Int, Int> {

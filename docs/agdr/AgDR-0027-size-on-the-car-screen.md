@@ -29,7 +29,7 @@
 
 | Option | For | Against |
 |--------|-----|---------|
-| **The car screen's own size when it fits inside the video, else its shape** | One video pixel is one screen pixel, so text is sharp. | Uses a width margin, which no drive has tested yet. |
+| **The car screen's own size when it fits inside the video, else its shape** | One video pixel is one screen pixel, so text is sharp. | Uses a width margin. A test phone accepts it, but no drive has used one yet. |
 | The shape only, as before | One axis is tested in a car. | The picture is scaled on each screen that is not 1920 or 1280 px wide. |
 
 ### How the driver chooses
@@ -76,7 +76,9 @@ One dp is meant to be about 1/160 inch. The car does not report a physical size.
 - "Picture quality" 1080p adds no sharpness on a screen that fits inside 720p, because the visible part is the same.
 - CarbitLink rounds the picture down to a multiple of 16. A screen of 600 lines gets 592, so its picture is still scaled a little (0.987).
 - With Large, a screen of 1920x1080 gets 800 dp of width, and a 4:3 screen gets 600 dp. We do not know if Android Auto changes the density there.
-- Unit tests cover the numbers and the touch positions. Only a drive can show that the width margin works and that the size looks right.
+- Unit tests cover the numbers and the touch positions.
+- On 2026-12-28, Android Auto 18.1 on a test phone got a 1920x1080 video with these two margins from Google's desktop head unit. It drew exactly 1760x720, in the middle of the video. So both margins are total pixels.
+- Only a drive can show that the size looks right.
 
 ## Artifacts
 
