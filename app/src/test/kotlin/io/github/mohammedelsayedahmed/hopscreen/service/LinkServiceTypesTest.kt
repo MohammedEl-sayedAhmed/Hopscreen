@@ -32,7 +32,7 @@ class LinkServiceTypesTest {
 
     private fun start(ask: LinkServiceTypes.Ask, android: Android) = LinkServiceTypes.start(LinkServiceTypes.plan(ask), call = android.start)
 
-    // --- A driver who does not use "Send location to the car": the calls of before #267 ---
+    // --- A driver who uses neither "Send location to the car" nor "New car screen": the calls of before #267 ---
 
     @Test
     fun `without the location, the calls are the two of before`() {
@@ -83,7 +83,7 @@ class LinkServiceTypesTest {
         }
     }
 
-    // --- A driver who uses it, with the location permission ---
+    // --- A driver who uses one of the two, with the location permission ---
 
     @Test
     fun `with the location, all types first, then without the location, then the car link alone`() {
@@ -159,15 +159,17 @@ class LinkServiceTypesTest {
     // --- Who needs the location type ---
 
     @Test
-    fun `the location is asked only with the setting and the permission`() {
-        assertFalse(LinkServiceTypes.wantsLocation(precise = true, rough = true, sendToCar = false))
-        assertFalse(LinkServiceTypes.wantsLocation(precise = false, rough = false, sendToCar = true))
-        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = true, sendToCar = true))
+    fun `the location is asked only with the permission and one of the two settings`() {
+        assertFalse(LinkServiceTypes.wantsLocation(precise = true, rough = true, sendToCar = false, newCarScreen = false))
+        assertFalse(LinkServiceTypes.wantsLocation(precise = false, rough = false, sendToCar = true, newCarScreen = true))
+        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = true, sendToCar = true, newCarScreen = false))
+        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = true, sendToCar = false, newCarScreen = true))
     }
 
     @Test
-    fun `a rough location is enough for the car`() {
-        assertTrue(LinkServiceTypes.wantsLocation(precise = false, rough = true, sendToCar = true))
+    fun `a rough location is enough for the car, and not for the speed`() {
+        assertTrue(LinkServiceTypes.wantsLocation(precise = false, rough = true, sendToCar = true, newCarScreen = false))
+        assertFalse(LinkServiceTypes.wantsLocation(precise = false, rough = true, sendToCar = false, newCarScreen = true))
     }
 
     @Test
