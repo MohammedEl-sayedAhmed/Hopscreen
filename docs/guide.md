@@ -287,7 +287,7 @@ The settings in **Advanced**:
 
 | Screen | Setting | What it does |
 |--------|---------|--------------|
-| **Car picture** | **Size on the car screen** | **Small**, **Medium**, **Large** or **Number**. It sets how large Android Auto draws text, buttons and cards. **Small** leaves more room for the map. With **Number** you type the DPI: a higher number draws everything larger. |
+| **Car picture** | **Size on the car screen** | **Small**, **Medium**, **Large** or **Number**. It sets how large Android Auto draws text, buttons and cards. **Small** is the setting at first and leaves the most room for the map. Choose **Medium** or **Large** when the text is too small. With **Number** you type the DPI: a higher number draws everything larger. |
 | | **Picture quality** | **Auto**, **720p** or **1080p**. Auto uses 1080p on wide car screens and 720p on small ones. |
 | | **Fit to screen** | **Best fit** draws to the shape of the car screen. **Whole picture** shows everything, with black bars. **Fill the screen** cuts off the edges. |
 | | **Car screen shape** | **Auto**, **Wide** or **Tall**. Change it only if it is wrong. |
@@ -339,10 +339,12 @@ Tap **Open Android Auto** on the car screen.
 2. Open Android Auto on the phone.
 3. Tap **⋮**, then **Start head unit server**.
 
-### Everything on the car screen is too large
+### Everything on the car screen is too small or too large
 
-1. Open **Settings**, then **Advanced**, then **Car picture**.
-2. Under **Size on the car screen**, choose **Small**.
+Open **Settings**, then **Advanced**, then **Car picture**, and look at **Size on the car screen**.
+
+- **Too small:** choose **Medium** or **Large**.
+- **Too large:** choose **Small**.
 
 ### You plugged in while the phone was locked
 

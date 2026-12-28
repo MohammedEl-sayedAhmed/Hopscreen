@@ -25,7 +25,7 @@ object AppSettings {
     private const val DEFAULT_BITRATE_KBPS = 6000
     private const val DEFAULT_DPI_AUTO = true
     private const val DEFAULT_DPI_MANUAL = 160
-    private const val DEFAULT_UI_SIZE = "medium"
+    private const val DEFAULT_UI_SIZE = "small"
     private const val DEFAULT_AUTO_CROP = true
     private const val DEFAULT_PICTURE_SIZE = "auto"
     private const val DEFAULT_FILL_MODE = "fit"
@@ -140,14 +140,15 @@ object AppSettings {
     /**
      * How large Android Auto draws (AgDR-0027). [dpiAt720] is the density for a visible short side of
      * 720 px. dp = px * 160 / density, so the short side gets about 650, 541 or 450 dp. Large must not go
-     * below 450 dp: under that, Android Auto can change the density by itself.
+     * below 450 dp: under that, Android Auto can change the density by itself. SMALL is the default.
+     * MEDIUM is the look from before the sizes on 1280x720 and 1920x1080 screens.
      */
     enum class UiSize(val stored: String, val dpiAt720: Int) { SMALL("small", 177), MEDIUM("medium", 213), LARGE("large", 256) }
 
     /** The chosen size. It applies only while [videoDpiAuto] is true. */
     fun uiSize(context: Context): UiSize {
         val stored = prefs(context).getString(KEY_UI_SIZE, DEFAULT_UI_SIZE)
-        return UiSize.values().firstOrNull { it.stored == stored } ?: UiSize.MEDIUM
+        return UiSize.values().firstOrNull { it.stored == stored } ?: UiSize.SMALL
     }
 
     /** The size in effect, for the log: small, medium, large, or number for a typed number. */

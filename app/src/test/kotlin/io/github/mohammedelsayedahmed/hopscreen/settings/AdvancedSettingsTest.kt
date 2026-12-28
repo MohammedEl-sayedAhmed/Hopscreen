@@ -141,9 +141,9 @@ class AdvancedSettingsTest {
     }
 
     @Test
-    fun `the size is medium until another one is chosen, and an unknown value reads as medium`() {
-        assertEquals(UiSize.MEDIUM, AppSettings.uiSize(FakeSharedPreferences().context()))
-        assertEquals(UiSize.MEDIUM, AppSettings.uiSize(FakeSharedPreferences(mapOf("aa_ui_size" to "huge")).context()))
+    fun `the size is small until another one is chosen, and an unknown value reads as small`() {
+        assertEquals(UiSize.SMALL, AppSettings.uiSize(FakeSharedPreferences().context()))
+        assertEquals(UiSize.SMALL, AppSettings.uiSize(FakeSharedPreferences(mapOf("aa_ui_size" to "huge")).context()))
         assertEquals(listOf("small", "medium", "large"), UiSize.values().map { it.stored })
         for (size in UiSize.values()) {
             assertEquals(size, AppSettings.uiSize(FakeSharedPreferences(mapOf("aa_ui_size" to size.stored)).context()))
@@ -156,9 +156,9 @@ class AdvancedSettingsTest {
         val context = prefs.context()
         assertEquals(200, AppSettings.videoDpi(context, 1760, 720))
         assertEquals("number", AppSettings.sizeName(context))
-        AppSettings.setUiSize(context, UiSize.SMALL)
-        assertEquals(177, AppSettings.videoDpi(context, 1760, 720))
-        assertEquals("small", AppSettings.sizeName(context))
+        AppSettings.setUiSize(context, UiSize.MEDIUM)
+        assertEquals(213, AppSettings.videoDpi(context, 1760, 720))
+        assertEquals("medium", AppSettings.sizeName(context))
         assertEquals("200", prefs.getString("video_dpi_manual", null))
     }
 

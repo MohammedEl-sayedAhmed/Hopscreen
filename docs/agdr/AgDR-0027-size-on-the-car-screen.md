@@ -21,7 +21,7 @@
 
 | Option | For | Against |
 |--------|-----|---------|
-| **The short side of the visible part** | The size in dp is the same on every screen shape. 16:9 screens keep today's size. | Wide screens change their look after the update. |
+| **The short side of the visible part** | The size in dp is the same on every screen shape. Medium keeps the old size on 16:9 screens. | Wide screens change their look after the update. |
 | The short side of the whole video, as before | No change. | The more a screen is cropped, the larger everything gets. |
 | A fixed width of 1280 dp | Every wide screen gets the extra-wide layout. | A tall or 16:9 screen would get very small text. |
 
@@ -39,28 +39,39 @@
 | **Small, Medium, Large, and Number for a DPI** | Simple words. The number stays for exact control. | One more stored key. |
 | Auto and a DPI number, as before | No new key. | A driver must know what DPI means. |
 
+### Which size is the default
+
+One dp is meant to be about 1/160 inch. The car does not report a physical size. So the last column is an **estimate** for the owner's 1760x720 screen, with a diagonal of about 12 inches (about 158 pixels per inch).
+
+| Option | For | Against | One dp, estimated |
+|--------|-----|---------|-------------------|
+| **Small** | Closest to the meant size. The most room for the map. 1591 x 651 dp is well inside the extra-wide layout. | Drivers with a 16:9 screen see a new look. Text can be too small on a small screen. | 1/143 inch, about 12% over |
+| Medium | 16:9 screens keep the old look. 1322 x 541 dp is just inside the extra-wide layout. | Everything is larger than meant. | 1/119 inch, about 34% over |
+
 ## Decision
 
 1. The density comes from the short side of the visible part. The sizes are set at a short side of 720 px, and the density is rounded down:
 
    | Size | Density at 720 px | Short side in dp | 1760x720 in dp |
    |------|-------------------|------------------|----------------|
-   | Small | 177 | about 650 | 1591 x 651 |
-   | Medium (default) | 213 | about 541 | 1322 x 541 |
+   | Small (default) | 177 | about 650 | 1591 x 651 |
+   | Medium | 213 | about 541 | 1322 x 541 |
    | Large | 256 | 450 | 1100 x 450 |
 
-2. Large stops at 450 dp, because of the reported change of density below it.
-3. The density stays from 80 to 640, the range of a typed number. The old range of 120 to 320 is too low for Large on 1080 lines (384), and too high for a very small screen.
-4. When the car screen fits inside the video, the margins leave exactly its size: 1760x720 gets a width margin of 160 and a height margin of 360. When it does not fit, only the shape is matched, as before.
-5. The margins are total pixels of both sides, and they are even numbers. A drive proved "total" for the height.
-6. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it. A car profile from before this key loads as medium.
-7. "Whole picture" and "Fill the screen" send no margin, so their visible part is the whole video. Medium changes nothing there.
-8. The preview on the phone sends no margin, because it shows and touches the whole video.
+2. Small is the default for every car: new installs, updates and car profiles from before this setting. The owner chose it on 2026-12-28 after a comparison of the sizes.
+3. Large stops at 450 dp, because of the reported change of density below it.
+4. The density stays from 80 to 640, the range of a typed number. The old range of 120 to 320 is too low for Large on 1080 lines (384), and too high for a very small screen.
+5. When the car screen fits inside the video, the margins leave exactly its size: 1760x720 gets a width margin of 160 and a height margin of 360. When it does not fit, only the shape is matched, as before.
+6. The margins are total pixels of both sides, and they are even numbers. A drive proved "total" for the height.
+7. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it.
+8. "Whole picture" and "Fill the screen" send no margin, so their visible part is the whole video. Medium keeps the old look there.
+9. The preview on the phone sends no margin, because it shows and touches the whole video.
 
 ## Consequences
 
-- Wide screens show smaller text and more map after the update. Large brings back part of the old size: 450 dp, against 394 dp before.
-- 1280x720 and 1920x1080 screens keep the same picture with Medium.
+- After the update, the look changes for every driver who never touched the setting: smaller text and more map.
+- To go back, choose Medium. On 1280x720 and 1920x1080 screens, Medium is exactly the old look. On wide screens, Large is the closest to it: 450 dp, against 394 dp before on 1760x720.
+- A driver who typed a number sees no change in the density.
 - A 1024x600 screen now gets its own pixels, not a 720p picture that is scaled down.
 - "Picture quality" 1080p adds no sharpness on a screen that fits inside 720p, because the visible part is the same.
 - CarbitLink rounds the picture down to a multiple of 16. A screen of 600 lines gets 592, so its picture is still scaled a little (0.987).

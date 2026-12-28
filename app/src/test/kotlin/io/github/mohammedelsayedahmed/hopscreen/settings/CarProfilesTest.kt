@@ -103,13 +103,13 @@ class CarProfilesTest {
     }
 
     @Test
-    fun `a profile from before the sizes loads as medium, a newer one brings its own size`() {
+    fun `a profile from before the sizes loads as small, a newer one brings its own size`() {
         val prefs = FakeSharedPreferences(mapOf("aa_ui_size" to "large"))
         fun load(profile: Map<String, Any>) = prefs.edit().also { CarProfiles.restoreValues(profile, it) }.apply()
         load(mapOf("video_dpi_auto" to true))
-        assertEquals("medium", prefs.getString("aa_ui_size", null))
-        load(mapOf("video_dpi_auto" to true, "aa_ui_size" to "small"))
         assertEquals("small", prefs.getString("aa_ui_size", null))
+        load(mapOf("video_dpi_auto" to true, "aa_ui_size" to "medium"))
+        assertEquals("medium", prefs.getString("aa_ui_size", null))
     }
 
     @Test

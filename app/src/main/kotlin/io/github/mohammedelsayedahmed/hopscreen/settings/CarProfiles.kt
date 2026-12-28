@@ -68,7 +68,7 @@ object CarProfiles {
 
     /**
      * Writes the values that [snapshot] holds. A key missing from it (a profile from an older version) is left
-     * as it is. Only the size differs: a profile from before that key was saved with today's medium, so it loads as medium.
+     * as it is. Only the size differs: a profile from before that key loads with the default size.
      */
     internal fun restoreValues(snapshot: Map<String, Any>, editor: SharedPreferences.Editor) {
         for (key in PROFILE_KEYS) {
@@ -78,7 +78,7 @@ object CarProfiles {
             }
         }
         if (snapshot.isNotEmpty() && AppSettings.KEY_UI_SIZE !in snapshot) {
-            editor.putString(AppSettings.KEY_UI_SIZE, AppSettings.UiSize.MEDIUM.stored)
+            editor.putString(AppSettings.KEY_UI_SIZE, AppSettings.PROFILE_DEFAULTS.getValue(AppSettings.KEY_UI_SIZE).toString())
         }
     }
 

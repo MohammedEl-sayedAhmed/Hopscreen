@@ -16,6 +16,7 @@ import org.mockito.Mockito
 /** What Android Auto is asked for on each kind of car screen (#234): the visible pixels, the density and the size in dp. */
 class AaSizeOnCarTest {
 
+    private val MEDIUM = "aa_ui_size" to "medium"
     private val saved = Triple(CarScreenInfo.width, CarScreenInfo.height, CarScreenInfo.isPortrait)
 
     @Before fun noCar() = car(0, 0, null)
@@ -48,18 +49,18 @@ class AaSizeOnCarTest {
 
     @Test
     fun `medium on each car screen`() {
-        assertEquals("1920x1080 1760x720 213 1322x541", describe(config(1760, 720)))
-        assertEquals("1920x1080 1920x720 213 1442x541", describe(config(1920, 720)))
-        assertEquals("1280x720 1024x600 177 926x542", describe(config(1024, 600)))
+        assertEquals("1920x1080 1760x720 213 1322x541", describe(config(1760, 720, MEDIUM)))
+        assertEquals("1920x1080 1920x720 213 1442x541", describe(config(1920, 720, MEDIUM)))
+        assertEquals("1280x720 1024x600 177 926x542", describe(config(1024, 600, MEDIUM)))
         // Wider than the video: only the shape is matched, and the picture is scaled up.
-        assertEquals("1920x1080 1920x540 159 1932x543", describe(config(2560, 720)))
-        assertEquals("1080x1920 1080x1920 319 542x963", describe(config(1080, 1920)))
+        assertEquals("1920x1080 1920x540 159 1932x543", describe(config(2560, 720, MEDIUM)))
+        assertEquals("1080x1920 1080x1920 319 542x963", describe(config(1080, 1920, MEDIUM)))
     }
 
     @Test
     fun `medium changes nothing on 16 to 9 screens and with no car`() {
         for ((width, height, density) in listOf(Triple(1280, 720, 213), Triple(1920, 1080, 319), Triple(0, 0, 213))) {
-            val c = config(width, height)
+            val c = config(width, height, MEDIUM)
             assertEquals("margins of ${width}x$height", 0 to 0, c.widthMargin to c.heightMargin)
             assertEquals("density of ${width}x$height", density, c.density)
         }
@@ -72,8 +73,19 @@ class AaSizeOnCarTest {
     }
 
     @Test
-    fun `small and large on a wide screen`() {
-        assertEquals("1920x1080 1760x720 177 1591x651", describe(config(1760, 720, "aa_ui_size" to "small")))
+    fun `small is the default on every car screen`() {
+        assertEquals("1920x1080 1760x720 177 1591x651", describe(config(1760, 720)))
+        assertEquals("1920x1080 1920x720 177 1736x651", describe(config(1920, 720)))
+        assertEquals("1280x720 1280x720 177 1157x651", describe(config(1280, 720)))
+        assertEquals("1920x1080 1920x1080 265 1159x652", describe(config(1920, 1080)))
+        assertEquals("1080x1920 1080x1920 265 652x1159", describe(config(1080, 1920)))
+        for ((width, height) in listOf(1760 to 720, 1024 to 600, 2560 to 720, 0 to 0)) {
+            assertEquals(config(width, height, "aa_ui_size" to "small"), config(width, height))
+        }
+    }
+
+    @Test
+    fun `large on a wide screen`() {
         assertEquals("1920x1080 1760x720 256 1100x450", describe(config(1760, 720, "aa_ui_size" to "large")))
         assertEquals("1920x1080 1920x1080 384 800x450", describe(config(1920, 1080, "aa_ui_size" to "large")))
     }
@@ -98,8 +110,8 @@ class AaSizeOnCarTest {
     @Test
     fun `without a crop Android Auto draws in the whole video, so its size stays as before`() {
         // Whole picture and Fill send no margin.
-        assertEquals("1920x1080 1920x1080 319 963x542", describe(config(1760, 720, "aa_auto_crop" to false)))
-        assertEquals("1920x1080 1920x1080 319 963x542", describe(config(1760, 720, "aa_fill_mode" to "fill")))
+        assertEquals("1920x1080 1920x1080 319 963x542", describe(config(1760, 720, MEDIUM, "aa_auto_crop" to false)))
+        assertEquals("1920x1080 1920x1080 319 963x542", describe(config(1760, 720, MEDIUM, "aa_fill_mode" to "fill")))
     }
 
     @Test
