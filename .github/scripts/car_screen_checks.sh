@@ -5,7 +5,8 @@
 #
 #   .github/scripts/car_screen_checks.sh OUT_DIR [SECTIONS]
 #
-# SECTIONS is a list such as "pages,touch"; without it, all sections run. SERIAL names the emulator (emulator-5554).
+# SECTIONS is a list such as "pages,touch". "except:pages,touch" runs all the others. Without it, all sections run.
+# SERIAL names the emulator (emulator-5554).
 # Build both APKs first: ./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
 #
 # The checks change the clock and the language of the device and remove Hopscreen from it. So the script works only on
@@ -24,7 +25,7 @@ apks=$here/../../app/build/outputs/apk
 stop() { echo "FAIL $1"; exit 1; }
 
 [[ $serial =~ ^emulator-[0-9]+$ ]] || { echo "\"$serial\" is not an emulator. These checks never run on a phone."; exit 2; }
-[[ $sections =~ ^[a-z,]*$ ]] || { echo "\"$sections\" is not a list of sections."; exit 2; }
+[[ $sections =~ ^(except:)?[a-z,]*$ ]] || { echo "\"$sections\" is not a list of sections."; exit 2; }
 mkdir -p "$out"
 rm -rf "$out/checks.log" "$out/logcat.txt" "$out/car-screen"
 
@@ -59,7 +60,11 @@ device logcat -G 16M
 device logcat -c
 
 arguments=(-w)
-[ -z "$sections" ] || arguments+=(-e only "$sections")
+case $sections in
+  "") ;;
+  except:*) arguments+=(-e except "${sections#except:}") ;;
+  *) arguments+=(-e only "$sections") ;;
+esac
 status=0
 timeout "$run_seconds" adb -s "$serial" shell am instrument "${arguments[@]}" \
   "$app.test/$app.carscreen.CarScreenChecks" 2>&1 | tee "$out/checks.log" || status=$?

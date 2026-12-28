@@ -12,6 +12,9 @@
 //
 //  2. Add homeChecks to SECTIONS below. The name of a section has only small letters.
 //
+// At GitHub, the sections run in two groups at the same time. A new section runs in the group "rest" by itself.
+// car-screen.yml has the list of the other group, for when one group takes too long.
+//
 // The block runs with a Bench (Bench.kt): rig(), phone, pictures, say() and check(). Only made-up songs, names and times
 // go into a picture, because everybody can download it. The machine is slow and its speed changes, so wait with
 // waitUntil() and not with a fixed time, and give each measured time a wide limit.
@@ -38,23 +41,28 @@ private val SECTIONS = listOf(
  * The check program of the car screen (AgDR-0030). It runs inside the app on an emulator, takes the place of the car
  * and of Android Auto, and looks at the pictures that the car would get.
  *
- * `-e only pages,touch` runs only these sections. The last line starts with END. Without it, the program did not
- * reach its end: `.github/scripts/car_screen_result.py` then fails the run.
+ * `-e only pages,touch` runs only these sections, and `-e except pages,touch` runs all the others. The last
+ * line starts with END. Without it, the program did not reach its end: `.github/scripts/car_screen_result.py` then
+ * fails the run.
  */
 class CarScreenChecks : Instrumentation() {
-    private var only: List<String>? = null
+    private var only: List<String> = emptyList()
+    private var except: List<String> = emptyList()
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
-        only = arguments?.getString("only")?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+        only = names(arguments, "only")
+        except = names(arguments, "except")
         start()
     }
+
+    private fun names(arguments: Bundle?, key: String) = arguments?.getString(key).orEmpty().split(",").filter { it.isNotBlank() }
 
     override fun onStart() {
         val report = Report(this)
         val bench = Bench(this, report)
-        val chosen = SECTIONS.filter { only?.contains(it.name) ?: true }
-        for (name in only.orEmpty() - SECTIONS.map { it.name }.toSet()) report.check("there is a section \"$name\"", false)
+        val chosen = SECTIONS.filter { (only.isEmpty() || it.name in only) && it.name !in except }
+        for (name in only + except - SECTIONS.map { it.name }.toSet()) report.check("there is a section \"$name\"", false)
         bench.pictures.clear()
         for (section in chosen) {
             report.say("== ${section.name}")

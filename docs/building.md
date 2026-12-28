@@ -38,7 +38,9 @@ The check program in `app/src/androidTest/` runs inside the app on an Android em
 
 **At GitHub.** The check "Car screen" starts by itself on a pull request that changes the car screen. To start it by hand, open Actions, then "Car screen", then "Run workflow". The button is there when the workflow is on `main`. You can name some sections only, such as `pages,touch`.
 
-The result is at the bottom of the run's page, in the download `car-screen`. GitHub keeps it for 14 days:
+The checks run in two groups at the same time: `pages` and `rest`. The check "Car screen" is green only when both passed. A run with named sections uses one machine, and its group is called `chosen`.
+
+The results are at the bottom of the run's page, one download for each group, such as `car-screen-pages`. GitHub keeps them for 14 days:
 
 - `checks.log`: one line for each check, with PASS or FAIL.
 - `car-screen/all-1760x720.png` and the others: all pictures of one screen size on one sheet. The folders next to them have the pictures in full size.
@@ -54,10 +56,11 @@ emulator -avd car-screen -port 5554 -no-window -no-audio -no-snapshot -gpu swift
 ./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
 .github/scripts/car_screen_checks.sh /tmp/car-screen              # all sections
 .github/scripts/car_screen_checks.sh /tmp/car-screen pages,touch  # some of them
+.github/scripts/car_screen_checks.sh /tmp/car-screen except:rate  # all but these
 adb -s emulator-5554 emu kill
 ```
 
-**A new section.** The comment at the top of `CarScreenChecks.kt` says how to add one.
+**A new section.** The comment at the top of `CarScreenChecks.kt` says how to add one. At GitHub, it runs in the group `rest` by itself.
 
 ## Flavors
 

@@ -90,7 +90,10 @@ class ScriptTest(unittest.TestCase):
             self.assertIn("is not an emulator", result.stdout)
 
     def test_it_takes_only_section_names(self):
-        self.assertEqual(self.run_script("pages; id").returncode, 2)
+        for sections in ("pages; id", "only:pages", "except:pages except:touch"):
+            self.assertEqual(self.run_script(sections).returncode, 2, sections)
+        for sections in ("pages,touch", "except:pages,touch", ""):
+            self.assertEqual(self.run_script(sections, BOOT_SECONDS="0").returncode, 1, sections)
 
     def test_an_emulator_that_does_not_start_fails(self):
         result = self.run_script(BOOT_SECONDS="0")

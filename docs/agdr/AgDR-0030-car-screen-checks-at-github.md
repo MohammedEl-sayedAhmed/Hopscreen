@@ -44,31 +44,41 @@
 | Android 16 with Google's apps | Closer to a phone. | 1.9 GB, and the apps work in the background after each start. |
 | Android 10 as a second one | The oldest version that the app supports. #241 had a fault only there. | Twice the machines. It can come later. |
 
+### How the sections share the machines
+
+| Option | For | Against |
+|--------|-----|---------|
+| One machine for all | Simple. | One run took up to 9 min 33 s of its 12 minutes, and each step of #240 brings new sections. |
+| **Two groups at the same time: a named list, and "all the others"** | About half the time. A new section always runs, because it is in "all the others" until somebody moves it. | Two emulators to start. |
+| A named list for each group | Easy to read. | A section that is in no list never runs, and nobody sees it. |
+
 ## Decision
 
 1. The check program is in `app/src/androidTest/`. It uses only `android.app.Instrumentation`, no test library. Each section is one file and one line in `CarScreenChecks.kt`.
-2. The workflow `car-screen.yml` has two jobs. The first one builds both APKs like Android CI does. The second one runs the emulator in a container, and it has no Gradle.
+2. The workflow `car-screen.yml` builds both APKs once, like Android CI does. The emulator jobs get them, run in a container, and have no Gradle. The last job, "Car screen", gives the pull request one answer: it is green only when every group passed.
 3. **The container** is `eclipse-temurin:17-jdk-noble` with a fixed digest. It gets `/dev/kvm` and nothing more: no `--privileged`, no added capability. **The user inside the container is root, and Docker gives it a device that the runner's normal user may not open.** GitHub deletes the machine after the job.
-4. The second job has no `harden-runner`, because that action does not support container jobs. The job has `contents: read`, no secret and no saved token. The first job keeps `harden-runner`.
+4. The emulator jobs have no `harden-runner`, because that action does not support container jobs. They have `contents: read`, no secret and no saved token. The build job has `harden-runner`. The last job runs one line of our own, has no rights and downloads nothing.
 5. **A green check means that the program reached its end and that nothing failed.** `am instrument` ends with status 0 also after a crash. So the program writes a last line with its numbers of PASS and FAIL, and `car_screen_result.py` compares them with the lines in the output. No last line, other numbers, no PASS or one FAIL: the job fails.
 6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
 7. The pictures stay for 14 days as a download, with one sheet for each screen size. Everybody can download them, so they hold only made-up data.
 8. The check is not required. A pull request that does not touch the car screen does not start it, and a required check that never starts would block the merge.
-9. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
+9. **Two groups.** `pages` runs pages, cover, language and touch. `rest` runs every section that is not in the list of `pages`: today encoder and rate. One red group does not stop the other one. A run by hand with named sections uses one machine.
+10. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
 
 ## Consequences
 
-- The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the second job with its hand-over of the APKs. The first run took 9 min 41 s in total. The emulator was ready after 40 s, and the checks took about 6 minutes.
-- Both jobs together stop after 20 minutes. Each new section uses a part of that.
+- The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the hand-over of the APKs. The groups start at the same time, so they do not add up.
+- On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. In two groups, that is about 190 s for `pages` and 155 s for `rest`.
+- A run stops after 20 minutes: 8 for the build, 11 for the groups and 1 for the last job. When `rest` gets too long, move sections to the list `PAGES_GROUP` in the workflow, or add a third group.
 - The emulator reaches about 16 pictures per second, not 30. So a limit for a time or a rate must be wide. The rate check fails only below 70 % of the old car screen. A smaller loss shows only on a phone.
 - Google's tools (`cmdline-tools`) have a fixed version and a checksum. The emulator and the Android image are always the newest ones, because `sdkmanager` offers no older ones. An update there can break the check with no change in our code.
 - Dependabot keeps the actions current. The digest of the container and the version of `cmdline-tools` need an update by hand.
-- Without `harden-runner`, nobody records which servers the second job talks to. It gets no secret that it could lose.
+- Without `harden-runner`, nobody records which servers the emulator jobs talk to. They get no secret that they could lose.
 - A car, a real phone, Android Auto itself, the real decoder and Android 10 to 15 are not covered. `docs/building.md` says how to run the checks on a computer, also with another Android image.
 
 ## Evidence
 
-- [The first full run](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52346220515): 71 checks passed in all six sections.
+- [The first full run](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52346220515): 71 checks passed in all six sections, on one machine.
 - [A run that was broken on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52348186231), with one job for each case. Every job failed, for the right reason:
 
   | What was broken | What the job said |

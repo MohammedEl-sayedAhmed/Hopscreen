@@ -1,7 +1,7 @@
 name: Car screen
 # Checks the new car screen on an Android emulator (AgDR-0030): a program takes the place of the car, opens each page,
 # sends touches, and looks at the pictures that the car would get. The pictures are a download of the run
-# ("car-screen"), with one contact sheet for each screen size. docs/building.md says how to run the checks.
+# ("car-screen-<group>"), with one contact sheet for each screen size. docs/building.md says how to run the checks.
 #
 # This is not a required check: it runs only for changes that can change the car screen, and a pull request without
 # such a change must not wait for it.
@@ -47,7 +47,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -86,11 +86,17 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  car-screen:
-    name: Car screen
+  # The sections run in two groups at the same time, each on its own machine.
+  checks:
+    name: Car screen checks (${{ matrix.group }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 11
+    strategy:
+      fail-fast: false
+      matrix:
+        # A run by hand that names its sections needs one machine only.
+        group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "rest"]') }}
     permissions:
       contents: read
     # The emulator needs /dev/kvm, and the runner's normal user cannot open it. The container gets this one device and
@@ -100,6 +106,9 @@ jobs:
       image: eclipse-temurin:17-jdk-noble@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4
       options: --device /dev/kvm
     env:
+      # The sections of the group "pages". The group "rest" runs every section that is not in this list, so a new
+      # section always runs. Move sections here when "rest" takes too long.
+      PAGES_GROUP: pages,cover,language,touch
       ANDROID_HOME: /opt/android
       ANDROID_AVD_HOME: /opt/avd
       # Plain Android without Google's apps: a small download, and nothing updates itself during the checks.
@@ -148,7 +157,7 @@ jobs:
 
       - name: Run the checks
         env:
-          SECTIONS: ${{ inputs.sections }}
+          SECTIONS: ${{ inputs.sections || (matrix.group == 'pages' && env.PAGES_GROUP) || format('except:{0}', env.PAGES_GROUP) }}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           .github/scripts/car_screen_checks.sh result "$SECTIONS"
@@ -161,7 +170,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: car-screen
+          name: car-screen-${{ matrix.group }}
           path: result
           if-no-files-found: ignore
           retention-days: 14
+
+  # One check with one clear answer for the pull request. It is green only when every group passed.
+  car-screen:
+    name: Car screen
+    if: always()
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Look at the result of all groups
+        env:
+          RESULT: ${{ needs.checks.result }}
+        run: |
+          echo "The groups ended with: $RESULT"
+          [ "$RESULT" = success ]
