@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import android.graphics.Bitmap
+import android.view.ViewTreeObserver
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,6 +41,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -47,34 +53,75 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 
 /**
  * The music card of Home: the song that Android Auto plays, in colours from its cover (#251). While nothing plays, it
- * shows a hint and the three buttons. Watching the song is what makes the app read it (#242).
+ * shows a hint and the three buttons.
+ *
+ * Watching the song is what makes the app read it (#242). So the card watches only while its view shows. Behind
+ * Android Auto, Home is hidden: the card then asks for nothing, runs no timer and keeps its last look.
  */
 @Composable
 internal fun MusicCard(modifier: Modifier, keys: MusicKeys) {
-    val look by remember { songLooks(AaCarData.shared.song, ::coverPixels) }.collectAsState(null)
+    val shown = rememberShown()
+    val heard by remember { songLooks(AaCarData.shared.song, snapshotFlow { shown.value }, ::coverPixels) }.collectAsState(null)
     val card = modifier.clip(RoundedCornerShape(CARD_CORNER.dp))
-    val song = look
-    if (song != null) SongOnCard(song, card, keys) else NothingPlays(card, keys)
+    val now = heard
+    when {
+        // Not heard yet whether a song plays: an empty card says nothing wrong.
+        now == null -> Box(card.background(CarUi.colors.card))
+        now.song == null -> NothingPlays(card, keys)
+        else -> SongOnCard(now.song, card, keys, moves = shown.value)
+    }
+}
+
+/** True while the view of this page shows. A part of the car layer that hides is GONE, and Android then lays out again. */
+@Composable
+private fun rememberShown(): State<Boolean> {
+    val view = LocalView.current
+    val shown = remember(view) { mutableStateOf(view.isShown) }
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnGlobalLayoutListener { shown.value = view.isShown }
+        val observer = view.viewTreeObserver
+        observer.addOnGlobalLayoutListener(listener)
+        shown.value = view.isShown
+        onDispose { if (observer.isAlive) observer.removeOnGlobalLayoutListener(listener) else view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+    }
+    return shown
 }
 
 /** A card with the colours of its cover. They come together, so a new song never shows in the colours of the old one. */
 internal class SongLook(val card: SongCard, val colors: CoverLooks?)
 
+/** What the card heard last: a [song], or null when nothing plays. */
+internal class Heard(val song: SongLook?)
+
 /**
  * The cards for [songs], each with the colours of its cover. The colours are worked out away from the main thread.
  * [pixels] gives a few thousand pixels of a cover, or null for a cover that cannot be read.
+ *
+ * [songs] is watched only while [shown] is true. A card that shows again first hears "no song", because nothing was
+ * read while nobody watched. That value waits for [firstWaitMs], so the song that follows takes its place unseen.
  */
-internal fun songLooks(songs: Flow<CarSong?>, pixels: (ImageBitmap) -> IntArray?): Flow<SongLook?> = flow {
+internal fun songLooks(
+    songs: Flow<CarSong?>, shown: Flow<Boolean>, pixels: (ImageBitmap) -> IntArray?, firstWaitMs: Long = FIRST_WAIT_MS,
+): Flow<Heard> = channelFlow {
     val cache = CoverLooksCache(pixels)
-    songs.songCards().collect { card ->
-        // No song is left: the covers go, too.
-        if (card == null) cache.clear()
-        emit(card?.let { SongLook(it, it.cover?.let(cache::get)) })
+    shown.distinctUntilChanged().collectLatest { visible ->
+        if (!visible) return@collectLatest
+        var first = true
+        songs.songCards().collectLatest { card ->
+            val waits = first && card == null
+            first = false
+            if (waits) delay(firstWaitMs)
+            // No song is left: the covers go, too.
+            if (card == null) cache.clear()
+            send(Heard(card?.let { SongLook(it, it.cover?.let(cache::get)) }))
+        }
     }
 }.flowOn(Dispatchers.Default)
 
@@ -100,7 +147,7 @@ private fun paintOf(look: SongLook): CardPaint {
 }
 
 @Composable
-private fun SongOnCard(look: SongLook, modifier: Modifier, keys: MusicKeys) {
+private fun SongOnCard(look: SongLook, modifier: Modifier, keys: MusicKeys, moves: Boolean) {
     val units = CarUi.units
     val card = look.card
     val paint = paintOf(look)
@@ -120,7 +167,7 @@ private fun SongOnCard(look: SongLook, modifier: Modifier, keys: MusicKeys) {
             }
         }
         if (card.durationMs != null) {
-            Progress(card, paint, Modifier.padding(start = edge, top = units.pick(338, 390).dp, end = edge))
+            Progress(card, paint, moves, Modifier.padding(start = edge, top = units.pick(338, 390).dp, end = edge))
         }
         MusicButtons(
             keys, if (card.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow,
@@ -164,15 +211,18 @@ private fun SongTexts(card: SongCard, gap: Int) {
     }
 }
 
-/** The progress line with both times. It never mirrors. Only this part changes while a song plays. */
+/**
+ * The progress line with both times. It never mirrors. Only this part changes while a song plays, and only while the
+ * card [moves]: a hidden card runs no timer.
+ */
 @Composable
-private fun Progress(card: SongCard, paint: CardPaint, modifier: Modifier) {
+private fun Progress(card: SongCard, paint: CardPaint, moves: Boolean, modifier: Modifier) {
     val length = card.durationMs ?: return
     val now = remember { mutableLongStateOf(AaCarData.nowMs()) }
-    LaunchedEffect(card) {
+    LaunchedEffect(card, moves) {
         now.longValue = AaCarData.nowMs()
         // A paused song stands still, so nothing is drawn again for it.
-        while (card.playing) {
+        while (card.playing && moves) {
             delay(PROGRESS_STEP_MS)
             now.longValue = AaCarData.nowMs()
         }
@@ -236,3 +286,6 @@ private const val COLOR_SIDE = 48
  * the played time changes once a second. The car's encoder sends each new picture, so more would only cost data.
  */
 private const val PROGRESS_STEP_MS = 500L
+
+/** How long "no song" waits when the card shows again. A cover of a recorded drive was decoded in less time. */
+private const val FIRST_WAIT_MS = 400L
