@@ -2,6 +2,8 @@ package io.github.mohammedelsayedahmed.hopscreen.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,9 +45,9 @@ internal fun CarScreenGroup(onCarHome: () -> Unit) {
     }
 }
 
-/** What Home shows on the car's screen (docs/car-screen.md). The car reads a change at its next minute. */
+/** What Home shows on the car's screen (docs/car-screen.md). The car reads a change at its next minute. [onWidget] opens [CarWidgetScreen]. */
 @Composable
-fun CarHomeScreen(onBack: () -> Unit) {
+fun CarHomeScreen(onBack: () -> Unit, onWidget: () -> Unit) {
     val context = LocalContext.current
     SubScreen(stringResource(R.string.car_home), "car_home", onBack) {
         settingsTick().intValue // redraw when a setting changes
@@ -56,6 +58,8 @@ fun CarHomeScreen(onBack: () -> Unit) {
                 if (!it) PrayerPlace.shared.forget()
             }
         }
+        Spacer(Modifier.height(12.dp))
+        WeatherRow(onWidget)
         if (prayer) {
             if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 Text(
