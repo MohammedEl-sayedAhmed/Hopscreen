@@ -435,7 +435,7 @@ A JSON command is a message of type 0 with format 1. The body is `{"CMD":"<name>
 | `VIDEO_CTRL` | `PlayStatus` | With `PlayStatus` 1: opens the video stream (`onDataStreamOpen`). Other values do nothing. |
 | `KEY_FRAME_REQ` | None | Asks the encoder for a key frame. Sets the signal that the car shows the picture. |
 | `LAND_MODE_REQ` | `Orientation` | Sends `LAND_MODE_RSP`. |
-| `BT_ADDR` | `BluetoothStatus`, `NeedAutoConnect` | Logs the two numbers only. Sends no reply. The meaning is not known (#131). |
+| `BT_ADDR` | `BluetoothStatus`, `NeedAutoConnect` | Logs the two numbers. Sends no reply. The meaning is not documented (#131). `NeedAutoConnect` 0 is one of the two signs of a late Bluetooth connection ([below](#bluetooth-after-the-link)). |
 | `HEARTBEAT` | None | Before `CAR_INFO`: sends the AppStatus block again. After `CAR_INFO`: nothing. |
 
 The car also sends these `CAR_INFO` fields, which the code does not read: `Version`, `ProjectID`, `Platform`, `PlatformVersion`, `CarSystemTime`. `CarUUID` and `ProjectID` can identify one car.
@@ -465,6 +465,18 @@ The code answers each command when it arrives. It does not check the order. The 
 6. Car: `KEY_FRAME_REQ` with a `BT_ADDR`, when the QDLink page is open on the car. A `BT_ADDR` can also come alone, before or after it.
 
 Steps 2 to 5 came 0.0 to 0.34 s after the link came up (AgDR-0014). Step 6 came 0.3 to 0.6 s after link-up when the QDLink page was already open. Otherwise it came when the driver opened the page, 15 to 202 s after link-up. In sessions where the driver never opened the page, step 6 did not come. More `KEY_FRAME_REQ` messages can come in the middle of a session, without `BT_ADDR`. Their meaning is not known.
+
+### Bluetooth after the link
+
+The numbers here come from the logs of one car, December 2026.
+
+- **`NeedAutoConnect` 0.** The car sent it in all 11 links in which its Bluetooth music link (A2DP) came up while the car link was open. It came at most 1.2 s before or after A2DP. In 70 other links it never came. The other value is 1. It comes with the QDLink page, and it can also come after a 0.
+- **The music.** In 10 of these 11 links, the car stopped the music by itself a few seconds after its start. In the other one, a call was on and no music played.
+- **AppStatus again.** Two times, the app opened the accessory twice within 24 ms, so the car got two AppStatus blocks. It answered both with all its start messages, steps 2 to 5. No log shows an AppStatus in the middle of an open session.
+
+So the phone can send AppStatus one more time in the open session, 1 s after the later one of A2DP and `NeedAutoConnect` 0 (`link/LateBluetooth.kt`, AgDR-0026). The setting "Repair music after a late Bluetooth connection" controls it. It is on in preview builds and off in releases. **No car has shown yet that this repairs the music.**
+
+When the start messages come again, the phone answers each one again. It keeps the encoder when the video values are the same. Android Auto goes on. After `VIDEO_CTRL`, the codec config and a key frame go first.
 
 ### Video frames
 
@@ -672,6 +684,7 @@ These facts come from older captures and a decompile of the CarbitLink head-unit
 - Audio on any of the links. The phone does not send audio to the car. Music and calls go over the phone's Bluetooth.
 - What byte 11 of a QDLink 5A5A header means.
 - The meaning of `BluetoothStatus` and `NeedAutoConnect` in `BT_ADDR` (#131).
+- If another AppStatus in an open session makes the car play the music again (#233).
 - Whether a second QDLink car or another QDLink version keeps the order in this document.
 - Where a second finger sits in a `!BIN` touch block.
 

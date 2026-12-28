@@ -139,10 +139,11 @@ Then the Home screen opens.
 
 ## Connect with a cable
 
-1. Plug the phone into the car's USB port. Use a data cable.
-2. The first time, Android asks which app to open. Choose **Hopscreen**, then **Always**.
-3. Wait until Home says "Phone linked".
-4. Look at the car screen. If it still shows its own home page, [open the car's phone-link app](#open-the-cars-phone-link-app).
+1. Wait until the phone is on the car's Bluetooth.
+2. Plug the phone into the car's USB port. Use a data cable.
+3. The first time, Android asks which app to open. Choose **Hopscreen**, then **Always**.
+4. Wait until Home says "Phone linked".
+5. Look at the car screen. If it still shows its own home page, [open the car's phone-link app](#open-the-cars-phone-link-app).
 
 Android Auto shows on the car screen.
 Home says "Android Auto is on your car screen."
@@ -392,6 +393,14 @@ To pick a different car, tap **Choose another car**.
 1. Make sure that the phone is paired with the car over Bluetooth.
 2. Open **Settings**, then **Advanced**, then **Sound and mic**.
 3. Choose **Phone's own Bluetooth**.
+
+### The music stops by itself after a few seconds
+
+This can happen when the car's Bluetooth connects after the cable.
+
+1. Pull the cable out of the phone.
+2. Wait until the phone is on the car's Bluetooth.
+3. Plug the cable in again.
 
 ### The voice button opens the assistant on the phone, or does nothing
 
