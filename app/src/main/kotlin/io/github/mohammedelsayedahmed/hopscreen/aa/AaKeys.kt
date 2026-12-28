@@ -26,8 +26,21 @@ internal object AaKeys {
     /** `KEYCODE_VOICE_ASSIST`: not declared to the phone; only the debug trigger sends it, to compare. */
     const val KEYCODE_VOICE_ASSIST = 231
 
+    // The keys of the test buttons (#239): Android Auto's own pages, and a call. From aasdk's `KeyCode.proto`.
+    const val KEYCODE_HOME = 3
+    const val KEYCODE_CALL = 5
+    const val KEYCODE_ENDCALL = 6
+    const val KEYCODE_MEDIA = 65537
+    const val KEYCODE_NAVIGATION = 65538
+    const val KEYCODE_TEL = 65540
+
     /** The key codes in the service discovery reply. */
     val SUPPORTED = listOf(KEYCODE_SEARCH)
+
+    /** The key codes in the reply while the test buttons are on. */
+    val SUPPORTED_WITH_TEST_BUTTONS = listOf(
+        KEYCODE_HOME, KEYCODE_CALL, KEYCODE_ENDCALL, KEYCODE_SEARCH, KEYCODE_MEDIA, KEYCODE_NAVIGATION, KEYCODE_TEL,
+    )
 
     /** The `InputReport` of one key event; metastate is always 0 and longpress always false. */
     fun keyReport(keycode: Int, down: Boolean, timestampUs: Long): ByteArray {

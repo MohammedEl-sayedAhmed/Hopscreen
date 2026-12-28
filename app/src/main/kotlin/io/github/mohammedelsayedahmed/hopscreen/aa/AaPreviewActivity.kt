@@ -141,6 +141,7 @@ class AaPreviewActivity : ComponentActivity() {
             }
         })
 
+        io.github.mohammedelsayedahmed.hopscreen.video.AaTestButtonsView.attach(this, root, surfaceView)
         io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.attachHud(this, root)
 
         setContentView(root)

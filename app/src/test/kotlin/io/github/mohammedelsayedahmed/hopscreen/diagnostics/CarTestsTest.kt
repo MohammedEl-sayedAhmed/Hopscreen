@@ -23,6 +23,7 @@ class CarTestsTest {
     fun `the tests keep their order and their ids`() {
         assertEquals(
             listOf(
+                "aa-page-buttons", "aa-home-key", "aa-call-buttons", "aa-call-card",
                 "wheel-hold-no-cable", "wheel-hold-cable", "wheel-hold-locked", "wheel-hold-home",
                 "hey-google-number", "maps-search", "music-bluetooth",
             ),

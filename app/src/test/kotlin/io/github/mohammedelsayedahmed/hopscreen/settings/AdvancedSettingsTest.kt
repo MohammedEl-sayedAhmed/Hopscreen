@@ -195,6 +195,7 @@ class AdvancedSettingsTest {
         val reconnect = listOf(
             "aa_picture_size", "aa_fill_mode", "aa_auto_crop", "video_dpi_auto", "video_dpi_manual", "aa_ui_size", "car_orientation",
             "video_resolution_mode", "video_resolution_custom_width", "video_resolution_custom_height", "video_frame_rate",
+            "aa_test_buttons",
         )
         reconnect.forEach { assertTrue(it, it in AppSettings.VIDEO_SETTING_KEYS) }
         listOf("aa_audio_route", "debug_overlay", "debug_verbose_logging", "update_auto_check").forEach {
