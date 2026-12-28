@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
  * [scale] is the px of one unit, and [width] is the width of the screen in units. The height is always 720.
  */
 @Immutable
-internal class CarUnits(val widthPx: Int, val heightPx: Int) {
+internal class CarUnits(widthPx: Int, heightPx: Int) {
     val scale = heightPx / HEIGHT
     val width = if (heightPx > 0) widthPx * HEIGHT / heightPx else 0f
 

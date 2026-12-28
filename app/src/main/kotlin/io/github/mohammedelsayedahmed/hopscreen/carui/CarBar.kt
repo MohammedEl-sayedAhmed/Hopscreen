@@ -84,7 +84,8 @@ private fun TopSlot(look: BarLook) {
         if (look.timeShows) {
             CarText(rememberCarClock("d").time, CarType.barTime(36f), CarUi.colors.text, align = TextAlign.Center)
         } else {
-            Image(painterResource(R.drawable.ic_hop_mark), null, Modifier.size(44.dp, 48.dp), colorFilter = ColorFilter.tint(CarUi.colors.text))
+            // The mark is 44 x 48 inside the empty edge of its picture.
+            Image(painterResource(R.drawable.ic_hop_mark), null, Modifier.size(50.dp), colorFilter = ColorFilter.tint(CarUi.colors.text))
         }
     }
 }

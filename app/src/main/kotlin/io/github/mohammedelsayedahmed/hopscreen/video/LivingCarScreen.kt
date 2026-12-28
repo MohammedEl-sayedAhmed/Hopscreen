@@ -54,10 +54,7 @@ internal class LivingCarScreen(
     private val partViews = mutableMapOf<CarPart, Made<View>>()
 
     /** The ground around Android Auto's picture (#253). It shows only beside our own bar. */
-    private val frame = CarPart { CarFrameView(it, units.widthPx, units.heightPx) }
-
-    /** The units of the window of now. */
-    private var units = CarUnits(0, 0)
+    private val frame = CarPart { viewContext -> window!!.shape.let { CarFrameView(viewContext, it.width, it.height) } }
 
     private val home = CarHome(context, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
     private val bar = CarBar(::press)
@@ -102,7 +99,7 @@ internal class LivingCarScreen(
 
     private fun fill(window: CarWindow, mode: CarDisplay.Mode, screen: CarScreen) {
         val session = video.takeIf { mode == CarDisplay.Mode.AA }
-        units = CarUnits(window.shape.width, window.shape.height)
+        val units = CarUnits(window.shape.width, window.shape.height)
         hasHome = units.designed
         if (hasHome) {
             home.units = units
