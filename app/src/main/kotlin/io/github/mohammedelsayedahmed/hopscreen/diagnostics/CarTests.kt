@@ -9,7 +9,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 /** One possible result of a [CarTest]. [id] goes into the log and the stored answer, so it never changes. */
 class CarTestResult(val id: String, @param:StringRes val text: Int)
 
-/** One test for a parked car. [id] goes into the log and the settings key, so it never changes. */
+/** One test, most of them for a parked car. [id] goes into the log and the settings key, so it never changes. */
 class CarTest(val id: String, @param:StringRes val title: Int, @param:StringRes val how: Int, val results: List<CarTestResult>)
 
 /**
@@ -22,6 +22,38 @@ object CarTests {
      * A test whose steps change gets a new id (#231). So an old answer never shows on it.
      */
     val ALL = listOf(
+        CarTest(
+            "aa-page-buttons", R.string.dev_cartest_pages, R.string.dev_cartest_pages_how,
+            listOf(
+                CarTestResult("all-opened", R.string.dev_cartest_pages_all),
+                CarTestResult("only-some", R.string.dev_cartest_only_some),
+                CarTestResult("wrong-page", R.string.dev_cartest_pages_wrong),
+                CarTestResult("nothing", R.string.dev_cartest_nothing_happened),
+            ),
+        ),
+        CarTest(
+            "aa-home-key", R.string.dev_cartest_homekey, R.string.dev_cartest_homekey_how,
+            listOf(
+                CarTestResult("app-list", R.string.dev_cartest_homekey_apps),
+                CarTestResult("map-and-cards", R.string.dev_cartest_homekey_cards),
+                CarTestResult("nothing", R.string.dev_cartest_nothing),
+            ),
+        ),
+        CarTest(
+            "aa-call-buttons", R.string.dev_cartest_calls, R.string.dev_cartest_calls_how,
+            listOf(
+                CarTestResult("both", R.string.dev_cartest_calls_both),
+                CarTestResult("only-some", R.string.dev_cartest_only_some),
+                CarTestResult("nothing", R.string.dev_cartest_nothing_happened),
+            ),
+        ),
+        CarTest(
+            "aa-call-card", R.string.dev_cartest_callcard, R.string.dev_cartest_callcard_how,
+            listOf(
+                CarTestResult("yes", R.string.dev_cartest_yes),
+                CarTestResult("no", R.string.dev_cartest_no),
+            ),
+        ),
         CarTest(
             "wheel-hold-no-cable", R.string.dev_cartest_nocable, R.string.dev_cartest_nocable_how,
             listOf(

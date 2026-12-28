@@ -31,7 +31,8 @@ class ArabicStringsBidiTest {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f)
         val nodes = doc.getElementsByTagName("string").let { s -> (0 until s.length).map { s.item(it) as Element } } +
             doc.getElementsByTagName("item").let { s -> (0 until s.length).map { s.item(it) as Element } }
-        nodes.map { Entry("${f.path}: ${it.getAttribute("name").ifEmpty { it.getAttribute("quantity") }}", it.textContent) }
+        // Android shows `\n` as a line break, so its n is not a Latin letter on the screen.
+        nodes.map { Entry("${f.path}: ${it.getAttribute("name").ifEmpty { it.getAttribute("quantity") }}", it.textContent.replace("\\n", "\n")) }
     }
 
     // A word is Latin letters (accented and full-width ones too) and digits, or a text placeholder, joined by . - / inside.

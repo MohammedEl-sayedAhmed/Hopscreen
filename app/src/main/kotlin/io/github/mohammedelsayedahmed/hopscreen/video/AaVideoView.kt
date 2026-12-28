@@ -75,6 +75,7 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         surfaceView.setOnTouchListener { v, ev -> onVideoTouch(v, ev); true }
         addView(surfaceView, LayoutParams(0, 0, Gravity.CENTER))
         addView(starting)
+        AaTestButtonsView.attach(context, this, surfaceView)
         PerfStats.attachHud(context, this)
         addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> fitVideo(r - l, b - t) }
     }

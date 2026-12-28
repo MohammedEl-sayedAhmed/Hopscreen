@@ -42,6 +42,11 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
                 context.startActivity(Intent(context, AaPreviewActivity::class.java))
             }
             RowDivider(start = 20.dp)
+            SwitchRow(
+                stringResource(R.string.dev_test_buttons), stringResource(R.string.dev_test_buttons_body),
+                AppSettings.aaTestButtons(context), "devtools.test_buttons",
+            ) { AppSettings.putBoolean(context, AppSettings.KEY_AA_TEST_BUTTONS, it) }
+            RowDivider(start = 20.dp)
             ChevronRow(stringResource(R.string.dev_cartest), stringResource(R.string.dev_cartest_body), "devtools.car_test", onCarTest)
             RowDivider(start = 20.dp)
             ChevronRow(stringResource(R.string.dev_diagnostics), null, "devtools.connection_diagnostics") {

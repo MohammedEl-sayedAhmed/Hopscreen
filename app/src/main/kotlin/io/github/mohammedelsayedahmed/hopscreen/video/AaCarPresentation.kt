@@ -171,6 +171,7 @@ class AaCarPresentation(
         }
         root.addView(area, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(starting, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        AaTestButtonsView.attach(context, root, video)
         io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats.attachHud(context, root)
         setContentView(root)
     }

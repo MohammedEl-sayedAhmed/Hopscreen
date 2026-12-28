@@ -214,6 +214,11 @@ object AppSettings {
 
     const val KEY_NEW_CAR_SCREEN = "new_car_screen"
 
+    /** "Test buttons over Android Auto" in Developer tools (#239). Off by default. */
+    fun aaTestButtons(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_TEST_BUTTONS, false)
+
+    const val KEY_AA_TEST_BUTTONS = "aa_test_buttons"
+
     fun debugOverlay(context: Context): Boolean =
         prefs(context).getBoolean("debug_overlay", false)
 
@@ -311,7 +316,7 @@ object AppSettings {
     val VIDEO_SETTING_KEYS = setOf(
         "car_orientation", "video_resolution_mode", "video_resolution_custom_width",
         "video_resolution_custom_height", "video_frame_rate", "video_dpi_auto", "video_dpi_manual",
-        KEY_UI_SIZE, "aa_auto_crop", "aa_fill_mode", "aa_picture_size",
+        KEY_UI_SIZE, "aa_auto_crop", "aa_fill_mode", "aa_picture_size", KEY_AA_TEST_BUTTONS,
     )
 
     /**
