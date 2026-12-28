@@ -12,12 +12,14 @@ internal class PrayerPlace {
     private var last: GeoPlace? = null
 
     /** The place that [ask] gives now, or else the last one. While the prayer times are not [on], nobody asks and nothing stays. */
-    fun read(on: Boolean, ask: () -> GeoPlace?): GeoPlace? {
-        if (!on) {
+    fun read(on: () -> Boolean, ask: () -> GeoPlace?): GeoPlace? {
+        if (!on()) {
             forget()
             return null
         }
         ask()?.let { last = it }
+        // The driver can turn them off while Android answers.
+        if (!on()) forget()
         return last
     }
 

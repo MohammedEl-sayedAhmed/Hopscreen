@@ -91,9 +91,9 @@ internal fun NextPrayerLine(line: PrayerLine?, sizes: PrayerSizes, modifier: Mod
     }
 }
 
-/** The place and the times stay in this call: no log line gets them. */
+/** No log line gets the place or a time. The place is only in the app's memory ([PrayerPlace]). */
 private fun lineNow(context: Context): PrayerLine? {
-    val place = PrayerPlace.shared.read(AppSettings.carHomePrayer(context)) {
+    val place = PrayerPlace.shared.read(on = { AppSettings.carHomePrayer(context) }) {
         NightMode.lastLocation(context)?.let { GeoPlace(it.latitude, it.longitude) }
     } ?: return null
     val next = PrayerTimes.next(

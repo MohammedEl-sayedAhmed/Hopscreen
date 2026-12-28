@@ -36,18 +36,18 @@
 5. **Off at first.** Not every driver prays, and a prayer on the screen tells every passenger the driver's faith.
 6. **The far north in summer.** There the sun does not reach the angle of Fajr or Isha. Then the night between sunset and sunrise has 60 parts, and Fajr and Isha are as many parts from sunrise and sunset as their angle has degrees (the "angle-based" rule). The same rule limits a time that the angle gives but that is further away than that.
 7. **No sunrise or sunset on a day** (the midnight sun and the polar night): no times, and the card shows no prayer.
-8. **Each time is on its nearest full minute, except Maghrib of Umm al-Qura, which goes up to the next one.** Each method follows the table of its own authority. Isha of Umm al-Qura counts from that Maghrib. In the minute of a prayer, the card says "now". One minute later it shows the following prayer. The days are counted by the sun at the place, so the phone's time zone does not change which prayer is next.
+8. **Each time is on its nearest full minute. For Umm al-Qura, Dhuhr, Asr and Maghrib go up to the next one**, as in the official table of Makkah. Maghrib follows the table of the authority in Cairo and in Makkah. For the other three methods, no table was found. Isha of Umm al-Qura counts from that Maghrib. In the minute of a prayer, the card says "now". One minute later it shows the following prayer. The days are counted by the sun at the place, so the phone's time zone does not change which prayer is next.
 9. **Ramadan follows the Umm al-Qura calendar**, which is the Islamic calendar that Java has. Only the Umm al-Qura method needs it.
-10. **Nothing reaches a log.** The place and the times stay inside one function call. The settings log leaves out the method and the Asr rule, and their taps have one name for all choices. The switch itself is logged like every other switch: a log must show why a car had no prayer.
+10. **Nothing reaches a log.** No log line gets the place or a time. The place is only in the app's memory (point 2). The settings log leaves out the method and the Asr rule, and their taps have one name for all choices. The switch itself is logged like every other switch: a log must show why a car had no prayer.
 
 ## Consequences
 
 - The app sends nothing new.
 - The prayer times are a second use of the location on the phone. The switch itself says so. The privacy notice, the guide, the README and the setup page must name it before every driver gets the new screen: #268.
-- **With a locked phone, the place can be as old as the lock.** It has no age limit; Android's own last known place has none either. A drive of 100 km to the east or west moves the times by about 4 minutes.
-- **A phone that is locked from the start shows no prayer** until Hopscreen was in front once, for up to one minute, while the car is connected.
-- Planned in #267: the service of the cable takes the type `location`, so Android gives the place on a locked phone too.
-- A last known place can be old. After a flight, the times are those of the old place until the phone knows the new one. The day and night look has the same limit.
+- **The place can be old when Android refuses a new one.** The place is from the last time that Hopscreen was in front during a drive. This can be an earlier drive in another city. It has no age limit. Android's own last known place has none either. A drive of 100 km to the east or west moves the times by about 4 minutes.
+- **A phone that is locked from the start shows no prayer** when the app has no place from before, until Hopscreen was in front once, for up to one minute, while the car is connected.
+- Planned: #267 gives the place on a locked phone to drivers who have "Send location to the car" on. The speed card (#261) plans it for every driver with the new car screen. #268 waits for that.
+- Android's last known place can be old too. After a flight, the times are those of the old place until the app reads a new one. The day and night look has the same limit.
 - The height of the place is not counted. On a mountain, sunset is a little later than the card says.
 - The times are those of the calculation, not those of a mosque. A mosque can add minutes of its own.
 - The time is shown in the phone's time zone, also when the place lies in another one.
@@ -67,7 +67,7 @@ Unit tests compare the calculation with published times. Each time is at most 2 
 
 - The page of the Egyptian authority names no angles, no place and no rounding. The test uses the centre of Cairo.
 - The nearest minute fits that page: of the 66 values of Cairo in the test, 57 are the same and 9 are one minute away. Rounding down gives the same value for only 42.
-- **The rounding of Maghrib belongs to the method.** Neither authority says how it rounds, but the numbers show that the two tables differ: Makkah's fits a sunset that goes up to the next full minute, and Cairo's fits the nearest one. A driver who fasts looks at Maghrib, so an early value matters most there. In Makkah six days of 2026 stay one minute early, none of them in Ramadan.
+- **The rounding belongs to the method.** Neither authority says how it rounds, but the numbers show that the two tables differ: Makkah's fits a sunset that goes up to the next full minute, and Cairo's fits the nearest one. A driver who fasts looks at Maghrib, so an early value matters most there. In Makkah six days of 2026 stay one minute early, none of them in Ramadan.
 
   | Published Maghrib | Rounding | Equal | Early | Late |
   |---|---|---|---|---|
@@ -79,6 +79,14 @@ Unit tests compare the calculation with published times. Each time is at most 2 
   | Makkah, the 30 days of Ramadan 1447 | **up, used** | 28 | 0 | 2 |
 
   Each early or late value is one minute away, except 2026-10-15 in Makkah: on the nearest minute it is two minutes early.
+- Dhuhr and Asr of Makkah go up in the same way. Fajr stays on the nearest minute, because no rounding fits it clearly. Makkah, all 365 days of 2026:
+
+  | Published time | Rounding | Equal | Early | Late |
+  |---|---|---|---|---|
+  | Dhuhr | nearest | 171 | 194 | 0 |
+  | Dhuhr | **up, used** | 354 | 4 | 7 |
+  | Asr | nearest | 169 | 196 | 0 |
+  | Asr | **up, used** | 334 | 18 | 13 |
 - **For the last three methods, no authority was found** that publishes a timetable and names the method. Their tests show that two calculations agree. They do not show that a mosque of that method agrees.
 - An emulator with Android 16 and a service of the cable's type (`connectedDevice`): one minute after the phone locked, Android gave no place. The prayer stayed on Home for two new minutes, and the time left went down. After the app forgot the place, as before this repair, the prayer was gone at the next minute.
 - Other unit tests cover: Fajr of the next day after Isha, midnight, both days of 2026 when Egypt's clock changes, places near the date line, Paris in June, Stockholm at midsummer and in winter, and Tromso in the midnight sun and the polar night.
