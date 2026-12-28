@@ -12,12 +12,18 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | Part | State |
 |---|---|
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
-| Home: the song, speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
+| Home: the song with its cover and its colours (#251) | Built |
+| Home: speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
 | The bar, the call strip, Settings | Not built. The strip of the bar stays empty |
 
 Where the code differs from the sheet:
 
-- **"Nothing plays"** has three buttons, not one. Previous and next are the same as before Android Auto. Until the song is built, this card also shows while music plays.
+- **"Nothing plays"** has three buttons, not one. Previous and next are the same as before Android Auto.
+- **The colours from the cover** have a fixed lightness, the one of the example below. Only the hue and the strength come from the cover, so no colour needs a correction. The hue is the one with the largest area. A cover without a colour gives greys.
+- **The song and the artist** have one line each. A longer text gets smaller, down to 70%, and then ends with "…". Each starts at the side of its own language.
+- **Three looks of the song have no drawing.** No cover: a note in a raised square, with card, ink and track. A length that is not known: no line and no times. Paused or stopped: the play icon on accent.
+- **A gap between two songs** of up to 2 seconds keeps the playing look.
+- **The progress** is drawn again twice a second, and only while Home shows.
 - **The line of the start guide** is the text that the app had before: "Open Android Auto, then tap". It has one line on both layouts.
 - **Three states of the guide have no drawing.** "Starting": the title and a moving line of 360 x 8 (narrow 280). "Closed": the title and one ink button, 120 high (narrow 104). "Not responding": two marked rows, at y 140 and y 236 in the phone drawing.
 - **The date** has the form of the phone's language, for example "Monday, December 28".
