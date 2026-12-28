@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.aa.CarCall
 import io.github.mohammedelsayedahmed.hopscreen.aa.NightMode
 import io.github.mohammedelsayedahmed.hopscreen.video.CarPart
@@ -56,7 +58,7 @@ internal class CarStrip(private val calls: CarCalls) {
             }
             setContent {
                 val night by NightMode.night.collectAsState()
-                CarUi(units, night) { call?.let { Strip(it, calls::press) } }
+                CarUi(units, night) { call?.let { key(calls.locks) { Strip(it, calls::press) } } }
             }
         }
     }
@@ -88,7 +90,8 @@ private fun Strip(call: CarCall, onPress: (CallButton) -> Unit) {
         ) {
             Caller(call, CallerSizes(42f, 34f, units.pick(34f, 30f), FontWeight.SemiBold, 34f), Color.White, TextAlign.Left, Modifier.weight(1f))
             Spacer(Modifier.width(24.dp))
-            CallTime(call, CarType.latin(38f, FontWeight.Medium), Color.White)
+            // Narrow: a time of one hour or more would take the room of the number, and a number must not be cut.
+            CallTime(call, CarType.latin(38f, FontWeight.Medium), Color.White, hourSize = units.pick(38, 30).sp)
             Spacer(Modifier.width(32.dp))
             CallAction(
                 CallButton.HANG_UP, onPress, Modifier.size(units.pick(260, 120).dp, units.pick(84, 102).dp), CircleShape,

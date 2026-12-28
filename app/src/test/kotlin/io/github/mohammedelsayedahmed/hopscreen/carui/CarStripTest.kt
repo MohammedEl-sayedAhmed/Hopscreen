@@ -28,12 +28,11 @@ class CarStripTest {
 
     @Test
     fun `white on the glass has 6 to 1 over a pure white map`() {
-        // The glass is #111214 at 66%. Over white, each channel is 0.66 of the glass and 0.34 of 255.
-        fun channel(glass: Int) = (0.66 * glass + 0.34 * 255) / 255
+        // Over white, each channel is the glass by its alpha, and white by the rest.
+        fun channel(glass: Float) = StripGlass.alpha * glass + (1.0 - StripGlass.alpha)
         fun linear(c: Double) = if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
-        val under = 0.2126 * linear(channel(0x11)) + 0.7152 * linear(channel(0x12)) + 0.0722 * linear(channel(0x14))
+        val under = 0.2126 * linear(channel(StripGlass.red)) + 0.7152 * linear(channel(StripGlass.green)) + 0.0722 * linear(channel(StripGlass.blue))
         val contrast = 1.05 / (under + 0.05)
         assertTrue("contrast $contrast", contrast >= 6.0)
-        assertEquals(0xA8, (StripGlass.alpha * 255).toInt())
     }
 }

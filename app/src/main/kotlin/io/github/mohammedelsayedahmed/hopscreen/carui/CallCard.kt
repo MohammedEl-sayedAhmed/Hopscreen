@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
@@ -55,10 +58,23 @@ internal class CarCalls(private val buttons: CallButtons) {
     var look by mutableStateOf(CallLook.NONE)
         private set
 
+    /**
+     * Counts the locks of the buttons. The card and the strip are new ones after each lock, so a finger that is down on a
+     * button loses its press, also when it lifts after the lock is over.
+     */
+    var locks by mutableIntStateOf(0)
+        private set
+
     /** The calls have changed. The buttons hear it too: for one second, they take no press that was meant for the look of before. */
     fun show(look: CallLook) {
-        buttons.show(look)
+        if (buttons.show(look)) locks++
         this.look = look
+    }
+
+    /** The card comes to a place where something else stood. */
+    fun lock() {
+        buttons.lock()
+        locks++
     }
 
     fun press(button: CallButton) {
@@ -76,7 +92,11 @@ internal class CarCalls(private val buttons: CallButtons) {
 @Composable
 internal fun CallOrMusicCard(calls: CarCalls, keys: MusicKeys, modifier: Modifier) {
     val look = calls.look
-    if (look.call != null) CallCard(look.call, look.phone == PhoneCall.RINGS, calls::press, modifier) else MusicCard(modifier, keys)
+    if (look.call == null) {
+        MusicCard(modifier, keys)
+    } else {
+        key(calls.locks) { CallCard(look.call, look.phone == PhoneCall.RINGS, calls::press, modifier) }
+    }
 }
 
 /** The call card of the build sheet. With [rings]: "Calling you", Decline and Answer. Else the call time and Hang up. */
@@ -128,38 +148,41 @@ internal class CallerSizes(val name: Float, val smallestName: Float, val number:
 
 /**
  * Who calls, on one line: the name, else the number, else "Unknown number". A name follows the direction of its first
- * letter, as a song title does. A number is always left to right. A cut number would read as another number, so it
- * gets smaller instead, down to [NUMBER_SMALLEST].
+ * letter, as a song title does. A number is always left to right, also one that comes as the name. A cut number would
+ * read as another number, so it gets smaller instead, down to [NUMBER_SMALLEST].
  */
 @Composable
 internal fun Caller(call: CarCall, sizes: CallerSizes, color: Color, align: TextAlign, modifier: Modifier = Modifier) {
-    val name = call.name?.takeIf { it.isNotBlank() }
-    val number = call.number?.takeIf { it.isNotBlank() }
+    val caller = call.callerText()
     when {
-        name != null -> CarText(
-            name, CarType.title(sizes.name).forSongText(name, arabicLine = 1.45f, latinLine = 1.12f, latinSpacing = -0.015f), color, modifier,
-            align = align, smallest = sizes.smallestName / sizes.name,
-        )
-        number != null -> CarText(
-            number, CarType.latin(sizes.number, sizes.numberWeight).copy(textDirection = TextDirection.Ltr), color, modifier, align = align,
+        caller == null -> CarText(stringResource(R.string.car_call_unknown), CarType.title(sizes.unknown), color, modifier, align = align)
+        caller.isNumber -> CarText(
+            caller.text, CarType.latin(sizes.number, sizes.numberWeight).copy(textDirection = TextDirection.Ltr), color, modifier, align = align,
             smallest = minOf(NUMBER_SMALLEST, sizes.number) / sizes.number,
         )
-        else -> CarText(stringResource(R.string.car_call_unknown), CarType.title(sizes.unknown), color, modifier, align = align)
+        else -> CarText(
+            caller.text, CarType.title(sizes.name).forSongText(caller.text, arabicLine = 1.45f, latinLine = 1.12f, latinSpacing = -0.015f), color, modifier,
+            align = align, smallest = sizes.smallestName / sizes.name,
+        )
     }
 }
 
 /**
- * The sheet says 28. On the narrow strip, a number of 15 signs beside a call time above one hour has room for about 22
- * only, and it must not be cut.
+ * The sheet says 28. On the strip, a long number beside a call time of one hour or more needs less, and it must not be
+ * cut.
  */
 private const val NUMBER_SMALLEST = 20f
 
 /**
  * The time of a running call. It counts only while its page shows, so a hidden page gives no new picture. Without a
- * known start it shows nothing and keeps its place, so nothing jumps when the start comes later.
+ * known start it shows nothing and keeps its place, so nothing jumps when the start comes later. From one hour on, it has
+ * the size [hourSize].
  */
 @Composable
-internal fun CallTime(call: CarCall, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
+internal fun CallTime(
+    call: CarCall, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start,
+    hourSize: TextUnit = style.fontSize,
+) {
     val shown = rememberShown().value
     var time by remember(call.startedAtMs) { mutableStateOf(call.timeAt(AaCarData.nowMs())) }
     LaunchedEffect(call.startedAtMs, shown) {
@@ -169,9 +192,10 @@ internal fun CallTime(call: CarCall, style: TextStyle, color: Color, modifier: M
             delay(call.msToNextSecond(now))
         }
     }
+    val size = if (time.orEmpty().count { it == ':' } == 2) hourSize else style.fontSize
     // The place holder is not a time: a screen reader must not say it.
     CarText(
-        time ?: "0:00", style.copy(textDirection = TextDirection.Ltr), if (time == null) Color.Transparent else color,
+        time ?: "0:00", style.copy(fontSize = size, textDirection = TextDirection.Ltr), if (time == null) Color.Transparent else color,
         if (time == null) modifier.clearAndSetSemantics {} else modifier, align = align,
     )
 }

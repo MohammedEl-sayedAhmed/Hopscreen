@@ -38,10 +38,13 @@ Where the code differs from the sheet:
 - **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame.
 - **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
-- **A call button takes no press for one second** after a press, and after another call or other buttons came to its place. Hang up comes where Answer stood. Of two calls, the second one takes the place of the first when that one ends. So a finger that was on its way never ends the wrong call.
+- **A call button takes no press for one second** after a press, after another call or other buttons came to its place, after the number of calls changed, and after Android Auto's exit icon opened Home. Hang up comes where Answer stood. Of two calls, the second one takes the place of the first when that one ends.
+- **A finger that is already down** on a call button loses its press when one of these changes comes, also when it lifts later than one second.
 - **The strip hides on one page of Android Auto only:** the Phone page that the driver opened with our bar. The app does not know a page that the driver opens inside Android Auto. With Android Auto's own bar, the strip shows on every page.
 - **The strip needs a picture of Android Auto.** Before the first one, it does not show.
-- **A number on the strip** gets smaller than 28 where 28 is too wide, down to 20. On the narrow strip, this is so beside a call time above one hour.
+- **A number on the strip** gets smaller than 28 where 28 is too wide, down to 20. This can happen on both layouts beside a call time of one hour or more.
+- **The call time on the narrow strip** is 30 from one hour on, so that the caller has more room.
+- **A name without any letter** is shown as a number.
 - **A number or "Unknown number" on the call card** has the size and the weight of a name.
 - **A call never changes the page.** A driver on Maps sees a ringing call on the Phone button and in Android Auto's own card.
 
@@ -279,7 +282,7 @@ It shows only while a call runs. For an incoming call, Android Auto shows its ow
 | Strip | x W - 744, y 40, 704 x 104, corner 52 | x is the larger of 640 and W - 744. It ends 40 from the right edge of the screen. The same height |
 | Name | 42, weight 700, 40 from the left | the same |
 | Number without a name | 34, weight 600 | 30 |
-| Call time | 38, weight 500 | the same |
+| Call time | 38, weight 500 | the same. From one hour on: 30 |
 | Hang up | 260 x 84 round, 10 from the right. Icon 44, text 34 | 120 x 102, 1 from the right, icon only |
 | Gap | 24, and 32 before the button | the same |
 
@@ -287,7 +290,7 @@ It shows only while a call runs. For an incoming call, Android Auto shows its ow
 |---|---|
 | Name does not fit | Make it 34, then cut the end with "…" |
 | Arabic name | Right to left, so the cut is at its left end. The strip does not mirror |
-| Number | Always left to right. Never cut it. Make it smaller, down to 28 |
+| Number | Always left to right. Never cut it. Make it smaller, down to 20 |
 | Hidden number | "Unknown number", 34 |
 
 - White on the glass has at least 6.0:1, also over pure white. There is no blur.

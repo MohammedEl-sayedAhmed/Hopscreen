@@ -193,7 +193,7 @@ class CallLookTest {
         nowMs += 599
         assertFalse(buttons.press(CallButton.HANG_UP))
         assertEquals(emptyList<Int>(), sent)
-        assertEquals("call button hang up: ignored, 400 ms after the call or its buttons changed", lines[0])
+        assertEquals("call button hang up: ignored, 400 ms after the call or its place changed", lines[0])
         nowMs += 1
         assertTrue(buttons.press(CallButton.HANG_UP))
         assertEquals(listOf(6), sent)
@@ -228,9 +228,52 @@ class CallLookTest {
     }
 
     @Test
-    fun `callers without a number are told apart by their names`() {
+    fun `a button takes no press in the first second after one of two hidden callers ended the call`() {
         val hidden = CarCall(State.ACTIVE, null, null, 1_000)
-        assertTrue(CallLook.of(listOf(hidden)).sameButtons(CallLook.of(listOf(hidden.copy(startedAtMs = 9_000)))))
+        val other = CarCall(State.ON_HOLD, null, null, 9_000)
+        shows(CallLook.of(listOf(hidden, other)))
+        assertTrue("the buttons are locked", buttons.show(CallLook.of(listOf(other.copy(state = State.ACTIVE)))))
+        nowMs += 999
+        assertFalse("this would end the wrong call", buttons.press(CallButton.HANG_UP))
+        nowMs += 1
+        assertTrue(buttons.press(CallButton.HANG_UP))
+        assertEquals(listOf(6), sent)
+    }
+
+    @Test
+    fun `a button takes no press in the first second after Home opened under the finger`() {
+        shows(mamaRuns)
+        buttons.lock()
+        nowMs += 999
+        assertFalse(buttons.press(CallButton.HANG_UP))
+        nowMs += 1
+        assertTrue(buttons.press(CallButton.HANG_UP))
+        assertEquals(listOf(6), sent)
+    }
+
+    @Test
+    fun `a name without a letter is a number`() {
+        fun textOf(name: String?, number: String? = NUMBER) = CarCall(State.ACTIVE, name, number, null).callerText()
+        for (name in listOf("+44 7700 900456", "(07700) 900-456", "٠٧٧٠٠ ٩٠٠٤٥٦", "*100#")) {
+            assertEquals(name, textOf(name)?.text)
+            assertEquals(name, true, textOf(name)?.isNumber)
+        }
+        for (name in listOf(NAME, "ماما", "Mama 2", "妈妈")) {
+            assertEquals(name, textOf(name)?.text)
+            assertEquals(name, false, textOf(name)?.isNumber)
+        }
+        for (name in listOf(null, "", " ")) {
+            assertEquals(NUMBER, textOf(name)?.text)
+            assertEquals(true, textOf(name)?.isNumber)
+            assertNull("a hidden caller", textOf(name, number = null))
+        }
+    }
+
+    @Test
+    fun `callers without a number are told apart by their names and by how many they are`() {
+        val hidden = CarCall(State.ACTIVE, null, null, 1_000)
+        assertTrue("one call with a new time", CallLook.of(listOf(hidden)).sameButtons(CallLook.of(listOf(hidden.copy(startedAtMs = 9_000)))))
+        assertFalse("two calls", CallLook.of(listOf(hidden, hidden)).sameButtons(CallLook.of(listOf(hidden))))
         assertFalse(CallLook.of(listOf(hidden)).sameButtons(CallLook.of(listOf(hidden.copy(name = "Mama")))))
         assertTrue("a name that the phone finds later", mamaRuns.sameButtons(CallLook.of(listOf(call(State.ACTIVE, name = null)))))
         assertFalse(mamaRuns.sameButtons(mamaRings))
