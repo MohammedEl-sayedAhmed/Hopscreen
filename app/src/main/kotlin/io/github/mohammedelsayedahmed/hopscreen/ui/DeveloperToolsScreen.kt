@@ -83,6 +83,11 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
                 AppSettings.newCarScreen(context), "devtools.new_car_screen",
             ) { AppSettings.putBoolean(context, AppSettings.KEY_NEW_CAR_SCREEN, it) }
             RowDivider(start = 20.dp)
+            SwitchRow(
+                stringResource(R.string.dev_aa_own_bar), stringResource(R.string.dev_aa_own_bar_body),
+                AppSettings.aaOwnBar(context), "devtools.aa_own_bar", enabled = AppSettings.newCarScreen(context),
+            ) { AppSettings.putBoolean(context, AppSettings.KEY_AA_OWN_BAR, it) }
+            RowDivider(start = 20.dp)
             val custom = AppSettings.resolutionMode(context) == AppSettings.ResolutionMode.CUSTOM
             SwitchRow(
                 stringResource(R.string.dev_custom_size), stringResource(R.string.dev_custom_size_body),
