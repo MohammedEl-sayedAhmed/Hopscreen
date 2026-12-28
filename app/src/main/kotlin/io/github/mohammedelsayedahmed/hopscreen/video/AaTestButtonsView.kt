@@ -43,7 +43,8 @@ internal class AaTestButtonsView private constructor(context: Context, private v
         override fun run() {
             val session = AaSessionProbe.active
             secondsOfPicture = if (session?.showsPicture == true) secondsOfPicture + 1 else 0
-            if (secondsOfPicture >= BAR_AFTER_SECONDS) session?.takeBarMeasure()?.let(::measureBar)
+            // A Car Preview in the background has no surface. It must not take the only measure of a car session.
+            if (secondsOfPicture >= BAR_AFTER_SECONDS && video.holder.surface.isValid) session?.takeBarMeasure()?.let(::measureBar)
             main.postDelayed(this, 1_000)
         }
     }
@@ -105,7 +106,10 @@ internal class AaTestButtonsView private constructor(context: Context, private v
         // The margins are black too, so only the part that Android Auto draws in counts.
         val left = config.widthMargin / 2
         val top = config.heightMargin / 2
-        val copy = Bitmap.createBitmap(config.touchWidth / 2, config.touchHeight, Bitmap.Config.ARGB_8888)
+        val copy = runCatching { Bitmap.createBitmap(config.touchWidth / 2, config.touchHeight, Bitmap.Config.ARGB_8888) }.getOrElse {
+            logger.log("Android Auto's own bar: no picture to measure ($it)")
+            return
+        }
         runCatching {
             PixelCopy.request(video, Rect(left, top, left + copy.width, top + copy.height), copy, { result ->
                 if (result == PixelCopy.SUCCESS) {

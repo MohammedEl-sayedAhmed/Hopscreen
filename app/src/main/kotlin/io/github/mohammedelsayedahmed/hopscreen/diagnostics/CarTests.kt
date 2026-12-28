@@ -26,8 +26,9 @@ object CarTests {
             "aa-page-buttons", R.string.dev_cartest_pages, R.string.dev_cartest_pages_how,
             listOf(
                 CarTestResult("all-opened", R.string.dev_cartest_pages_all),
-                CarTestResult("one-nothing", R.string.dev_cartest_one_nothing),
+                CarTestResult("only-some", R.string.dev_cartest_only_some),
                 CarTestResult("wrong-page", R.string.dev_cartest_pages_wrong),
+                CarTestResult("nothing", R.string.dev_cartest_nothing_happened),
             ),
         ),
         CarTest(
@@ -42,8 +43,8 @@ object CarTests {
             "aa-call-buttons", R.string.dev_cartest_calls, R.string.dev_cartest_calls_how,
             listOf(
                 CarTestResult("both", R.string.dev_cartest_calls_both),
-                CarTestResult("one-nothing", R.string.dev_cartest_one_nothing),
-                CarTestResult("nothing", R.string.dev_cartest_calls_nothing),
+                CarTestResult("only-some", R.string.dev_cartest_only_some),
+                CarTestResult("nothing", R.string.dev_cartest_nothing_happened),
             ),
         ),
         CarTest(
