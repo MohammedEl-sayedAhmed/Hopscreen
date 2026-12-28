@@ -33,30 +33,32 @@ import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import kotlin.math.roundToInt
 
+/** One event of a music key. Both events of a press have the same [downAt], the time of the press. [at] is the time of the event. */
+internal data class MusicKeyEvent(val keyCode: Int, val down: Boolean, val downAt: Long, val at: Long)
+
 /**
  * The three music buttons as key presses on the phone. Android gives the keys to the app that played last, as with the
- * buttons of a headset. [send] gets each key twice: down, then up.
+ * buttons of a headset. [send] gets two events for each press: down, then up. [now] is the phone's uptime in ms.
  */
-internal class MusicKeys(private val send: (keyCode: Int, down: Boolean) -> Unit) {
+internal class MusicKeys(private val now: () -> Long, private val send: (MusicKeyEvent) -> Unit) {
     fun previous() = press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     fun playOrPause() = press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     fun next() = press(KeyEvent.KEYCODE_MEDIA_NEXT)
 
     private fun press(keyCode: Int) {
-        send(keyCode, true)
-        send(keyCode, false)
+        // Both events carry the time of the press. Else Android sees no pair, and the music app gets only the release.
+        val downAt = now()
+        send(MusicKeyEvent(keyCode, down = true, downAt, at = downAt))
+        send(MusicKeyEvent(keyCode, down = false, downAt, at = now()))
     }
 
     companion object {
         /** The phone's own music keys. They need no permission. */
         fun of(context: Context): MusicKeys {
             val audio = context.getSystemService(AudioManager::class.java)
-            var downAt = 0L
-            return MusicKeys { keyCode, down ->
-                val now = SystemClock.uptimeMillis()
-                // Both events carry the time of the press. Else Android sees no pair, and the music app gets only the release.
-                if (down) downAt = now
-                audio.dispatchMediaKeyEvent(KeyEvent(downAt, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, 0))
+            return MusicKeys(SystemClock::uptimeMillis) {
+                val action = if (it.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+                audio.dispatchMediaKeyEvent(KeyEvent(it.downAt, it.at, action, it.keyCode, 0))
             }
         }
     }

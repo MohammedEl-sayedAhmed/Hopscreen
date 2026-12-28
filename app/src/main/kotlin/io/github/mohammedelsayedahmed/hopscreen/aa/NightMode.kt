@@ -17,12 +17,21 @@ object NightMode {
 
     private val latest = MutableStateFlow<Boolean?>(null)
 
-    /** The newest answer of [current], whoever asked. Our own car pages follow it, so they change together with Android Auto. */
+    /**
+     * The newest answer of [current], whoever asked. Our own car pages follow it, so they change together with Android
+     * Auto. When the location goes off, the last answer stays, as it does in Android Auto.
+     */
     val night: StateFlow<Boolean?> = latest
+
+    /** For the start of a car link: an answer from an earlier drive could show a white page at night. */
+    fun forget() {
+        latest.value = null
+    }
 
     /** Null when there's no location, so nothing is sent and AA keeps its own default. */
     fun current(context: Context): Boolean? =
-        lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }.also { latest.value = it }
+        lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }
+            ?.also { latest.value = it }
 
     private fun lastLocation(context: Context): Location? {
         if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
