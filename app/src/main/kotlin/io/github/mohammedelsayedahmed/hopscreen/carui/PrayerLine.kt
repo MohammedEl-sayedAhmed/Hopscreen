@@ -59,16 +59,25 @@ internal data class PrayerSizes(val icon: Int, val name: Float, val arabicName: 
     }
 }
 
+/** What the clock card shows in one minute. */
+internal class ClockFace(val clock: CarClock, val prayer: PrayerLine?)
+
 /**
- * The next prayer, new with each [clock]: the card has no timer of its own. Nothing shows while the driver has it off
- * or the phone knows no place, and then it takes no room either.
+ * The next prayer for each new [clock]: it has no timer of its own. Both change together, so a new minute is one new
+ * picture for the car. It goes on while Android Auto covers Home: so the place is as new as it can be when the phone locks.
  */
 @Composable
-internal fun NextPrayerLine(clock: CarClock, sizes: PrayerSizes, modifier: Modifier = Modifier) {
+internal fun rememberClockFace(clock: CarClock): ClockFace {
     val context = LocalContext.current
-    var line by remember { mutableStateOf<PrayerLine?>(null) }
+    var face by remember { mutableStateOf(ClockFace(clock, null)) }
     // The settings are read again each minute, so a change on the phone shows without a new connection.
-    LaunchedEffect(clock) { line = withContext(Dispatchers.Default) { lineNow(context) } }
+    LaunchedEffect(clock) { face = ClockFace(clock, withContext(Dispatchers.Default) { lineNow(context) }) }
+    return face
+}
+
+/** Nothing shows while the driver has the prayer times off or the phone knows no place, and then it takes no room either. */
+@Composable
+internal fun NextPrayerLine(line: PrayerLine?, sizes: PrayerSizes, modifier: Modifier = Modifier) {
     val shown = line ?: return
     val colors = CarUi.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
