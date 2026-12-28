@@ -1,6 +1,9 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.em
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog
 import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
@@ -121,3 +124,19 @@ internal fun songTime(ms: Long): String {
 
 /** True for a text that a reader starts at the right, as Arabic: its first letter decides, not a digit or a sign. */
 internal fun startsRightToLeft(text: String): Boolean = !Bidi(text, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()
+
+/**
+ * This style for [text] itself: a song can be Arabic on an English page, and English on an Arabic one. The text gets
+ * the side, the line and the direction of its own first letter. Without the direction, a mixed title would take the
+ * direction of the page, and a part such as "(Live)" or "?" would stand at the wrong end.
+ */
+internal fun TextStyle.forSongText(text: String, arabicLine: Float, latinLine: Float, latinSpacing: Float = 0f): TextStyle {
+    val rtl = startsRightToLeft(text)
+    return copy(
+        // The first letter decides, as in [startsRightToLeft]; a text without a letter runs from the left.
+        textDirection = TextDirection.ContentOrLtr,
+        // Arabic letters need a higher line and no letter spacing.
+        lineHeight = (if (rtl) arabicLine else latinLine).em,
+        letterSpacing = (if (rtl) 0f else latinSpacing).em,
+    )
+}

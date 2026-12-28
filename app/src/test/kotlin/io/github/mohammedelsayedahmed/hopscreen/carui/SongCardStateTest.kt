@@ -196,6 +196,24 @@ class SongCardStateTest {
     }
 
     @Test
+    fun `the song and the artist get the direction of their own first letter, not the one of the page`() {
+        val title = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit.Unspecified)
+        val mixed = listOf("أغنية من الخيال (Live)", "أغنية - Remix", "What Now?", "Nobody feat. حد من الخيال", "1999")
+        for (text in mixed) {
+            // As the card asks for the song, and then for the artist.
+            val song = title.forSongText(text, arabicLine = 1.45f, latinLine = 1.12f, latinSpacing = -0.015f)
+            val artist = title.forSongText(text, arabicLine = 1.3f, latinLine = 1.25f)
+            for (style in listOf(song, artist)) {
+                assertEquals(text, androidx.compose.ui.text.style.TextDirection.ContentOrLtr, style.textDirection)
+            }
+            val arabic = startsRightToLeft(text)
+            assertEquals(if (arabic) 1.45f else 1.12f, song.lineHeight.value, 0f)
+            assertEquals(if (arabic) 1.3f else 1.25f, artist.lineHeight.value, 0f)
+            assertEquals(if (arabic) 0f else -0.015f, song.letterSpacing.value, 0f)
+        }
+    }
+
+    @Test
     fun `no text form shows the song`() {
         val card = state.show(song(title = UNUSUAL, artist = ARTIST), nowMs = 1_000)!!
         for (text in listOf(card.toString(), state.toString(), "$card", listOf(card).toString())) {

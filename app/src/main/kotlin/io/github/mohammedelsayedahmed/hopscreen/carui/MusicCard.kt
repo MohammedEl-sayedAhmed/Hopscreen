@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -206,11 +205,13 @@ private fun Cover(cover: ImageBitmap?, size: Int) {
 private fun SongTexts(card: SongCard, gap: Int) {
     val units = CarUi.units
     val colors = CarUi.colors
+    // Under the cover of the narrow layout the line is lower, so the artist keeps its distance from the progress line.
+    val arabicLine = units.pick(1.45f, 1.3f)
     Column {
         card.title?.let {
             val size = units.pick(if (startsRightToLeft(it)) 46f else 50f, 42f)
             CarText(
-                it, CarType.title(size).forText(it, latinLine = 1.12f, latinSpacing = -0.015f), colors.text, Modifier.fillMaxWidth(),
+                it, CarType.title(size).forSongText(it, arabicLine, latinLine = 1.12f, latinSpacing = -0.015f), colors.text, Modifier.fillMaxWidth(),
                 maxLines = units.pick(2, 1), align = sideOf(it), smallest = units.pick(42f, 34f) / size,
             )
         }
@@ -218,22 +219,12 @@ private fun SongTexts(card: SongCard, gap: Int) {
         card.artist?.let {
             val size = units.pick(36f, 32f)
             CarText(
-                it, CarType.text(size).forText(it, latinLine = 1.25f), colors.text, Modifier.fillMaxWidth(),
+                it, CarType.text(size).forSongText(it, arabicLine, latinLine = 1.25f), colors.text, Modifier.fillMaxWidth(),
                 align = sideOf(it), smallest = units.pick(30f, 28f) / size,
             )
         }
     }
 }
-
-/**
- * The line of a style for [text] itself: a song can be Arabic on an English page, and English on an Arabic one.
- * Arabic letters need a higher line and no letter spacing. Under the cover of the narrow layout the line is lower, so
- * the artist keeps its distance from the progress line.
- */
-@Composable
-private fun TextStyle.forText(text: String, latinLine: Float, latinSpacing: Float = 0f): TextStyle =
-    if (startsRightToLeft(text)) copy(lineHeight = CarUi.units.pick(1.45f, 1.3f).em, letterSpacing = 0.em)
-    else copy(lineHeight = latinLine.em, letterSpacing = latinSpacing.em)
 
 private fun sideOf(text: String) = if (startsRightToLeft(text)) TextAlign.Right else TextAlign.Left
 
