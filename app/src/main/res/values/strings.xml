@@ -10,6 +10,13 @@
     <string name="car_lead">Open Android&#160;Auto, then tap</string>
     <string name="menu_start_server" translatable="false">Start head unit server</string>
     <string name="menu_stop_server" translatable="false">Stop head unit server</string>
+    <string name="car_all_apps">All apps</string>
+    <string name="music_nothing_plays">Nothing playing</string>
+    <string name="music_nothing_plays_hint">Tap to play the last one</string>
+    <!-- For screen readers: the music buttons on the car screen show only icons. -->
+    <string name="music_previous">Previous</string>
+    <string name="music_play_pause">Play or pause</string>
+    <string name="music_next">Next</string>
     <string name="notif_channel" translatable="false">Android Auto</string>
     <string name="notif_needs_tap_title">Android Auto needs a tap</string>
     <string name="notif_needs_tap_text">Your car is connected. Tap, then ⋮ → Start head unit server.</string>
@@ -284,7 +291,7 @@
     <string name="dev_late_bluetooth">Repair music after a late Bluetooth connection</string>
     <string name="dev_group_picture">Picture tests</string>
     <string name="dev_new_car_screen">New car screen</string>
-    <string name="dev_new_car_screen_body">Pages can change without a break in the picture. It looks the same. Starts with the next connection to the car.</string>
+    <string name="dev_new_car_screen_body">A Home page with a large clock and music buttons. While Android&#160;Auto runs, its exit icon opens this page. Starts with the next connection to the car.</string>
     <string name="dev_custom_size">Custom size</string>
     <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>
     <string name="dev_width">Width (px)</string>

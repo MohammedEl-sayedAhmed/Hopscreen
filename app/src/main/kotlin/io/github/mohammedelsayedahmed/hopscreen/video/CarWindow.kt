@@ -41,7 +41,7 @@ internal data class CarWindowShape(val width: Int, val height: Int, val dpi: Int
 
 /**
  * The one window of the new car screen (#241): Android Auto's video at the bottom, our [layer] above it.
- * [onStale] runs when the display changes.
+ * [onStale] runs when the display changes, also for a window that Android refused: it keeps its display listener.
  *
  * On Android 10 and 11, [getContext] can still have the size and the density of the display from before. Views need
  * a context for [shape].
@@ -50,7 +50,7 @@ internal class CarWindow(
     context: Context,
     display: Display,
     val shape: CarWindowShape,
-    private val onStale: () -> Unit,
+    private val onStale: (CarWindow) -> Unit,
 ) : Presentation(context, display) {
     lateinit var layer: CarLayer
         private set
@@ -98,10 +98,7 @@ internal class CarWindow(
         super.onStop()
     }
 
-    /** A window that Android refused keeps its display listener, so only a window that shows may ask for a new one. */
-    override fun onDisplayChanged() {
-        if (isShowing) onStale()
-    }
+    override fun onDisplayChanged() = onStale(this)
 
     /** Compose looks for a lifecycle and a saved state in the window's views. An activity brings both, a `Presentation` has none. */
     private class ComposeOwner : SavedStateRegistryOwner {

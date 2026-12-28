@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.aa
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,5 +73,28 @@ class FocusCycleWindowTest {
         window.retaken(10_400)
         assertFalse(window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 12_399))
         assertTrue(window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 12_400))
+    }
+
+    @Test
+    fun `Home keeps the session, and without Home the exit icon ends it as before`() {
+        assertFalse(window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 5_000) { true })
+        assertTrue(window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 5_000) { false })
+    }
+
+    @Test
+    fun `only the exit icon opens Home`() {
+        var opened = 0
+        val openHome = { opened++; true }
+        // The phone's screen went off, the request at the start of a session, and Android Auto that takes the screen.
+        window.endsSession(mode = 2, reason = 1, videoThisConnection = true, nowMs = 5_000, openHome)
+        window.endsSession(mode = 2, reason = 0, videoThisConnection = false, nowMs = 5_000, openHome)
+        window.endsSession(mode = 1, reason = 0, videoThisConnection = true, nowMs = 5_000, openHome)
+        // An answer to our own focus cycle.
+        window.begin(10_000)
+        window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 10_200, openHome)
+        assertEquals(0, opened)
+        window.retaken(10_400)
+        window.endsSession(mode = 2, reason = 0, videoThisConnection = true, nowMs = 12_400, openHome)
+        assertEquals(1, opened)
     }
 }

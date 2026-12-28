@@ -6,6 +6,12 @@
     <string name="car_closed_title">تم إغلاق &#8296;Android&#160;Auto&#8297;</string>
     <string name="car_open_aa">افتح &#8296;Android&#160;Auto&#8297;</string>
     <string name="car_lead">افتح &#8296;Android&#160;Auto&#8297;، ثم اضغط</string>
+    <string name="car_all_apps">التطبيقات</string>
+    <string name="music_nothing_plays">لا شيء قيد التشغيل</string>
+    <string name="music_nothing_plays_hint">اضغط لتشغيل آخر ما سمعته</string>
+    <string name="music_previous">السابق</string>
+    <string name="music_play_pause">تشغيل أو إيقاف مؤقت</string>
+    <string name="music_next">التالي</string>
     <string name="notif_needs_tap_title">&#8296;Android&#160;Auto&#8297; يحتاج لضغطة منك</string>
     <string name="notif_needs_tap_text">سيارتك متصلة. اضغط هنا، ثم ⋮ ← &#8296;Start&#160;head&#160;unit&#160;server&#8297;.</string>
     <string name="notif_not_responding_title">&#8296;Android&#160;Auto&#8297; لا يستجيب</string>
@@ -275,7 +281,7 @@
     <string name="dev_late_bluetooth">إصلاح الموسيقى بعد اتصال متأخر للبلوتوث</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
     <string name="dev_new_car_screen">شاشة السيارة الجديدة</string>
-    <string name="dev_new_car_screen_body">تتغير الصفحات دون انقطاع الصورة. الشكل نفسه. تبدأ مع الاتصال التالي بالسيارة.</string>
+    <string name="dev_new_car_screen_body">صفحة رئيسية بساعة كبيرة وأزرار للموسيقى. أثناء عمل &#8296;Android&#160;Auto&#8297;، تفتحها أيقونة الخروج فيه. تبدأ مع الاتصال التالي بالسيارة.</string>
     <string name="dev_custom_size">حجم مخصص</string>
     <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>
     <string name="dev_width">العرض (بكسل)</string>

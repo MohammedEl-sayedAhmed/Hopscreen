@@ -66,7 +66,12 @@ internal class CarClockView(context: Context, color: Int) : View(context) {
  * the only motion on the page. When the phone's animations are off, the white part stands still.
  */
 @SuppressLint("ViewConstructor")
-internal class CarStartLine(context: Context, private val color: Int, private val rtl: Boolean) : View(context) {
+internal class CarStartLine(
+    context: Context,
+    private val color: Int,
+    private val rtl: Boolean,
+    private val track: Int = CarStatusView.TRACK,
+) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val run = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 2400
@@ -92,7 +97,7 @@ internal class CarStartLine(context: Context, private val color: Int, private va
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        paint.color = CarStatusView.TRACK
+        paint.color = track
         canvas.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, paint)
         val part = w * PART
         val from = if (run.isRunning) -part + run.animatedValue as Float * (w + part) else w * STILL_AT
