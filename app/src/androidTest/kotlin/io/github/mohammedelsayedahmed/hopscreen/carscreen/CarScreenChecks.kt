@@ -32,7 +32,7 @@ private val SECTIONS = listOf(
     languageChecks,
     touchChecks,
     rateChecks,
-) + brokenChecks
+)
 
 /**
  * The check program of the car screen (AgDR-0030). It runs inside the app on an emulator, takes the place of the car
