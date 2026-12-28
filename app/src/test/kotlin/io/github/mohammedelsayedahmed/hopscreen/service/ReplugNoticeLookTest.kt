@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import org.junit.After
@@ -143,5 +144,45 @@ class ReplugNoticeLookTest {
         val found = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }
             .flatMap { file -> made.findAll(file.readText()).map { "${file.name} ${it.groupValues[1]}" } }.toList()
         assertEquals(listOf("AndroidAutoServer.kt IMPORTANCE_HIGH", "UsbLinkForegroundService.kt IMPORTANCE_LOW"), found.sorted())
+    }
+
+    // --- the notice for the music that stops (#233) ---
+
+    private fun musicNotice() {
+        UsbLinkForegroundService::class.java.getDeclaredMethod("notifyMusicStopped").apply { isAccessible = true }.invoke(service)
+    }
+
+    @Test
+    fun `the music notice pops up in the same way, with its own title and text`() {
+        `when`(service.getString(R.string.replug_music_title)).thenReturn("music title")
+        `when`(service.getString(R.string.replug_music_text)).thenReturn("music text")
+
+        musicNotice()
+
+        assertEquals(listOf<Any?>("aa_needs_tap"), builderChannels)
+        val builder = builders.constructed().single()
+        verify(builder).setContentTitle("music title")
+        verify(builder).setContentText("music text")
+        verify(builder).setGroup("replug")
+        verify(builder).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        verify(builder).setPriority(NotificationCompat.PRIORITY_HIGH)
+    }
+
+    @Test
+    fun `the two notices share one ID, so Android can never show both`() {
+        call("notifyReplug", String::class.java, "watchdog")
+        musicNotice()
+
+        verify(manager, org.mockito.Mockito.times(2)).notify(eq(5), any())
+    }
+
+    @Test
+    fun `the log line of the music notice can be found with the others of a late Bluetooth connection`() {
+        musicNotice()
+
+        assertEquals(
+            listOf<Any?>("late bluetooth: notice shown: the music stopped by itself (channel importance unknown)"),
+            mockingDetails(logger).invocations.map { it.arguments[0] },
+        )
     }
 }
