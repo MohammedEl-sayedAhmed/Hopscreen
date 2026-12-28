@@ -1,319 +1,285 @@
 package io.github.mohammedelsayedahmed.hopscreen.video
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
-import android.graphics.Canvas
-import android.graphics.Paint
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.text.Layout
+import android.text.TextPaint
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.animation.LinearInterpolator
-import android.widget.FrameLayout
+import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.DarkHop
+import java.time.LocalDateTime
+import kotlin.math.roundToInt
 
 /**
- * One car status page, drawn in the Hopscreen mono look: a ring, the title, one short line, and
- * either the menu path to tap or the "Open Android Auto" button. It is drawn from views because
- * a car display has no activity to host a Compose tree.
+ * The car status page: the clock and the date in one half, the title and what to do in the other.
+ * It is drawn from views because a car display has no activity to host a Compose tree.
  *
- * The ring is solid white when the driver must act, a white arc while Android Auto starts, and a
- * thin outline when it is closed. The chip to tap is solid white, as the main action is on the phone.
- *
- * It picks the wide or the stacked layout from its own size (see [CarStatusLayout]) and
- * builds again if that size changes. Sizes are in dp and ignore the phone's font size.
+ * [show] changes the state in place, so the clock stays still. Both halves start on the same row. Each
+ * text stands on a baseline of [CarStatusLayout], so another font does not move a row. Arabic mirrors the page.
+ * Sizes are in dp and ignore the phone's font size. A text that is too wide for its place, as some
+ * phone makers' fonts are, gets smaller first and then a second line, so no text is cut.
  */
 // Only built in code, never inflated from XML, so it needs no XML constructor.
 @SuppressLint("ViewConstructor")
 class CarStatusView(
     context: Context,
-    private val screen: CarScreen,
+    screen: CarScreen,
     private val onOpenAa: () -> Unit,
-) : FrameLayout(context) {
+) : ViewGroup(context) {
 
-    private var built: CarStatusLayout? = null
-    private val density = context.resources.displayMetrics.density
-    private val rtl = context.resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL
+    private var layout: CarStatusLayout? = null
+    private val density = resources.displayMetrics.density
+    private val rtl = resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL
+    private val phoneLocale = resources.configuration.locales[0]
+    private val regular = Typeface.create("sans-serif", Typeface.NORMAL)
+
+    // Android's Arabic font has no medium weight. The Latin words next to it would look bolder.
+    private val medium = if (phoneLocale.language == "ar") regular else Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+    private val mark = ImageView(context).apply {
+        setImageResource(R.drawable.ic_hop_mark)
+        imageTintList = ColorStateList.valueOf(DarkHop.text.toArgb())
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val name = label(regular, SECOND_TEXT).apply { setText(R.string.app_name) }
+    private val clock = CarClockView(context, DarkHop.text.toArgb())
+    private val date = label(regular, SECOND_TEXT)
+    private val title = label(medium, DarkHop.text.toArgb())
+    private val lead = label(regular, SECOND_TEXT).apply { setText(R.string.car_lead) }
+    private val startLine = CarStartLine(context, DarkHop.text.toArgb(), rtl)
+    private val button = label(medium, DarkHop.text.toArgb()).apply {
+        setText(R.string.car_open_aa)
+        gravity = Gravity.CENTER
+        // The Arabic font needs more room below the line, and with it the text would stand too high in the outline.
+        isFallbackLineSpacing = false
+        setSingleLine()
+        // A tap on the car screen, not on the phone.
+        setOnClickListener { ActivityLog.tap("car.open_android_auto"); onOpenAa() }
+    }
+    private val drawing = CarMenuDrawing(context, DarkHop.text.toArgb(), rtl)
+
+    private val tick = object : Runnable {
+        override fun run() {
+            // Before the text: when the minute changes in between, the next run comes at once and not a minute later.
+            val wait = CarClock.msToNextMinute(System.currentTimeMillis())
+            showTime()
+            // Not the system's TIME_TICK: Android can hold it back for minutes while the phone's screen is off.
+            postDelayed(this, wait)
+        }
+    }
+
+    // A new time, a new time zone, or a change between 12 and 24 hours.
+    private val timeChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = restartClock()
+    }
 
     init {
         setBackgroundColor(DarkHop.background.toArgb())
+        clipChildren = false
+        for (child in listOf(mark, name, clock, date, title, lead, startLine, button, drawing)) addView(child)
+        showTime()
+        show(screen)
+    }
+
+    /** Shows the state [screen]. Only the second half changes. */
+    fun show(screen: CarScreen) {
+        title.setText(
+            when (screen) {
+                CarScreen.WAITING -> R.string.car_waiting_title
+                CarScreen.STARTING -> R.string.car_starting
+                CarScreen.NOT_RESPONDING -> R.string.car_not_responding_title
+                CarScreen.CLOSED -> R.string.car_closed_title
+            },
+        )
+        val menu = when (screen) {
+            CarScreen.WAITING -> listOf(R.string.menu_start_server)
+            CarScreen.NOT_RESPONDING -> listOf(R.string.menu_stop_server, R.string.menu_start_server)
+            CarScreen.STARTING, CarScreen.CLOSED -> emptyList()
+        }
+        drawing.items = menu.map { context.getString(it) }
+        drawing.visibility = if (menu.isEmpty()) GONE else VISIBLE
+        lead.visibility = drawing.visibility
+        startLine.visibility = if (screen == CarScreen.STARTING) VISIBLE else GONE
+        button.visibility = if (screen == CarScreen.CLOSED) VISIBLE else GONE
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val filter = IntentFilter(Intent.ACTION_TIME_CHANGED).apply { addAction(Intent.ACTION_TIMEZONE_CHANGED) }
+        ContextCompat.registerReceiver(context, timeChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        restartClock()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(tick)
+        context.unregisterReceiver(timeChanged)
+        super.onDetachedFromWindow()
+    }
+
+    private fun restartClock() {
+        removeCallbacks(tick)
+        tick.run()
+    }
+
+    private fun showTime() {
+        val locale = CarClock.dateLocale(phoneLocale)
+        val pattern = DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
+        val now = CarClock.of(LocalDateTime.now(), DateFormat.is24HourFormat(context), locale, pattern)
+        clock.text = now.time
+        if (date.text.toString() != now.date) date.text = now.date
+    }
+
+    private fun label(face: Typeface, color: Int) = TextView(context).apply {
+        typeface = face
+        setTextColor(color)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
-        val layout = CarStatusLayout.of(w / density, h / density)
-        if (layout != built) build(layout)
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val page = CarStatusLayout.of(w / density, h / density)
+        val unit = page.scale * density
+        if (page != layout) {
+            layout = page
+            button.background = outline(unit)
+            val pad = (BUTTON_PAD * unit).roundToInt()
+            button.setPadding(pad, 0, pad, 0)
+        }
+        val clockRoom = page.clockRoom * density
+        val titleRoom = page.titleRoom * density
+
+        val markSize = exactly(MARK * unit)
+        mark.measure(markSize, markSize)
+        fit(name, CarStatusLayout.NAME * unit, CarStatusLayout.TEXT_LINE * unit, clockRoom)
+        clock.fit(page.clockSize * density, clockRoom)
+        clock.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        fit(date, CarStatusLayout.TEXT * unit, CarStatusLayout.TEXT_LINE * unit, clockRoom)
+        fit(title, CarStatusLayout.TITLE * unit, CarStatusLayout.TITLE_LINE * unit, titleRoom)
+        if (lead.visibility != GONE) fit(lead, CarStatusLayout.TEXT * unit, CarStatusLayout.TEXT_LINE * unit, titleRoom)
+        startLine.measure(exactly(START_LINE_WIDTH * unit), exactly(START_LINE_HEIGHT * unit))
+        if (button.visibility != GONE) {
+            // One line only, so the text of the button shrinks as far as it must.
+            val textRoom = titleRoom - 2 * BUTTON_PAD * unit
+            fit(button, BUTTON_TEXT * unit, CarStatusLayout.TEXT_LINE * unit, textRoom, smallest = 0f, height = exactly(touchHeight()))
+        }
+        drawing.unit = unit
+        drawing.measure(exactly(CarStatusLayout.DRAWING_WIDTH * unit), exactly(page.drawingHeight * density))
+        setMeasuredDimension(w, h)
     }
 
-    private fun build(layout: CarStatusLayout) {
-        built = layout
-        removeAllViews()
-        val s = Sizes(layout.portrait, layout.scale, density)
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(s.px(s.sidePad), 0, s.px(s.sidePad), s.px(s.bottomPad))
+    /** Gives [view] the text size [size], or a smaller one down to [smallest] of it, so that the text fits in [room]. In px. */
+    private fun fit(
+        view: TextView, size: Float, line: Float, room: Float,
+        smallest: Float = SMALLEST_TEXT, height: Int = MeasureSpec.UNSPECIFIED,
+    ) {
+        val full = TextPaint(view.paint).apply { textSize = size }
+        val width = Layout.getDesiredWidth(view.text, full)
+        // One pixel to spare: a text that fits exactly can still wrap.
+        val share = if (width + 1 > room) ((room - 1) / width).coerceIn(smallest, 1f) else 1f
+        // Only a real change, or each measure would ask for the next one.
+        if (view.textSize != size * share) {
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * share)
+            view.lineHeight = (line * share).roundToInt()
         }
-        column.addView(ring(s), linear(top = 0))
-
-        val title = when (screen) {
-            CarScreen.WAITING -> R.string.car_waiting_title
-            CarScreen.STARTING -> R.string.car_starting
-            CarScreen.NOT_RESPONDING -> R.string.car_not_responding_title
-            CarScreen.CLOSED -> R.string.car_closed_title
-        }
-        column.addView(label(title, s.title, s.titleLine, DarkHop.text.toArgb()), linear(top = s.px(s.titleGap)))
-
-        when (screen) {
-            CarScreen.WAITING -> {
-                column.addView(label(R.string.car_lead, s.lead, s.leadLine, DarkHop.secondary.toArgb()), linear(top = s.px(10f)))
-                column.addView(path(s, R.string.menu_start_server), linear(top = s.px(s.pathGap)))
-            }
-            CarScreen.NOT_RESPONDING -> {
-                column.addView(label(R.string.car_lead, s.lead, s.leadLine, DarkHop.secondary.toArgb()), linear(top = s.px(10f)))
-                column.addView(path(s, R.string.menu_stop_server, R.string.menu_start_server), linear(top = s.px(s.pathGap)))
-            }
-            CarScreen.STARTING -> Unit
-            CarScreen.CLOSED -> column.addView(
-                openButton(s),
-                LinearLayout.LayoutParams(
-                    if (layout.portrait) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT,
-                    s.px(s.buttonHeight),
-                ).apply { topMargin = s.px(s.buttonGap) },
-            )
-        }
-        addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(wordmark(s), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = s.px(s.wordmarkBottom)
-        })
+        view.measure(MeasureSpec.makeMeasureSpec((room + view.paddingLeft + view.paddingRight).toInt().coerceAtLeast(0), MeasureSpec.AT_MOST), height)
     }
 
-    /** The sizes of one layout, in dp, before the scale. */
-    private class Sizes(val portrait: Boolean, val scale: Float, val density: Float) {
-        val sidePad = if (portrait) 44f else 72f
-        val bottomPad = if (portrait) 74f else 56f
-        val title = if (portrait) 46f else 54f
-        val titleLine = if (portrait) 54f else 62f
-        val titleGap = 22f
-        val lead = if (portrait) 27f else 30f
-        val leadLine = if (portrait) 34f else 38f
-        val pathGap = if (portrait) 16f else 22f
-        val pathSpace = if (portrait) 4f else 16f
-        val chip = if (portrait) 28f else 30f
-        val chipPadV = if (portrait) 14f else 17f
-        val chipPadH = 26f
-        val arrow = if (portrait) 26f else 30f
-        val buttonHeight = if (portrait) 112f else 104f
-        val buttonPadH = if (portrait) 24f else 80f
-        val buttonText = if (portrait) 36f else 38f
-        val buttonGap = if (portrait) 34f else 30f
-        val wordmarkBottom = if (portrait) 34f else 30f
-        val ring = if (portrait) 112f else 136f
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val page = layout ?: return
+        val unit = page.scale * density
+        val side = page.side * density
 
-        fun px(dp: Float) = (dp * scale * density + 0.5f).toInt()
+        // The mark is always left of the name, as in the logo.
+        val besideMark = (MARK_WIDTH + MARK_GAP) * unit
+        val markSpare = (MARK - MARK_WIDTH) / 2 * unit
+        onBaseline(name, if (rtl) side else side + besideMark, page.nameBaseline)
+        place(mark, (if (rtl) side + name.measuredWidth + MARK_GAP * unit else side) - markSpare, MARK_TOP * unit)
+
+        onBaseline(clock, side - clock.spare, page.clockBaseline)
+        onBaseline(date, side, page.dateBaseline)
+
+        val start = page.titleStart * density
+        onBaseline(title, start, page.titleBaseline)
+        // A title or a lead with a second line moves the parts under it down.
+        val titleMore = moreLines(title)
+        onBaseline(lead, start, page.leadBaseline, titleMore)
+        place(startLine, start, page.actionTop * density + titleMore)
+        place(button, start, page.actionTop * density + titleMore - (touchHeight() - BUTTON_HEIGHT * unit) / 2)
+        place(drawing, start, page.drawingTop * density + titleMore + moreLines(lead))
     }
 
-    private fun linear(top: Int) = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = top }
+    private fun moreLines(view: TextView) = if (view.visibility == GONE) 0 else (view.lineCount - 1).coerceAtLeast(0) * view.lineHeight
 
-    private fun medium() = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private fun onBaseline(child: View, start: Float, baselineDp: Float, moreDown: Int = 0) =
+        place(child, start, baselineDp * density + moreDown - child.baseline)
 
-    private fun label(res: Int, size: Float, line: Float, color: Int) = TextView(context).apply {
-        setText(res)
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(size))
-        lineHeight = textPx(line).toInt()
-        setTextColor(color)
-        gravity = Gravity.CENTER
-        typeface = medium()
+    /** Puts [child] at [start] px from the start edge: the right edge in Arabic. */
+    private fun place(child: View, start: Float, top: Float) {
+        if (child.visibility == GONE) return
+        val x = (if (rtl) width - start - child.measuredWidth else start).roundToInt()
+        val y = top.roundToInt()
+        child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
     }
 
-    // A size in dp times the scale, in px, for text. Text ignores the phone's font size.
-    private fun textPx(dp: Float) = dp * (built?.scale ?: 1f) * density
+    // The driver's finger needs the same room on a small screen, so this does not shrink.
+    private fun touchHeight() = TOUCH_HEIGHT * density
 
-    private fun ring(s: Sizes): View {
-        val kind = when (screen) {
-            CarScreen.WAITING, CarScreen.NOT_RESPONDING -> Ring.ACT
-            CarScreen.STARTING -> Ring.BUSY
-            CarScreen.CLOSED -> Ring.IDLE
+    /** The outline is less high than the touch area, so it stands in the middle of it. */
+    private fun outline(unit: Float): InsetDrawable {
+        val shape = GradientDrawable().apply {
+            cornerRadius = BUTTON_CORNER * unit
+            setStroke((STROKE * unit).roundToInt().coerceAtLeast(1), DarkHop.text.toArgb())
+            color = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(PANEL, Color.TRANSPARENT))
         }
-        val size = s.px(s.ring)
-        return FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(size, size)
-            addView(RingView(context, kind, s.scale * density), LayoutParams(size, size))
-            val (icon, tint, share) = when (screen) {
-                CarScreen.WAITING -> Triple(R.drawable.ic_car_tap, DarkHop.background, 0.44f)
-                CarScreen.NOT_RESPONDING -> Triple(R.drawable.ic_car_refresh, DarkHop.background, 0.44f)
-                CarScreen.STARTING -> Triple(R.drawable.ic_hop_mark, DarkHop.text, 0.42f)
-                CarScreen.CLOSED -> Triple(R.drawable.ic_car_power, DarkHop.secondary, 0.44f)
-            }
-            val inner = (size * share).toInt()
-            addView(
-                ImageView(context).apply {
-                    setImageResource(icon)
-                    imageTintList = ColorStateList.valueOf(tint.toArgb())
-                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LayoutParams(inner, inner, Gravity.CENTER),
-            )
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
+        val inset = ((touchHeight() - BUTTON_HEIGHT * unit) / 2).roundToInt()
+        return InsetDrawable(shape, 0, inset, 0, inset)
     }
 
-    /** The ⋮ button, then each menu item to tap. Only the items to tap are solid white. */
-    private fun path(s: Sizes, vararg items: Int) = LinearLayout(context).apply {
-        orientation = if (s.portrait) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        gravity = if (s.portrait) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
-        val gap = s.px(s.pathSpace)
-        fun add(child: View, first: Boolean) = addView(
-            child,
-            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                if (!first) { if (s.portrait) topMargin = gap else marginStart = gap }
-            },
-        )
-        add(chip(s, "⋮", go = false), first = true)
-        for (item in items) {
-            add(arrow(s), first = false)
-            add(chip(s, context.getString(item), go = true), first = false)
-        }
-    }
+    private fun exactly(px: Float) = MeasureSpec.makeMeasureSpec(px.roundToInt(), MeasureSpec.EXACTLY)
 
-    private fun chip(s: Sizes, text: String, go: Boolean) = TextView(context).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(s.chip))
-        typeface = medium()
-        includeFontPadding = false
-        setTextColor((if (go) DarkHop.background else DarkHop.text).toArgb())
-        // Menu names are English on Android Auto's own menu, so they read left to right in any language.
-        textDirection = TEXT_DIRECTION_LTR
-        gravity = Gravity.CENTER
-        setSingleLine()
-        setPadding(s.px(s.chipPadH), s.px(s.chipPadV), s.px(s.chipPadH), s.px(s.chipPadV))
-        background = GradientDrawable().apply {
-            setColor((if (go) DarkHop.text else DarkHop.raised).toArgb())
-            cornerRadius = s.px(12f).toFloat()
-        }
-    }
+    internal companion object {
+        // The page's own quiet colours, next to the background and the main text of the dark theme.
+        const val SECOND_TEXT = 0xFFA3A5AB.toInt()
+        const val PANEL = 0xFF1E2024.toInt()
+        const val TRACK = 0xFF2B2D32.toInt()
+        const val MENU_BAR = 0xFF3A3D43.toInt()
+        const val PHONE_OUTLINE = 0xFF4A4D54.toInt()
 
-    private fun arrow(s: Sizes) = TextView(context).apply {
-        text = if (s.portrait) "↓" else if (rtl) "←" else "→"
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(s.arrow))
-        includeFontPadding = false
-        setTextColor(DarkHop.muted.toArgb())
-        textDirection = TEXT_DIRECTION_LTR
-    }
+        const val STROKE = 1.5f
 
-    private fun openButton(s: Sizes) = TextView(context).apply {
-        setText(R.string.car_open_aa)
-        val full = textPx(s.buttonText).toInt()
-        if (s.portrait) {
-            // The button is as wide as the screen allows, so the text is never cut: it shrinks,
-            // down to 60 percent, to fit. The wide button wraps its text instead and needs no shrink.
-            setAutoSizeTextTypeUniformWithConfiguration(full * 6 / 10, full, 1, TypedValue.COMPLEX_UNIT_PX)
-        } else {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, full.toFloat())
-        }
-        typeface = medium()
-        setTextColor(DarkHop.background.toArgb())
-        gravity = Gravity.CENTER
-        setSingleLine()
-        setPadding(s.px(s.buttonPadH), 0, s.px(s.buttonPadH), 0)
-        background = GradientDrawable().apply {
-            setColor(DarkHop.text.toArgb())
-            cornerRadius = s.px(s.buttonHeight) / 2f
-        }
-        isClickable = true
-        // A tap on the car screen, not on the phone.
-        setOnClickListener { ActivityLog.tap("car.open_android_auto"); onOpenAa() }
-    }
+        /** A text gets at most this much smaller. When it still does not fit, it takes a second line. */
+        private const val SMALLEST_TEXT = 0.8f
 
-    private fun wordmark(s: Sizes) = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutDirection = LAYOUT_DIRECTION_LTR
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        val mark = s.px(30f)
-        addView(
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_hop_mark)
-                imageTintList = ColorStateList.valueOf(DarkHop.muted.toArgb())
-            },
-            LinearLayout.LayoutParams(mark, mark),
-        )
-        addView(
-            TextView(context).apply {
-                setText(R.string.app_name)
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(24f))
-                typeface = medium()
-                includeFontPadding = false
-                setTextColor(DarkHop.muted.toArgb())
-            },
-            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = s.px(10f) },
-        )
-    }
+        // The mark's drawable has an empty edge: the mark itself is MARK_WIDTH wide.
+        private const val MARK = 26.3f
+        private const val MARK_WIDTH = 24f
+        private const val MARK_GAP = 10.5f
+        private const val MARK_TOP = 41f
 
-    private enum class Ring { ACT, BUSY, IDLE }
+        private const val START_LINE_WIDTH = 240f
+        private const val START_LINE_HEIGHT = 3f
 
-    /** The ring: a solid disc, a track with a turning arc, or a thin outline. */
-    private class RingView(context: Context, private val kind: Ring, private val unit: Float) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var turn = 0f
-        private val spin = ValueAnimator.ofFloat(0f, 360f).apply {
-            duration = 1100
-            interpolator = LinearInterpolator()
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { turn = it.animatedValue as Float; invalidate() }
-        }
-
-        override fun onAttachedToWindow() {
-            super.onAttachedToWindow()
-            if (kind == Ring.BUSY) spin.start()
-        }
-
-        override fun onDetachedFromWindow() {
-            spin.cancel()
-            super.onDetachedFromWindow()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val c = width / 2f
-            when (kind) {
-                Ring.ACT -> {
-                    paint.style = Paint.Style.FILL
-                    paint.color = DarkHop.text.toArgb()
-                    canvas.drawCircle(c, c, c - 2f * unit, paint)
-                }
-                Ring.IDLE -> {
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 4f * unit
-                    paint.color = DarkHop.dim.toArgb()
-                    canvas.drawCircle(c, c, c - 4f * unit, paint)
-                }
-                Ring.BUSY -> {
-                    val r = c - 5f * unit
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 8f * unit
-                    paint.color = DarkHop.track.toArgb()
-                    canvas.drawCircle(c, c, r, paint)
-                    paint.color = DarkHop.text.toArgb()
-                    paint.strokeCap = Paint.Cap.ROUND
-                    canvas.drawArc(c - r, c - r, c + r, c + r, turn - 90f, 360f * ARC, false, paint)
-                    paint.strokeCap = Paint.Cap.BUTT
-                }
-            }
-        }
-
-        private companion object {
-            const val ARC = 0.26f
-        }
+        private const val BUTTON_HEIGHT = 60f
+        private const val BUTTON_PAD = 30f
+        private const val BUTTON_TEXT = 24f
+        private const val BUTTON_CORNER = 12f
+        private const val TOUCH_HEIGHT = 72f
     }
 }

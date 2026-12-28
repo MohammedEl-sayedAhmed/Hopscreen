@@ -201,22 +201,30 @@ html[dir="rtl"] .ln::after { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 .link.back .ln { border-top-color: var(--dim); }
 .link.back .ln::after { inset-inline-end: auto; inset-inline-start: -1px; background: var(--dim); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.car { container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; border: 3px solid #2a2b30; border-radius: 26px; background: #111214; color: #f4f4f5; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.car .ring { width: 19cqw; height: 19cqw; }
-.car .title { margin-top: 4.5cqw; font-size: 5.2cqw; line-height: 1.15; font-weight: 500; color: #f4f4f5; text-align: center; }
-.car .brand-line { position: absolute; bottom: 4cqw; inset-inline: 0; display: flex; justify-content: center; align-items: center; gap: 1.4cqw; color: #86878d; font-size: 3.1cqw; font-weight: 500; direction: ltr; }
-.car .brand-line .mark { width: 4cqw; height: 4cqw; }
-.ring .track { fill: none; stroke: #26272b; stroke-width: 8; }
+/* the car screen, in parts of its width: the name, the clock and the date in the first half, the title and the moving line in the second */
+.car { container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; border: 3px solid #2a2b30; border-radius: 26px; background: #111214; color: #f4f4f5; position: relative; overflow: hidden; }
+.car > * { position: absolute; }
+.car p { line-height: 1; white-space: nowrap; }
+.car .name { top: 5cqw; inset-inline-start: 5cqw; font-size: 2.8cqw; color: #a4a5aa; }
+.car .name span { display: flex; align-items: center; gap: 1.2cqw; }
+.car .name .mark { width: 4cqw; height: 4cqw; margin-inline-start: -0.55cqw; color: #f4f4f5; }
+.car .now { top: 17cqw; inset-inline-start: 5cqw; }
+.car .clock { font-size: 15cqw; letter-spacing: -0.03em; }
+.car .date { margin-top: 1.6cqw; font-size: 2.9cqw; color: #a4a5aa; }
+.car .state { top: 19cqw; inset-inline-start: 51cqw; }
+.car .title { font-size: 4cqw; font-weight: 500; color: #f4f4f5; }
+.car .busy { position: relative; width: 25cqw; height: max(2px, 0.4cqw); margin-top: 3cqw; border-radius: 999px; background: #2a2b30; overflow: hidden; }
+.car .busy::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 22%; width: 30%; border-radius: 999px; background: #f4f4f5; }
 .ring .idle { fill: none; stroke: #45464b; stroke-width: 4; }
-.ring .arc { fill: none; stroke: #f4f4f5; stroke-width: 8; stroke-linecap: round; }
 .ring .mark-n { fill: #f4f4f5; }
 .ring .mark-s { fill: #f4f4f5; fill-opacity: 0.45; }
 .ring .mark-d { stroke: #f4f4f5; stroke-width: 6; stroke-linecap: round; fill: none; }
 @media (prefers-reduced-motion: no-preference) {
-  /* the ring's motion, as in the app: the arc turns three times, then rests (the link's arrows keep flowing) */
-  .spin { transform-origin: 50px 50px; animation: turn 1100ms linear 3; }
+  /* the white part of the car's line: it leaves at the end, comes in again at the start, and rests after two turns
+     where the line shows it without motion (the link's arrows keep flowing) */
+  .car .busy::after { animation: pass 2400ms linear 2; }
 }
-@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pass { 60% { transform: translateX(calc(260% * var(--d))); } 60.01% { transform: translateX(calc(-174% * var(--d))); } }
 @media (max-width: 899px) {
   .stage { grid-template-columns: minmax(0, 1fr); row-gap: 0; justify-items: center; }
   .stage > .node:first-child, .stage > .node:last-child { grid-column: auto; width: 100%; }
@@ -240,9 +248,9 @@ html[dir="rtl"] .link.back .ln::after { clip-path: polygon(0 0, 100% 50%, 0 100%
 /* the arrows: dashes flow all the time, the video from the phone to the car (USB and Wi-Fi Direct) and the touches from
    the car back to the phone. A layer on each line cuts moving gaps in it, in the ink colour. It exists only for readers
    who have not asked for reduced motion, so with reduced motion the lines show their static look above. */
-.link { --d: 1; }
+.link, .car { --d: 1; }
 .link.back { --d: -1; }
-html[dir="rtl"] .link { --d: -1; }
+html[dir="rtl"] .link, html[dir="rtl"] .car { --d: -1; }
 html[dir="rtl"] .link.back { --d: 1; }
 @keyframes flow-x { to { background-position-x: calc(22px * var(--d)); } }
 @keyframes flow-y { to { background-position-y: calc(22px * var(--d)); } }

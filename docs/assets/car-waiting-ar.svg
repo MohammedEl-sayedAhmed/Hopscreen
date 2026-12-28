@@ -5,20 +5,22 @@
 <rect x="136" y="48" width="688" height="308" rx="12" fill="#111214"/>
 <rect x="420" y="372" width="120" height="14" fill="#050506"/>
 <rect x="340" y="386" width="280" height="12" rx="6" fill="#050506" stroke="#45464b"/>
-<!-- Hopscreen's page: a tap sign, the title, the lead and the menu hint -->
-<circle cx="480" cy="100" r="26" fill="#f4f4f5"/>
-<circle cx="480" cy="100" r="6" fill="#111214"/>
-<circle cx="480" cy="100" r="13" fill="none" stroke="#111214" stroke-width="2.5"/>
-<text x="480" y="172" font-size="30" fill="#f4f4f5" text-anchor="middle" font-weight="600" direction="rtl">شغّل Android Auto على هاتفك</text>
-<text x="480" y="208" font-size="17" fill="#a4a5aa" text-anchor="middle" direction="rtl">افتح Android Auto، ثم اضغط</text>
-<rect x="602" y="232" width="40" height="40" rx="8" fill="#18191c"/>
-<circle cx="622" cy="244" r="2.2" fill="#f4f4f5"/>
-<circle cx="622" cy="252" r="2.2" fill="#f4f4f5"/>
-<circle cx="622" cy="260" r="2.2" fill="#f4f4f5"/>
-<path d="M592 252 L568 252" fill="none" stroke="#86878d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M566 252 L578 246.5 L578 257.5Z" fill="#86878d"/>
-<rect x="318" y="232" width="240" height="40" rx="8" fill="#f4f4f5"/>
-<text x="438" y="258" font-size="17" fill="#111214" text-anchor="middle" font-weight="600">Start head unit server</text>
-<g transform="translate(509 305) scale(0.2292)"><path d="M48 12L58 50L48 44L38 50Z" fill="#86878d"/><path d="M48 44L58 50L48 74L38 50Z" fill="#86878d" opacity=".45"/><path d="M16 82h64" stroke="#86878d" stroke-width="6" stroke-linecap="round"/></g>
-<text x="504" y="322" font-size="15" fill="#86878d" text-anchor="end">Hopscreen</text>
+<!-- Hopscreen's page: the name, the clock and the date, then the title, the lead and the phone's menu -->
+<g transform="translate(697.9 71.5) scale(0.18)"><path d="M48 12L58 50L48 44L38 50Z" fill="#f4f4f5"/><path d="M48 44L58 50L48 74L38 50Z" fill="#f4f4f5" opacity=".45"/><path d="M16 82h64" stroke="#f4f4f5" stroke-width="6" stroke-linecap="round"/></g>
+<text x="788" y="87" font-size="14" fill="#a3a5ab" text-anchor="end">Hopscreen</text>
+<text x="791" y="217" font-size="88" fill="#f4f4f5" font-weight="300" letter-spacing="-1.8" text-anchor="end">10:24</text>
+<text x="788" y="246" font-size="15" fill="#a3a5ab" direction="rtl">الاثنين، 28 ديسمبر</text>
+<text x="492" y="168" font-size="18.5" fill="#f4f4f5" font-weight="500" direction="rtl">شغّل Android Auto على هاتفك</text>
+<text x="492" y="190" font-size="15" fill="#a3a5ab" direction="rtl">افتح Android Auto، ثم اضغط</text>
+<g transform="translate(308.25 210) scale(0.625)">
+<path d="M1 156V30A29 29 0 0 1 30 1H264A29 29 0 0 1 293 30V156" fill="none" stroke="#4a4d54" stroke-width="2"/>
+<rect x="189" y="35" width="84" height="7.5" rx="3.75" fill="#2b2d32"/>
+<circle cx="39" cy="39" r="16.5" fill="none" stroke="#f4f4f5" stroke-width="2"/>
+<circle cx="39" cy="32" r="2.2" fill="#f4f4f5"/>
+<circle cx="39" cy="39" r="2.2" fill="#f4f4f5"/>
+<circle cx="39" cy="46" r="2.2" fill="#f4f4f5"/>
+<rect x="21" y="66" width="252" height="78" rx="9" fill="#1e2024"/>
+<rect x="150" y="85" width="105" height="7.5" rx="3.75" fill="#3a3d43"/>
+<text x="255" y="128" font-size="20" fill="#f4f4f5" text-anchor="end">Start head unit server</text>
+</g>
 </svg>

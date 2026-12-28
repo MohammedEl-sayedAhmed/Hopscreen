@@ -4,7 +4,7 @@ and a PNG writer (zlib). The colours are the tokens of site/DESIGN.md, and the m
 docs/logo.svg, which tests/test_site.py compares.
 
 The share pictures show the site's hero without words (a drawing cannot set type from a font file without more than
-the standard library): the phone, the link and the car screen with the ring and the needle of "Starting Android
+the standard library): the phone, the links and the car screen with the clock and the line of "Starting Android
 Auto…". Each page's title and description say the words.
 """
 import math
@@ -14,7 +14,6 @@ import zlib
 # Tokens (site/DESIGN.md): the dark set, which the car screen always uses
 INK = "#111214"        # bg, dark
 TILE = "#18191c"       # tile, dark
-RAISED = "#212226"     # raised, dark
 LINE = "#2a2b30"       # line, dark
 TRACK = "#26272b"      # track, dark
 TEXT = "#f4f4f5"       # text, dark
@@ -116,21 +115,6 @@ def ring(cx, cy, radius, width):
     return (cx - pad, cy - pad, cx + pad, cy + pad), distance
 
 
-def arc(cx, cy, radius, width, start, sweep):
-    """Part of a ring with round ends, from start degrees (0 is the top, clockwise) over sweep degrees."""
-    ends = [(cx + radius * math.sin(math.radians(a)), cy - radius * math.cos(math.radians(a)))
-            for a in (start, start + sweep)]
-
-    def distance(px, py):
-        angle = (math.degrees(math.atan2(px - cx, -(py - cy))) - start) % 360
-        if angle <= sweep:
-            return abs(math.hypot(px - cx, py - cy) - radius) - width / 2
-        return min(math.hypot(px - ex, py - ey) for ex, ey in ends) - width / 2
-
-    pad = radius + width / 2 + 1
-    return (cx - pad, cy - pad, cx + pad, cy + pad), distance
-
-
 def draw_mark(canvas, cx, cy, scale, colour=TEXT):
     """The mark centred on (cx, cy); scale is pixels per unit of the 96 box."""
     def at(point):
@@ -140,6 +124,26 @@ def draw_mark(canvas, cx, cy, scale, colour=TEXT):
     canvas.paint(*polygon([at(p) for p in NEEDLE_SOUTH]), colour, SOUTH_ALPHA)
     (x0, y0), (x1, y1) = at(DASH[0]), at(DASH[1])
     canvas.paint(*capsule(x0, y0, x1, y1, DASH_WIDTH * scale), colour)
+
+
+def bar(canvas, x, y, length, width, colour):
+    """A level line with round ends that starts at x, its middle at height y."""
+    canvas.paint(*capsule(x + width / 2, y, x + length - width / 2, y, width), colour)
+
+
+def draw_time(canvas, x, top, height):
+    """The time 10:10 in thin lines, from x on: its two digits need no font."""
+    line = height * 0.075
+    first, last = top + line / 2, top + height - line / 2
+    for ten in (x, x + height * 1.32):
+        stem = ten + height * 0.2
+        canvas.paint(*capsule(stem, first, stem, last, line), TEXT)
+        canvas.paint(*capsule(stem, first, ten + line / 2, top + height * 0.16, line), TEXT)
+        zero, width = ten + height * 0.4, height * 0.56
+        canvas.paint(*rounded_box(zero, top, width, height, width / 2), TEXT)
+        canvas.paint(*rounded_box(zero + line, top + line, width - 2 * line, height - 2 * line, width / 2 - line), INK)
+    for dot in (top + height * 0.34, top + height * 0.9):
+        canvas.paint(*capsule(x + height * 1.16, dot, x + height * 1.16, dot, line * 1.4), TEXT)
 
 
 def icon(size):
@@ -156,7 +160,7 @@ def ico(size=32):
 
 
 def link_picture(width, height):
-    """The hero without words: a phone, three links and the car screen with the ring and the needle."""
+    """The hero without words: a phone, three links and the car screen with the clock and the moving line."""
     canvas = Canvas(width, height, INK)
     unit = height / 630
     cy = height / 2
@@ -179,14 +183,17 @@ def link_picture(width, height):
         canvas.paint(*capsule(x, cy, x + 12 * unit, cy, 4 * unit), MUTED)
         x += step
     canvas.paint(*capsule(lx0, cy + 44 * unit, lx1, cy + 44 * unit, 4 * unit), TRACK)
-    # the car screen, on the right: the "Starting Android Auto…" page without its words
+    # the car screen, on the right: the "Starting Android Auto…" page, its words as bars
     ch = cw * 0.62
     canvas.paint(*rounded_box(cx0, cy - ch / 2, cw, ch, 30 * unit), LINE)
     canvas.paint(*rounded_box(cx0 + 4 * unit, cy - ch / 2 + 4 * unit, cw - 8 * unit, ch - 8 * unit, 26 * unit), INK)
-    rc, rr = (cx0 + cw / 2, cy - 22 * unit), 78 * unit
-    canvas.paint(*ring(rc[0], rc[1], rr, 14 * unit), TRACK)
-    canvas.paint(*arc(rc[0], rc[1], rr, 14 * unit, -12, 94), TEXT)
-    draw_mark(canvas, rc[0], rc[1], 1.0 * unit)
-    canvas.paint(*capsule(rc[0] - 110 * unit, rc[1] + rr + 58 * unit, rc[0] + 110 * unit, rc[1] + rr + 58 * unit, 18 * unit), RAISED)
-    canvas.paint(*capsule(rc[0] - 70 * unit, rc[1] + rr + 98 * unit, rc[0] + 70 * unit, rc[1] + rr + 98 * unit, 12 * unit), TILE)
+    x, y = cx0 + 40 * unit, cy - 100 * unit
+    draw_mark(canvas, x + 15 * unit, y, 0.42 * unit)
+    bar(canvas, x + 44 * unit, y, 84 * unit, 8 * unit, MUTED)
+    draw_time(canvas, x, cy - 44 * unit, 78 * unit)
+    bar(canvas, x, cy + 66 * unit, 124 * unit, 9 * unit, MUTED)
+    x = cx0 + cw * 0.56
+    bar(canvas, x, cy - 37 * unit, 176 * unit, 14 * unit, TEXT)
+    bar(canvas, x, cy - 8 * unit, 136 * unit, 5 * unit, LINE)
+    bar(canvas, x + 30 * unit, cy - 8 * unit, 41 * unit, 5 * unit, TEXT)
     return canvas.png()

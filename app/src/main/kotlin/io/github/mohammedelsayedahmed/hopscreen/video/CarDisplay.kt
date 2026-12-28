@@ -37,7 +37,7 @@ class CarDisplay(
 
     /** Point the car display at a (new) encoder surface of [w]x[h]. */
     fun attach(surface: Surface, w: Int, h: Int) = main.post {
-        val dpi = (minOf(w, h) / 720f * 213).toInt().coerceIn(120, 320)
+        val dpi = densityDpi(w, h)
         val existing = carDisplay
         if (existing == null) {
             val dm = context.getSystemService(DisplayManager::class.java)
@@ -47,6 +47,8 @@ class CarDisplay(
             existing.resize(w, h, dpi)
             existing.surface = surface
         }
+        // The size or the density can be new, so a page from before does not stay.
+        presentation?.dismiss()
         showCurrent()
     }
 
@@ -86,6 +88,11 @@ class CarDisplay(
 
     private fun showCurrent() {
         val display = carDisplay?.display ?: return
+        val page = presentation as? CarStatusPresentation
+        if (mode == Mode.STATUS && page != null && page.isShowing && page.languages == context.resources.configuration.locales) {
+            page.change(screen)
+            return
+        }
         presentation?.dismiss()
         presentation = try {
             when {
@@ -153,5 +160,10 @@ class CarDisplay(
         presentation = null
         carDisplay?.release()
         carDisplay = null
+    }
+
+    companion object {
+        /** The density of a car screen of [w] x [h] px. The short side is then about 541 dp on almost every car screen. */
+        fun densityDpi(w: Int, h: Int): Int = (minOf(w, h) / 720f * 213).toInt().coerceIn(120, 320)
     }
 }

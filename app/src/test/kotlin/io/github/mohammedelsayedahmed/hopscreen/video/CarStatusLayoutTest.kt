@@ -7,85 +7,117 @@ import org.junit.Test
 
 class CarStatusLayoutTest {
 
+    /** The page on a car screen of [w] x [h] px, with the density that the car display gets. */
+    private class Screen(val w: Int, val h: Int) {
+        private val density = CarDisplay.densityDpi(w, h) / 160f
+        val widthDp = w / density
+        val heightDp = h / density
+        val page = CarStatusLayout.of(widthDp, heightDp)
+        override fun toString() = "$w x $h"
+    }
+
+    private val wideScreens = listOf(
+        Screen(1760, 720), Screen(1920, 720), Screen(1280, 720), Screen(1920, 1080), Screen(1024, 600), Screen(800, 480), Screen(1280, 480),
+    )
+    private val tallScreens = listOf(Screen(720, 1280), Screen(1080, 1920))
+    private val carScreens = wideScreens + tallScreens
+
     @Test
-    fun `a wide car screen gets the row layout at full size`() {
-        // 1760 x 720 px at 213 dpi is 1322 x 541 dp.
-        val layout = CarStatusLayout.of(1322f, 541f)
-        assertFalse(layout.portrait)
-        assertEquals(1f, layout.scale, 0.001f)
+    fun `1760 x 720 has the measurements of the design`() {
+        val page = Screen(1760, 720).page
+        assertFalse(page.tall)
+        assertEquals(1f, page.scale, 0f)
+        assertEquals(72f, page.side, 0.5f)
+        assertEquals(144f, page.clockSize, 0.5f)
+        assertEquals(162f, page.clockBaseline - page.clockSize * CarStatusLayout.CAPS, 1f)
+        assertEquals(733f, page.titleStart, 1f)
+        assertEquals(207f, page.actionTop, 1f)
+        assertEquals(246f, page.drawingTop, 1f)
+        assertEquals(156f, page.drawingHeight, 0.5f)
     }
 
     @Test
-    fun `a portrait car screen gets the stacked layout at full size`() {
-        // 1080 x 1440 px at 319 dpi is 542 x 722 dp.
-        val layout = CarStatusLayout.of(542f, 722f)
-        assertTrue(layout.portrait)
-        assertEquals(1f, layout.scale, 0.001f)
+    fun `a wide car screen has two halves and a tall one puts the clock on top`() {
+        for (s in wideScreens) assertFalse("$s", s.page.tall)
+        for (s in tallScreens) assertTrue("$s", s.page.tall)
     }
 
     @Test
-    fun `a screen that is only a little wider than tall is stacked`() {
-        assertTrue(CarStatusLayout.of(720f, 540f).portrait)
-        assertTrue(CarStatusLayout.of(809f, 540f).portrait)
-        assertFalse(CarStatusLayout.of(810f, 540f).portrait)
+    fun `no car screen shrinks the page`() {
+        for (s in carScreens) assertEquals("$s", 1f, s.page.scale, 0f)
     }
 
     @Test
-    fun `a square screen is stacked`() {
-        assertTrue(CarStatusLayout.of(600f, 600f).portrait)
-    }
-
-    @Test
-    fun `a smaller screen shrinks the sizes`() {
-        val wide = CarStatusLayout.of(960f, 541f)
-        assertFalse(wide.portrait)
-        assertEquals(960f / 1100f, wide.scale, 0.001f)
-
-        val phone = CarStatusLayout.of(411f, 700f)
-        assertTrue(phone.portrait)
-        assertEquals(411f / 540f, phone.scale, 0.001f)
-    }
-
-    @Test
-    fun `a shorter portrait screen shrinks the sizes by its height`() {
-        // (600 - 2 x 24) / 670 and (680 - 2 x 24) / 670.
-        val short = CarStatusLayout.of(542f, 600f)
-        assertTrue(short.portrait)
-        assertEquals(552f / 670f, short.scale, 0.001f)
-        assertEquals(632f / 670f, CarStatusLayout.of(542f, 680f).scale, 0.001f)
-    }
-
-    @Test
-    fun `the car portrait size needs no shrink and keeps its free edges`() {
-        // 542 x 722 dp: 670 dp of page and footer leave 26 dp above and below.
-        val layout = CarStatusLayout.of(542f, 722f)
-        assertEquals(1f, layout.scale, 0f)
-        assertTrue((722f - layout.scale * CarStatusLayout.PORTRAIT_CONTENT_DP) / 2 >= CarStatusLayout.EDGE_DP)
-    }
-
-    @Test
-    fun `a portrait screen of any height keeps the free edges`() {
-        for (h in 520..900 step 20) {
-            val s = CarStatusLayout.of(542f, h.toFloat()).scale
-            val free = (h - s * CarStatusLayout.PORTRAIT_CONTENT_DP) / 2
-            assertTrue("height $h: $free dp free", free >= CarStatusLayout.EDGE_DP - 0.01f)
+    fun `the longest title and the widest time fit on each car screen`() {
+        for (s in carScreens) {
+            // "Start Android Auto on your phone" is 447 dp wide in the phone's standard font.
+            assertTrue("$s: ${s.page.titleRoom}", s.page.titleRoom >= 450f)
+            // "20:00" is about 2.4 times as wide as the digits' size.
+            assertTrue("$s: ${s.page.clockRoom}", s.page.clockRoom >= 2.4f * s.page.clockSize)
         }
     }
 
     @Test
-    fun `the scale never grows past one`() {
-        assertEquals(1f, CarStatusLayout.of(2400f, 1000f).scale, 0f)
-        assertEquals(1f, CarStatusLayout.of(900f, 1600f).scale, 0f)
+    fun `nothing leaves the screen and nothing overlaps on each car screen`() {
+        for (s in carScreens) check("$s", s.page, s.widthDp, s.heightDp)
     }
 
     @Test
-    fun `the scale never drops below the floor`() {
-        assertEquals(CarStatusLayout.MIN_SCALE, CarStatusLayout.of(200f, 100f).scale, 0f)
+    fun `nothing leaves the screen and nothing overlaps at any other size`() {
+        for (w in 200..2000 step 40) for (h in 200..2000 step 40) {
+            check("$w x $h dp", CarStatusLayout.of(w.toFloat(), h.toFloat()), w.toFloat(), h.toFloat())
+        }
+    }
+
+    /** Checks the page with a title of two lines, the tallest case. */
+    private fun check(screen: String, page: CarStatusLayout, w: Float, h: Float) {
+        val s = page.scale
+        val clockTop = page.clockBaseline - page.clockSize * CarStatusLayout.CAPS
+        val titleTop = page.titleBaseline - CarStatusLayout.TITLE * CarStatusLayout.CAPS * s
+        val nameBottom = page.nameBaseline + 6f * s
+        val bottom = page.drawingTop + page.drawingHeight + CarStatusLayout.TITLE_LINE * s
+        val dateBottom = page.dateBaseline + 8f * s
+        assertTrue("$screen: scale $s", s > 0f && s <= 1f)
+        assertTrue("$screen: the name touches the clock", clockTop > nameBottom + 5f * s)
+        assertTrue("$screen: the name touches the title", titleTop > nameBottom + 5f * s)
+        assertTrue("$screen: the drawing leaves the screen", bottom <= h)
+        assertTrue("$screen: the date leaves the screen", dateBottom <= h)
+        assertTrue("$screen: the drawing is too wide", page.titleStart + CarStatusLayout.DRAWING_WIDTH * s <= w - page.side + 0.1f)
+        assertTrue("$screen: the title is too wide", page.titleStart + page.titleRoom <= w - page.side + 0.1f)
+        if (page.tall) {
+            assertTrue("$screen: the date touches the title", titleTop > dateBottom + 10f * s)
+        } else {
+            assertTrue("$screen: the halves touch", page.side + page.clockRoom < page.titleStart)
+            assertEquals("$screen: the rows differ", titleTop, clockTop, 0.1f)
+        }
     }
 
     @Test
-    fun `a size that is not known yet gets the stacked layout at full size`() {
-        assertEquals(CarStatusLayout(portrait = true, scale = 1f), CarStatusLayout.of(0f, 0f))
-        assertEquals(CarStatusLayout(portrait = true, scale = 1f), CarStatusLayout.of(-1f, 500f))
+    fun `a narrower screen gets less side space and a smaller clock before anything shrinks`() {
+        val narrow = Screen(1280, 720).page
+        assertEquals(48f, narrow.side, 0.5f)
+        assertEquals(120f, narrow.clockSize, 0.5f)
+        assertEquals(457f, narrow.titleStart, 1f)
+    }
+
+    @Test
+    fun `a square screen puts the clock on top`() {
+        assertTrue(CarStatusLayout.of(600f, 600f).tall)
+        assertTrue(CarStatusLayout.of(2000f, 2000f).tall)
+    }
+
+    @Test
+    fun `a small screen shrinks all sizes`() {
+        val page = CarStatusLayout.of(440f, 220f)
+        assertEquals(0.5f, page.scale, 0.001f)
+        assertEquals(21.3f, page.side, 0.5f)
+        assertEquals(78f, page.drawingHeight, 0.5f)
+    }
+
+    @Test
+    fun `a size that is not known yet gets the layout of the reference screen`() {
+        val reference = CarStatusLayout.of(1322f, 541f)
+        assertEquals(reference, CarStatusLayout.of(0f, 0f))
+        assertEquals(reference, CarStatusLayout.of(-1f, 500f))
     }
 }

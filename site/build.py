@@ -94,6 +94,7 @@ LOGO_SKIPPED = ("README.md", "manifest.json")
 NEEDLE_NORTH = "M48 12L58 50L48 44L38 50Z"
 NEEDLE_SOUTH = "M48 44L58 50L48 74L38 50Z"
 DASH = "M16 82h64"
+CLOCK = "10:24"  # the time on the car screen in the drawing, as in the app's screenshots
 SUN = ('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2'
        'M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>')
 MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
@@ -205,29 +206,26 @@ def mark():
             f'<path class="s" d="{NEEDLE_SOUTH}"/><path class="d" d="{DASH}"/></svg>')
 
 
-def ring(busy):
-    """The ring of the car's status page: a track with a turning arc while Android Auto starts, a thin outline
-    when idle, with the mark in it."""
-    if busy:
-        circle = ('<circle class="track" cx="50" cy="50" r="44"/><g class="spin"><circle class="arc" cx="50" cy="50" r="44" '
-                  'stroke-dasharray="71.9 204.6" transform="rotate(-90 50 50)"/></g>')
-    else:
-        circle = '<circle class="idle" cx="50" cy="50" r="46"/>'
-    return (f'<svg class="ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">{circle}'
+def ring():
+    """The mark in a thin ring, as on the phone in the drawing."""
+    return (f'<svg class="ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="idle" cx="50" cy="50" r="46"/>'
             f'<g transform="translate(50 50) scale(.42) translate(-48 -47)"><path class="mark-n" d="{NEEDLE_NORTH}"/>'
             f'<path class="mark-s" d="{NEEDLE_SOUTH}"/><path class="mark-d" d="{DASH}"/></g></svg>')
 
 
 def stage(words):
-    """The hero's drawing: the phone, the links and the car screen, all in code."""
+    """The hero's drawing: the phone, the links and the car screen, all in code. The car screen shows the app's page
+    while Android Auto starts: the name, the clock and the date in one half, the title and a moving line in the other."""
     return (f'<figure class="stage" role="img" aria-label="{words["page.stage_alt"]}">\n'
-            f'<div class="node"><div class="phone">{ring(False)}<b lang="en" dir="ltr" translate="no">Hopscreen</b></div><span class="label cap">{words["hero.phone"]}</span></div>\n'
+            f'<div class="node"><div class="phone">{ring()}<b lang="en" dir="ltr" translate="no">Hopscreen</b></div><span class="label cap">{words["hero.phone"]}</span></div>\n'
             f'<div class="links">'
             f'<div class="link"><span>{words["hero.usb"]}</span><b class="ln"></b></div>'
             f'<div class="link wifi"><span>{words["hero.wifi"]}</span><b class="ln"></b></div>'
             f'<div class="link back"><span>{words["hero.back"]}</span><b class="ln"></b></div></div>\n'
-            f'<div class="node"><div class="car">{ring(True)}<p class="title">{words["hero.starting"]}</p>'
-            f'<div class="brand-line">{mark()}<span lang="en" dir="ltr" translate="no">Hopscreen</span></div></div><span class="label cap">{words["hero.car"]}</span></div>\n'
+            f'<div class="node"><div class="car"><p class="name"><span lang="en" dir="ltr" translate="no">{mark()}Hopscreen</span></p>'
+            f'<div class="now"><p class="clock">{CLOCK}</p><p class="date">{words["hero.date"]}</p></div>'
+            f'<div class="state"><p class="title">{words["hero.starting"]}</p><div class="busy"></div></div></div>'
+            f'<span class="label cap">{words["hero.car"]}</span></div>\n'
             f'</figure>')
 
 

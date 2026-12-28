@@ -536,7 +536,7 @@ class SiteTest(unittest.TestCase):
                 if node.attrs.get("name") == "theme-color":
                     self.assertIn(node.attrs["content"], ("#f6f6f7", "#111214"))
         # the pictures drawn in code and the files that carry colours
-        for name in ("INK", "TILE", "RAISED", "LINE", "TRACK", "TEXT", "MUTED"):
+        for name in ("INK", "TILE", "LINE", "TRACK", "TEXT", "MUTED"):
             self.assertIn(getattr(art, name), colors, name)
         for name in ("favicon.svg", "site.webmanifest"):
             for colour in re.findall(r"#[0-9a-fA-F]{6}\b", (self.out / name).read_text(encoding="utf-8")):
@@ -774,13 +774,13 @@ class SiteTest(unittest.TestCase):
 
     def test_the_copy_keeps_to_the_readme(self):
         """The site's facts are the README's: every number in the English copy is in the README (or is the hash's
-        name), and every maker and model the cars list names is in it."""
+        name, or the example date on the drawing's car screen), and every maker and model the cars list names is in it."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         numbers = set(re.findall(r"\d+", readme))
         # the privacy page lists the values of the usage counts, whose facts are docs/usage-counts.md's
         counted = set(re.findall(r"\d+", USAGE_DOC))
         for key, value in self.copy_text("en").items():
-            if key.startswith("page.") and key.endswith("_alt"):
+            if (key.startswith("page.") and key.endswith("_alt")) or key == "hero.date":
                 continue
             for number in re.findall(r"\d+", re.sub(r"<[^>]+>|\{\{[^}]+\}\}|&\w+;", "", value)):
                 with self.subTest(key=key, number=number):
@@ -1403,7 +1403,7 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in files if p.name.rsplit("-", 1)[0] == slot), [f"{slot}-dark.svg", f"{slot}-white.svg"])
 
     def test_nothing_moves_unless_the_reader_allows_it(self):
-        """Every animation, and smooth scrolling, sits inside prefers-reduced-motion: no-preference. The ring's arc ends after
+        """Every animation, and smooth scrolling, sits inside prefers-reduced-motion: no-preference. The car's line ends after
         a few turns and stays under five seconds in all. One animation may loop for ever, by the owner's decision (it fails
         WCAG 2.2.2, which DESIGN.md says): the flow on the hero arrows, and nothing else."""
         css = strip_comments(self.css)
@@ -1424,11 +1424,23 @@ class SiteTest(unittest.TestCase):
         self.assertNotRegex(outside, r"animation\s*:|animation-name|scroll-behavior\s*:\s*smooth|transition\s*:")
         for duration, count in re.findall(r"animation\s*:\s*\w+\s+(\d+)ms\s+\w+\s+(\d+)\s*;", guarded):
             self.assertLessEqual(int(duration) * int(count), 5000)
-        self.assertRegex(guarded, r"animation\s*:\s*turn\s+1100ms\s+linear\s+3")
+        self.assertRegex(guarded, r"\.car \.busy::after \{ animation: pass 2400ms linear 2; \}")
         # the script moves nothing either
         self.assertNotRegex(self.js, r"setInterval|requestAnimationFrame|\.animate\(|setTimeout")
-        # the ring's arc is the only element that spins
-        self.assertEqual(len(self.home["en"].find(lambda n: "spin" in n.classes())), 1)
+        # without motion the white part of the car's line still shows, at rest on the line
+        self.assertRegex(outside, r"\.car \.busy::after \{[^}]*inset-inline-start: 22%; width: 30%;[^}]*background: #f4f4f5;")
+        for lang in LANGS:
+            self.assertEqual(len(self.home[lang].find(lambda n: "busy" in n.classes())), 1)
+
+    def test_the_drawing_shows_the_apps_page_on_the_car_screen(self):
+        """The name, the clock and the date, and the title over its line, in each language."""
+        for lang, date in (("en", "Monday 28 December"), ("ar", "الاثنين، 28 ديسمبر")):
+            with self.subTest(lang=lang):
+                (car,) = self.home[lang].find(lambda n: "car" in n.classes())
+                shown = {name: car.find(lambda n, name=name: name in n.classes())[0].text().strip() for name in ("name", "clock", "date")}
+                self.assertEqual(shown, {"name": "Hopscreen", "clock": "10:24", "date": date})
+                self.assertIn("Android", car.find(lambda n: "title" in n.classes())[0].text())
+                self.assertEqual(car.find(lambda n: "ring" in n.classes()), [])
 
     def test_a_footer_link_never_wraps_alone(self):
         """The footer's links sit in a two-column grid, so the last one has a cell of its own rather than wrapping."""
