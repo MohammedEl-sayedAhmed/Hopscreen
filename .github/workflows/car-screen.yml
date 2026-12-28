@@ -1,0 +1,72 @@
+name: Car screen
+# First version: it builds the check program and shows who can open /dev/kvm (AgDR-0030).
+
+on:
+  pull_request:
+    paths:
+      - "app/src/androidTest/**"
+      - ".github/workflows/car-screen.yml"
+      - ".github/scripts/car_screen_*"
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: car-screen-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the car screen checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK and Android SDK
+        uses: ./.github/actions/setup-android
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: external
+          validate-wrappers: true
+
+      # The entry of Android CI, read only. That job builds the same app, and the check program adds no library.
+      - name: Restore the Gradle cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build the app and the check program
+        run: ./gradlew assembleGithubDebug assembleGithubDebugAndroidTest --no-daemon
+
+  probe:
+    name: Who can open /dev/kvm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Look at /dev/kvm as the runner's normal user
+        run: |
+          id
+          ls -l /dev/kvm
+          [ -r /dev/kvm ] && echo "can read" || echo "cannot read"
+          [ -w /dev/kvm ] && echo "can write" || echo "cannot write"
