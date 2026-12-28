@@ -50,7 +50,7 @@ The checks run in five groups at the same time. The check "Car screen" is green 
 
 The results are at the bottom of the run's page, one download for each group, such as `car-screen-pages`. GitHub keeps them for 14 days:
 
-- `checks.log`: one line for each check, with PASS or FAIL.
+- `checks.log`: one line for each check, with PASS or FAIL. A line with WARN fails nothing, and it also stands as a warning on the run's page.
 - `car-screen/all-1760x720.png` and the others: all pictures of one screen size on one sheet. The folders next to them have the pictures in full size.
 - `logcat.txt` and `emulator.log`: for a crash, or an emulator that did not start.
 

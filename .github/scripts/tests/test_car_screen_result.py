@@ -1,7 +1,9 @@
-"""Offline tests for .github/scripts/car_screen_result.py and for the start of car_screen_checks.sh."""
+"""Offline tests for car_screen_result.py, for car_screen_checks.sh and for the groups in car-screen.yml."""
 import contextlib
 import io
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -84,6 +86,22 @@ class ProblemsTest(unittest.TestCase):
             self.assertEqual(car_screen_result.main(log), 1)
             log.write_text(GOOD, encoding="utf-8")
             self.assertEqual(car_screen_result.main(log), 0)
+
+    def test_a_warning_shows_on_the_page_of_the_run_and_fails_nothing(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as output:
+            log = Path(folder) / "checks.log"
+            log.write_text("WARN 5 % late\n" + GOOD, encoding="utf-8")
+            self.assertEqual(car_screen_result.main(log), 0)
+        self.assertEqual([line for line in output.getvalue().splitlines() if "::" in line], ["::warning title=Car screen::5 %25 late"])
+
+
+class GroupsTest(unittest.TestCase):
+    def test_each_group_with_one_section_has_a_machine(self):
+        workflow = (SCRIPTS.parent / "workflows/car-screen.yml").read_text(encoding="utf-8")
+        own = re.search(r"^ +OWN_GROUP: (\S+)$", workflow, re.M)[1].split(",")
+        groups = json.loads(re.search(r"^ +group: .*\|\| '(\[.*\])'", workflow, re.M)[1])
+        # "rest" leaves out the sections of OWN_GROUP, so a name that is missing in the matrix would run nowhere.
+        self.assertEqual(sorted(groups), sorted(["pages", "rest", *own]))
 
 
 class ScriptTest(unittest.TestCase):
