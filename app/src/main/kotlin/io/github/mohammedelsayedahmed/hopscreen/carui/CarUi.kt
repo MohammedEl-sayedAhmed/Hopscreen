@@ -33,9 +33,10 @@ import androidx.compose.ui.unit.sp
 /**
  * The units of our own car pages (docs/car-screen.md). All sizes there are for a screen of 1760 x 720.
  * [scale] is the px of one unit, and [width] is the width of the screen in units. The height is always 720.
+ * Units of the same screen are equal, so a page change does not compose the whole page again.
  */
 @Immutable
-internal class CarUnits(widthPx: Int, heightPx: Int) {
+internal data class CarUnits(private val widthPx: Int, private val heightPx: Int) {
     val scale = heightPx / HEIGHT
     val width = if (heightPx > 0) widthPx * HEIGHT / heightPx else 0f
 

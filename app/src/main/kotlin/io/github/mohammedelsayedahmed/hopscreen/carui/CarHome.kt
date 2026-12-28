@@ -41,6 +41,7 @@ internal class CarHome(
     }
 
     init {
+        NightMode.forget()
         // Before the first drawing, or a day page would first show in the night look.
         NightMode.current(context)
     }
