@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
  * The car status page: the clock and the date in one half, the title and what to do in the other.
  * It is drawn from views because a car display has no activity to host a Compose tree.
  *
- * [show] changes the state in place, so the clock stays still. The parts stand on the baselines of
- * [CarStatusLayout], so both halves share their text rows with any font. Arabic mirrors the page.
+ * [show] changes the state in place, so the clock stays still. Both halves start on the same row. Each
+ * text stands on a baseline of [CarStatusLayout], so another font does not move a row. Arabic mirrors the page.
  * Sizes are in dp and ignore the phone's font size. A text that is too wide for its place, as some
  * phone makers' fonts are, gets smaller first and then a second line, so no text is cut.
  */
@@ -77,9 +77,11 @@ class CarStatusView(
 
     private val tick = object : Runnable {
         override fun run() {
+            // Before the text: when the minute changes in between, the next run comes at once and not a minute later.
+            val wait = CarClock.msToNextMinute(System.currentTimeMillis())
             showTime()
             // Not the system's TIME_TICK: Android can hold it back for minutes while the phone's screen is off.
-            postDelayed(this, CarClock.msToNextMinute(System.currentTimeMillis()))
+            postDelayed(this, wait)
         }
     }
 
@@ -262,7 +264,7 @@ class CarStatusView(
 
         const val STROKE = 1.5f
 
-        /** A text gets at most this much smaller. After that it takes a second line. */
+        /** A text gets at most this much smaller. When it still does not fit, it takes a second line. */
         private const val SMALLEST_TEXT = 0.8f
 
         // The mark's drawable has an empty edge: the mark itself is MARK_WIDTH wide.
