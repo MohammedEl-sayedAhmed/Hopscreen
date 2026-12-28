@@ -3,6 +3,7 @@ package io.github.mohammedelsayedahmed.hopscreen.carscreen
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpCall.State
@@ -16,6 +17,7 @@ import kotlin.math.pow
 internal val callChecks = Section("call") {
     stripOverTheMap()
     buttonsOfACall()
+    pressesForAnotherCall()
     onePictureEachSecond()
     withTheOtherBar()
     withTheSwitchOff()
@@ -189,6 +191,67 @@ private fun Bench.buttonsOfACall() {
     val gone = waitUntil(5000) { !s.cardHasCall() && s.rig.car.pictures > before }
     // Wide, because the machine is slow. On a laptop, it is 55 ms.
     check("the card is gone soon after the call ends", gone != null && gone < 1000, "$gone ms")
+    s.end()
+}
+
+/** Presses that were meant for something else. Each one could end the wrong call. */
+private fun Bench.pressesForAnotherCall() {
+    val s = CallScreen(this, 1760, 720)
+    s.screen.startVideo()
+    val second = MadeUpCall(State.ACTIVE, MadeUpCall.LONG, MadeUpCall.OTHER_NUMBER, seconds = 20)
+
+    /** The last tap shows that the finger was on the button. */
+    fun fingerStaysDown(where: String, x: Int, y: Int) {
+        SystemClock.sleep(1300)
+        s.keys.clear()
+        s.rig.send(MotionEvent.ACTION_DOWN, finger(0, x, y))
+        s.session.calls(second)
+        val came = waitUntil(5000) { s.caller() == MadeUpCall.LONG }
+        SystemClock.sleep(1500)
+        s.rig.send(MotionEvent.ACTION_UP, finger(0, x, y))
+        SystemClock.sleep(400)
+        val lifted = s.keys.toList()
+        s.rig.tap(x, y)
+        SystemClock.sleep(400)
+        check(
+            "a finger that is down on Hang up of $where while another call comes under it sends nothing when it lifts",
+            came != null && lifted.isEmpty() && s.keys == listOf(6), "after the lift $lifted, after a new tap ${s.keys}",
+        )
+    }
+
+    /** Taps at once and again after the lock. */
+    fun tapsAtOnce(name: String, came: Long?, tap: () -> Unit) {
+        tap()
+        SystemClock.sleep(300)
+        val early = s.keys.toList()
+        SystemClock.sleep(1000)
+        tap()
+        SystemClock.sleep(400)
+        check(name, came != null && early.isEmpty() && s.keys == listOf(6), "after $came ms: in the first second $early, then ${s.keys}")
+    }
+
+    s.session.calls(MAMA_RUNS)
+    waitUntil(5000) { s.stripShows() }
+    s.hangUpOnStrip.let { (x, y) -> fingerStaysDown("the strip", x, y) }
+
+    val hidden = MadeUpCall(State.ACTIVE, null, number = null, seconds = 20)
+    s.session.calls(hidden, hidden)
+    waitUntil(5000) { s.count() == 2 }
+    SystemClock.sleep(1300)
+    s.keys.clear()
+    s.session.calls(hidden)
+    val one = waitUntil(5000) { s.count() == 1 }
+    tapsAtOnce("when one of two hidden callers ends the call, Hang up takes no press in the first second", one, s::tapHangUpOnStrip)
+
+    SystemClock.sleep(1100)
+    s.keys.clear()
+    check(s.rig.display.openHome()) { "Home did not open" }
+    val home = waitUntil(5000) { s.rig.homeShows() }
+    tapsAtOnce("when the exit icon opens Home, Hang up takes no press in the first second", home) { s.rig.tapOnCard(CallButton.HANG_UP) }
+
+    s.session.calls(MAMA_RUNS)
+    waitUntil(5000) { s.caller() == MadeUpCall.MAMA }
+    s.rig.onCard(CallButton.HANG_UP).let { (x, y) -> fingerStaysDown("the card", x, y) }
     s.end()
 }
 
