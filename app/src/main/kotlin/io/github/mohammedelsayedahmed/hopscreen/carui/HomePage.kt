@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,26 +46,24 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.mohammedelsayedahmed.hopscreen.R
-import io.github.mohammedelsayedahmed.hopscreen.aa.NightMode
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.video.CarClock
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.util.Locale
 
 /**
  * Hopscreen's own first page on the car's screen (docs/car-screen.md). [guide] is the state that the start guide
  * explains before Android Auto runs. While Android Auto runs, it is null: then the music card shows, or the card of a
- * call, and "All apps" works.
+ * call, and "All apps" works. [onSettings] is null while Android Auto's own bar shows: then there is no Settings card.
  *
  * The strip at the left is for the bar ([CarBar]), which is a part of its own. A card whose step is not built yet does not show.
  */
 @Composable
 internal fun HomePage(
-    guide: CarScreen?, keys: MusicKeys, calls: CarCalls, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier,
+    guide: CarScreen?, keys: MusicKeys, calls: CarCalls, onOpenAa: () -> Unit, onAllApps: () -> Unit, onSettings: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val units = CarUi.units
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -82,11 +81,14 @@ internal fun HomePage(
             }
         }
         ClockCard(Modifier.at(home.clock))
-        AllAppsCard(on = guide == null, onAllApps, Modifier.at(home.allApps))
+        SmallCard(R.drawable.ic_apps, stringResource(R.string.car_all_apps), "car.all_apps", on = guide == null, onAllApps, Modifier.at(home.allApps))
+        if (onSettings != null) {
+            SmallCard(R.drawable.ic_tune, stringResource(R.string.settings), "car.settings", on = true, onSettings, Modifier.at(home.settings))
+        }
     }
 }
 
-private fun Modifier.at(place: Place) = absoluteOffset(place.x.dp, place.y.dp).size(place.width.dp, place.height.dp)
+internal fun Modifier.at(place: Place) = absoluteOffset(place.x.dp, place.y.dp).size(place.width.dp, place.height.dp)
 
 @Composable
 internal fun Modifier.card() = clip(RoundedCornerShape(CARD_CORNER.dp)).background(CarUi.colors.card)
@@ -97,9 +99,7 @@ private fun ClockCard(modifier: Modifier) {
     val units = CarUi.units
     val face = rememberClockFace(rememberCarClock(units.pick("EEEEdMMMM", "EEEdMMM")))
     val now = face.clock
-    // Android Auto's session asks for it too, but only while it runs.
-    val context = LocalContext.current
-    LaunchedEffect(now.time) { withContext(Dispatchers.Default) { NightMode.current(context) } }
+    FollowDayAndNight(now.time)
     Box(modifier.card()) {
         Column(
             Modifier.width(units.pick(440, 290).dp).fillMaxHeight().padding(horizontal = units.pick(20, 12).dp),
@@ -152,9 +152,9 @@ private fun clockNow(context: Context, phone: Locale, dateParts: String): CarClo
     return CarClock.of(LocalDateTime.now(), DateFormat.is24HourFormat(context), locale, DateFormat.getBestDateTimePattern(locale, dateParts))
 }
 
-/** Brings Android Auto back. Before Android Auto runs, it is [on] = false and does nothing. */
+/** A small card that is one button: All apps or Settings. With [on] = false, it looks off and does nothing. [log] names the tap. */
 @Composable
-private fun AllAppsCard(on: Boolean, onTap: () -> Unit, modifier: Modifier) {
+private fun SmallCard(@DrawableRes icon: Int, name: String, log: String, on: Boolean, onTap: () -> Unit, modifier: Modifier) {
     val colors = CarUi.colors
     val color = if (on) colors.text else colors.off
     val touches = remember { MutableInteractionSource() }
@@ -163,15 +163,15 @@ private fun AllAppsCard(on: Boolean, onTap: () -> Unit, modifier: Modifier) {
             .clip(RoundedCornerShape(CARD_CORNER.dp))
             .background(pressedColor(colors.card, colors.text, touches))
             .clickable(touches, indication = null, enabled = on, role = Role.Button) {
-                ActivityLog.tap("car.all_apps")
+                ActivityLog.tap(log)
                 onTap()
             }
             .padding(horizontal = 6.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.ic_apps), contentDescription = null, Modifier.size(50.dp), colorFilter = ColorFilter.tint(color))
+        Image(painterResource(icon), contentDescription = null, Modifier.size(50.dp), colorFilter = ColorFilter.tint(color))
         Spacer(Modifier.height(6.dp))
-        CarText(stringResource(R.string.car_all_apps), CarType.label(28f), color, align = TextAlign.Center)
+        CarText(name, CarType.label(28f), color, align = TextAlign.Center)
     }
 }

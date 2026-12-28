@@ -309,7 +309,7 @@ fun ReconnectOnVideoChange() {
             }
         }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key != null && key in AppSettings.VIDEO_SETTING_KEYS) {
+            if (AaReconnectBus.reconnectsFor(key)) {
                 handler.removeCallbacks(reconnect)
                 handler.postDelayed(reconnect, RECONNECT_DELAY_MS)
             }

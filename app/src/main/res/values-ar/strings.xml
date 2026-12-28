@@ -7,6 +7,12 @@
     <string name="car_open_aa">افتح &#8296;Android&#160;Auto&#8297;</string>
     <string name="car_lead">افتح &#8296;Android&#160;Auto&#8297;، ثم اضغط</string>
     <string name="car_all_apps">التطبيقات</string>
+    <string name="car_size">حجم &#8296;Android&#160;Auto&#8297;</string>
+    <string name="car_size_body">يُطبَّق عند الاتصال القادم</string>
+    <string name="car_look">المظهر</string>
+    <string name="car_look_body">التلقائي يتبع النهار والليل</string>
+    <string name="car_look_day">نهار</string>
+    <string name="car_look_night">ليل</string>
     <string name="car_bar_home">الرئيسية</string>
     <string name="car_bar_maps">الخرائط</string>
     <string name="car_bar_music">الموسيقى</string>

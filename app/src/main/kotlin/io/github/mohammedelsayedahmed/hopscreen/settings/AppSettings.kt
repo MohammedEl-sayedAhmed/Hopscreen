@@ -154,8 +154,19 @@ object AppSettings {
         return UiSize.values().firstOrNull { it.stored == stored } ?: UiSize.SMALL
     }
 
+    /** What the driver chose: a [size], or the typed number [dpi] when there is none. */
+    data class SizeChoice(val size: UiSize?, val dpi: Int) {
+        /** For the log. */
+        val name get() = size?.stored ?: "number"
+
+        /** See [videoDpi]. */
+        fun density(width: Int, height: Int) = if (size != null) autoVideoDpi(width, height, size) else dpi
+    }
+
+    fun sizeChoice(context: Context) = SizeChoice(uiSize(context).takeIf { videoDpiAuto(context) }, manualVideoDpi(context))
+
     /** The size in effect, for the log: small, medium, large, or number for a typed number. */
-    fun sizeName(context: Context): String = if (videoDpiAuto(context)) uiSize(context).stored else "number"
+    fun sizeName(context: Context): String = sizeChoice(context).name
 
     /** Chooses a size, and so leaves the typed number. The typed number stays stored. */
     fun setUiSize(context: Context, size: UiSize) = prefs(context).edit {
@@ -181,10 +192,7 @@ object AppSettings {
      * The density to ask Android Auto for. [width] x [height] is the area that Android Auto draws in: the
      * video without its margins. A typed number wins over the size. A higher density draws everything larger.
      */
-    fun videoDpi(context: Context, width: Int, height: Int): Int {
-        if (videoDpiAuto(context)) return autoVideoDpi(width, height, uiSize(context))
-        return manualVideoDpi(context)
-    }
+    fun videoDpi(context: Context, width: Int, height: Int): Int = sizeChoice(context).density(width, height)
 
     /** The density that a typed number or a size may give. */
     val DPI_RANGE = 80..640
@@ -215,6 +223,20 @@ object AppSettings {
     fun newCarScreen(context: Context): Boolean = prefs(context).getBoolean(KEY_NEW_CAR_SCREEN, false)
 
     const val KEY_NEW_CAR_SCREEN = "new_car_screen"
+
+    /** The colours of the car's screen (#263). [night] is the answer that the driver chose, or null for the sun's one. */
+    enum class CarLook(val stored: String, val night: Boolean?) { AUTO("auto", null), DAY("day", false), NIGHT("night", true) }
+
+    /**
+     * The chosen look. It counts only with [newCarScreen], because only then both sides show the choice. Change it with
+     * [io.github.mohammedelsayedahmed.hopscreen.aa.NightMode.choose], so that the car follows at once.
+     */
+    fun carLook(context: Context): CarLook {
+        val stored = prefs(context).getString(KEY_CAR_LOOK, null)
+        return CarLook.entries.firstOrNull { it.stored == stored } ?: CarLook.AUTO
+    }
+
+    const val KEY_CAR_LOOK = "car_look"
 
     /** "Prayer times" on the page of the car's Home (#258, AgDR-0032). Off until the driver turns it on. */
     fun carHomePrayer(context: Context): Boolean = prefs(context).getBoolean(KEY_CAR_HOME_PRAYER, false)

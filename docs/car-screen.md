@@ -16,10 +16,10 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | The bar, and Android Auto beside it (#253) | Built. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
 | A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call. See [AgDR-0034](agdr/AgDR-0034-a-call-through-android-auto.md) |
 | Home: the next prayer beside the clock (#258) | Built. The driver turns it on in the phone app: Settings, Car screen, Home page |
-| Home: speed and trip, widget, the prayer under the widget, Settings card | Not built. A card that is not built does not show |
-| Settings | Not built |
+| Home: speed and trip, widget, the prayer under the widget | Not built. A card that is not built does not show |
+| Settings, and its card on Home (#263) | Built. See [AgDR-0036](agdr/AgDR-0036-settings-on-the-car-screen.md) |
 
-A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen.
+A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen. Home then has no Settings card, because the way back is a button of our bar.
 
 Where the code differs from the sheet:
 
@@ -37,13 +37,18 @@ Where the code differs from the sheet:
 - **No button looks selected** after "All apps", at the start of Android Auto, and when a key did not go out.
 - **The Hopscreen mark** is 44 wide, and its picture has an empty edge around it.
 - **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame. A video that is scaled up, for example "720p" on 1760 x 720, can lose up to about 2 pixels there.
-- **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
+- **Day or night** is the value that Android Auto gets: the look that the driver chose, or the sun's one with "Auto". With "Auto", it is night until the phone knows a location. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
 - **A call button takes no press for one second** after a press, and after another call or other buttons came to its place. Hang up comes where Answer stood. Of two calls, the second one takes the place of the first when that one ends. So a finger that was on its way never ends the wrong call.
 - **The strip hides on one page of Android Auto only:** the Phone page that the driver opened with our bar. The app does not know a page that the driver opens inside Android Auto. With Android Auto's own bar, the strip shows on every page.
 - **The strip needs a picture of Android Auto.** Before the first one, it does not show.
 - **A number on the strip** gets smaller than 28 where 28 is too wide, down to 20. On the narrow strip, this is so beside a call time above one hour.
 - **A number or "Unknown number" on the call card** has the size and the weight of a name.
+- **Settings is open in the place of Home.** The bar shows the time, the cover of the song and the call time there, as over Android Auto. Settings stays open when Android Auto ends. A new session of Android Auto comes to the front and closes it.
+- **No size looks selected** when the driver typed a number on the phone. A tap on a size then takes the place of the number.
+- **A new size** counts when the next session of Android Auto starts. A session that only lost its connection for a moment keeps its size.
+- **A choice in the first 500 ms** after the page opened does nothing. The second tap of a double tap on the Settings card could choose "Night" otherwise.
+- **The look** is also in the phone app: Settings, Car screen. It counts only with the switch "New car screen".
 - **A call never changes the page.** A driver on Maps sees a ringing call on the Phone button and in Android Auto's own card.
 - **The next prayer** follows the rules "Next prayer" under the clock card. The sheet gives only its sizes and its place.
 

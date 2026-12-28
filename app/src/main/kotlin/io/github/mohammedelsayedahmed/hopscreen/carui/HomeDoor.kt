@@ -14,8 +14,8 @@ internal enum class BarButton(val log: String, val page: AaPage? = null) {
 }
 
 /**
- * What the bar shows. [chosen] looks selected. [onHome] says that Home is in front, and [androidAuto] that Android Auto
- * shows a picture, so that it can take a key. [call] is what the Phone button says about the calls, and [timedCall] is
+ * What the bar shows. [chosen] looks selected. [onHome] says that the cards of Home are in front, and [androidAuto] that
+ * Android Auto shows a picture, so that it can take a key. [call] is what the Phone button says about the calls, and [timedCall] is
  * the running call whose time stands on that button: the page in front shows neither the call card nor the strip.
  */
 internal data class BarLook(
@@ -37,7 +37,8 @@ internal data class BarLook(
 
 /**
  * Which page is in front, and what each tap of ours changes (#250, #253). Without Android Auto, it is always Home. While
- * Android Auto runs, the exit icon and the bar open Home, and "All apps" and the bar close it.
+ * Android Auto runs, the exit icon and the bar open Home, and "All apps" and the bar close it. Settings (#263) opens
+ * from Home and stands in its place. The Home button is the way back.
  *
  * [openPage] asks Android Auto for a page and is true when the key went out. [askAssistant] does what the voice button
  * on the wheel does. [log] gets one line for each change of the page in front, with the reason and nothing else.
@@ -47,8 +48,20 @@ internal class HomeDoor(
     private val askAssistant: () -> Unit,
     private val log: (String) -> Unit,
 ) {
+    /** Home is in front, or Settings in its place. */
     var open = false
         private set
+
+    /** Settings stands in the place of Home. */
+    var settings = false
+        private set
+
+    /** False while Android Auto's own bar shows. Settings has no way back without our bar, so it does not open then. */
+    var hasBar = true
+        set(value) {
+            field = value
+            if (!value && settings) home("our bar is gone")
+        }
 
     /** Android Auto's session, or null while none shows. */
     private var session: Any? = null
@@ -70,15 +83,15 @@ internal class HomeDoor(
 
     val bar
         get() = BarLook(
-            chosen, onHome = open, androidAuto = androidAutoShows,
-            call = calls.phone, timedCall = calls.running.takeIf { !open && chosen == BarButton.PHONE },
+            chosen, onHome = open && !settings, androidAuto = androidAutoShows,
+            call = calls.phone, timedCall = calls.running.takeIf { settings || !open && chosen == BarButton.PHONE },
         )
 
-    /** Android Auto does not show. [screen] says why. */
+    /** Android Auto does not show. [screen] says why. Settings stays: the driver can be in the middle of it. */
     fun withoutAndroidAuto(screen: CarScreen) {
         session = null
         picture = false
-        home("Android Auto is ${screen.name}")
+        if (!settings) home("Android Auto is ${screen.name}")
     }
 
     /** Android Auto shows. A new session comes to the front, and the same one leaves the page as it is. */
@@ -95,7 +108,13 @@ internal class HomeDoor(
     }
 
     fun exitIcon() {
-        if (session != null) home("exit icon")
+        // One that comes late, when a page of ours is in front already, changes nothing.
+        if (session != null && !open) home("exit icon")
+    }
+
+    /** The Settings card on Home. */
+    fun openSettings() {
+        if (open && hasBar) set(open = true, settings = true, "Settings card")
     }
 
     /** All apps on Home: Android Auto comes to the front with its list of apps. */
@@ -122,17 +141,20 @@ internal class HomeDoor(
 
     private fun home(reason: String) {
         chosen = BarButton.HOME
-        set(true, reason)
+        set(open = true, settings = false, reason)
     }
 
     private fun androidAuto(button: BarButton?, reason: String) {
         chosen = button
-        set(false, reason)
+        set(open = false, settings = false, reason)
     }
 
-    private fun set(open: Boolean, reason: String) {
-        if (this.open == open) return
+    private fun set(open: Boolean, settings: Boolean, reason: String) {
+        if (this.open == open && this.settings == settings) return
+        val page = if (this.settings || settings) "Settings" else "Home"
+        val opens = settings || open && !this.settings
         this.open = open
-        log("Home ${if (open) "opens" else "closes"}: $reason")
+        this.settings = settings
+        log("$page ${if (opens) "opens" else "closes"}: $reason")
     }
 }

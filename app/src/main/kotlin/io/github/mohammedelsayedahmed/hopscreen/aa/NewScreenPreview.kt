@@ -192,8 +192,8 @@ internal class NewScreenPreview(context: Context) : FrameLayout(context) {
                 Running(AaSessionProbe(app, AaSessionProbe.Config(preview = true, newScreen = newScreen, previewScreen = screen)))
                     .also { probe = it.probe; it.probe.start() }
             }
-            val config = AaServiceDiscovery.configFromSettings(app, preview = true, newScreen = newScreen, previewScreen = screen)
-            logger.log("Android Auto config: ${AaServiceDiscovery.settingsLine(app, config, screen.width, screen.height)}")
+            val config = AaServiceDiscovery.configFromSettings(app, preview = true, newScreen = newScreen, previewScreen = screen, size = session.probe.size)
+            logger.log("Android Auto config: ${AaServiceDiscovery.settingsLine(app, config, screen.width, screen.height, session.probe.size)}")
             show(session.probe, config)
             return session
         }

@@ -12,19 +12,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.aa.NightMode
 import io.github.mohammedelsayedahmed.hopscreen.carui.PrayerPlace
 import io.github.mohammedelsayedahmed.hopscreen.prayer.AsrRule
 import io.github.mohammedelsayedahmed.hopscreen.prayer.PrayerMethod
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.CarLook
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 
-/** The row in Settings that opens [CarHomeScreen]. Home exists only on the new car screen, so the group hides without it. */
+/**
+ * The row in Settings that opens [CarHomeScreen], and the look, which the car's own Settings page has too (#263). Both
+ * exist only on the new car screen, so the group hides without it.
+ */
 @Composable
 internal fun CarScreenGroup(onCarHome: () -> Unit) {
-    if (!AppSettings.newCarScreen(LocalContext.current)) return
+    val context = LocalContext.current
+    if (!AppSettings.newCarScreen(context)) return
+    settingsTick().intValue // redraw when the look changes in the car
     GroupLabel(stringResource(R.string.settings_group_car_screen))
     DashGroup {
         SettingsRow("settings.car_home", painterResource(R.drawable.ic_car), stringResource(R.string.car_home), stringResource(R.string.car_home_body), onClick = onCarHome)
+        RowDivider(start = 20.dp)
+        SettingBlock(stringResource(R.string.car_look), stringResource(R.string.car_look_body), inset = 20.dp) {
+            val looks = CarLook.entries
+            val labels = listOf(stringResource(R.string.adv_auto), stringResource(R.string.car_look_day), stringResource(R.string.car_look_night))
+            SegmentedBar(looks.mapIndexed { i, look -> Opt(look.stored, labels[i]) }, AppSettings.carLook(context).ordinal, "settings.car_look") {
+                NightMode.choose(context, looks[it])
+            }
+        }
     }
 }
 

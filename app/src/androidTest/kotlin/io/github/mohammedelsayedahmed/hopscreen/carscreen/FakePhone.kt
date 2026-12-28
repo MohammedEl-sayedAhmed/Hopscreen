@@ -48,11 +48,19 @@ internal class FakePhone(private val bench: Bench) {
         session.onExit = rig.display::openHome
         session.start()
         checkNotNull(waitUntil { session.isConnectionActive && channel != null }) { "no session" }
-        channel!!.sendControlEncrypted(AaFraming.MSG_SERVICE_DISCOVERY_REQUEST, ByteArray(0))
-        checkNotNull(waitUntil { has(AaFraming.CHANNEL_CONTROL, AaFraming.MSG_SERVICE_DISCOVERY_RESPONSE) }) { "no list of services" }
+        askForServices()
         val input = AaServiceDiscovery.CHANNEL_INPUT_SOURCE
         channel!!.sendChannelControl(input, AaFraming.MSG_CHANNEL_OPEN_REQUEST, AaProtobuf.Writer().int(1, 0).int(2, input).build())
         checkNotNull(waitUntil { AaSessionProbe.takesKeys }) { "no channel for keys" }
+    }
+
+    /** Asks what the car has, as at the start of each connection, and gives the app's answer. The size is in it. */
+    fun askForServices(): List<Byte> {
+        fun answers() = bodies(AaFraming.CHANNEL_CONTROL, AaFraming.MSG_SERVICE_DISCOVERY_RESPONSE)
+        val before = answers().size
+        channel!!.sendControlEncrypted(AaFraming.MSG_SERVICE_DISCOVERY_REQUEST, ByteArray(0))
+        checkNotNull(waitUntil { answers().size > before }) { "no list of services" }
+        return answers().last().toList()
     }
 
     private fun serve(socket: Socket) {
@@ -133,7 +141,6 @@ internal class FakePhone(private val bench: Bench) {
 
     fun sendCalls(vararg calls: MadeUpCall) = send(AaServiceDiscovery.CHANNEL_PHONE_STATUS, AaStatusLog.MSG_PHONE_STATUS, MadeUpCall.status(*calls))
 
-    private fun has(channelId: Int, id: Int) = got.any { it.channel == channelId && it.id == id }
     private fun bodies(channelId: Int, id: Int) = got.filter { it.channel == channelId && it.id == id }.map { it.body }
     private fun field(body: ByteArray, number: Int) = AaProtobuf.parse(body).first { it.number == number }
 

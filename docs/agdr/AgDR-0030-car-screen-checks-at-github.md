@@ -1,6 +1,6 @@
 # Check the car screen on an emulator at GitHub
 
-**Ticket**: #252, for the steps of #240. #260 added Home, the song card, the bar and three more groups. #257 added a call and two more groups.
+**Ticket**: #252, for the steps of #240. #260 added Home, the song card, the bar and three more groups. #257 added a call and two more groups. #263 added Settings and one more group.
 **Date**: 2026-12-28
 **Status**: accepted (PR for #252)
 
@@ -63,7 +63,7 @@
 6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
 7. The pictures stay for 14 days as a download, with one sheet for each screen size. Everybody can download them, so they hold only made-up data.
 8. The check is not required. A pull request that does not touch the car screen does not start it, and a required check that never starts would block the merge.
-9. **Seven groups.** `pages` runs pages, cover, encoder, language and touch. `home`, `song`, `bar`, `call` and `callpictures` run the one section with their name. `rest` runs every section that is in no other group: today only rate, so the next steps of #240 have room. One red group does not stop the other one. A run by hand with named sections uses one machine.
+9. **Eight groups.** `pages` runs pages, cover, encoder, language and touch. `home`, `song`, `bar`, `call`, `callpictures` and `settings` run the one section with their name. `rest` runs every section that is in no other group: today only rate, so the next steps of #240 have room. One red group does not stop the other one. A run by hand with named sections uses one machine.
 10. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
 
 ## Consequences

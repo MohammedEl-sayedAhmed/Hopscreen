@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  *
  * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden. The bar
  * (#253) stands above both, unless the driver wants Android Auto's own bar. A running call (#257) shows on Home, on the
- * bar, and as a strip over Android Auto.
+ * bar, and as a strip over Android Auto. Settings (#263) is a page in the place of Home.
  */
 internal class LivingCarScreen(
     private val context: Context,
@@ -72,7 +72,7 @@ internal class LivingCarScreen(
     /** Asks for the calls while a window shows. Asking is what makes the app read them (#242). */
     private var callWatch: Job? = null
 
-    private val home = CarHome(context, calls, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
+    private val home = CarHome(context, calls, onOpenAa, onAllApps = ::closeHome, onSettings = ::openSettings, onDrawn = ::homeDrawn)
     private val bar = CarBar(::press)
     private val strip = CarStrip(calls)
     private val door = HomeDoor(
@@ -123,13 +123,15 @@ internal class LivingCarScreen(
             home.units = units
             home.guide = if (session == null) screen else null
             if (session == null) door.withoutAndroidAuto(screen) else door.withAndroidAuto(session)
+            val ownBar = if (session != null) session.area == null else AppSettings.aaOwnBar(context)
+            door.hasBar = !ownBar
+            home.settingsCard = !ownBar
             // The first parts, so that every other one stands above them. Home covers the frame.
             viewOf(frame, window).visibility = if (session?.area != null) View.VISIBLE else View.GONE
             bar.units = units
             // Before the strip is placed: a call that runs through a new size gets its view at once.
             strip.units = units
             placeHome(window)
-            val ownBar = if (session != null) session.area == null else AppSettings.aaOwnBar(context)
             viewOf(bar.part, window).visibility = if (ownBar) View.GONE else View.VISIBLE
         } else {
             door.noLayout()
@@ -153,10 +155,11 @@ internal class LivingCarScreen(
         page = null
     }
 
-    /** Home, the bar and the call strip as the door says. */
+    /** Home or Settings, the bar and the call strip as the door says. */
     private fun placeHome(window: CarWindow) {
         val view = viewOf(home.part, window)
         val open = door.open
+        home.settings = door.settings
         // Android Auto comes to the front. Home still draws once, see-through, because the first drawing is slow and the
         // driver must not wait for it later. Then [homeDrawn] hides it.
         view.alpha = if (open || view === drawnHome) 1f else 0f
@@ -208,6 +211,12 @@ internal class LivingCarScreen(
     /** All apps: Android Auto is in front again. */
     private fun closeHome() {
         door.allApps()
+        window?.let(::placeHome)
+    }
+
+    /** The Settings card on Home. */
+    private fun openSettings() {
+        door.openSettings()
         window?.let(::placeHome)
     }
 

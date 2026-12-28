@@ -14,8 +14,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarCalls
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarPage
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
-import io.github.mohammedelsayedahmed.hopscreen.carui.Home
+import io.github.mohammedelsayedahmed.hopscreen.carui.HomePage
 import io.github.mohammedelsayedahmed.hopscreen.carui.MusicKeys
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -53,7 +54,8 @@ class CarStatusPreviewActivity : ComponentActivity() {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val units = CarUnits(constraints.maxWidth, constraints.maxHeight)
                     if (units.designed) {
-                        Home(units, screen, keys, calls, onOpenAa = {}, onAllApps = {})
+                        // No Settings card: this page has no bar, so there would be no way back.
+                        CarPage(units) { HomePage(screen, keys, calls, onOpenAa = {}, onAllApps = {}, onSettings = null) }
                     } else {
                         AndroidView({ CarStatusView(it, screen) {} }, Modifier.fillMaxSize())
                     }
