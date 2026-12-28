@@ -16,8 +16,8 @@
 // and taps Home, Looks.kt has the sizes, day, night and Arabic for the pictures, and MadeUpSong.kt has the songs.
 // FakePhone.kt is the phone's side of a real session: use it for what the app sends to Android Auto and gets from it.
 //
-// At GitHub, the sections run in three groups at the same time. A new section runs in the group "rest" by itself.
-// car-screen.yml has the lists of the other two, for when one group takes too long.
+// At GitHub, the sections run in groups at the same time. A new section runs in the group "rest" by itself. car-screen.yml
+// has the other groups: a section that takes more than about 2 minutes gets one of its own there.
 //
 // The block runs with a Bench (Bench.kt): rig(), phone, pictures, say() and check(). Only made-up songs, names and times
 // go into a picture, because everybody can download it. The machine is slow and its speed changes, so wait with

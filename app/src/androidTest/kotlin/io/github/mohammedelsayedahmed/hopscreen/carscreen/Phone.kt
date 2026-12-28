@@ -6,12 +6,15 @@ import android.app.Instrumentation
 import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
+import android.hardware.display.DisplayManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.LocaleList
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.Display
+import android.view.Surface
 import io.github.mohammedelsayedahmed.hopscreen.video.CarStatusPreviewActivity
 import java.io.InputStream
 
@@ -98,7 +101,13 @@ internal class Phone(private val program: Instrumentation, private val app: Cont
 
     fun restore() {
         restoreLanguage()
-        front?.let { page -> program.runOnMainSync { page.finish() } }
+        front?.let { page ->
+            program.runOnMainSync { page.finish() }
+            // The page was wide. Android is busy until the phone has turned back.
+            val screen = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+            waitUntil(10_000) { page.isDestroyed && screen.rotation == Surface.ROTATION_0 }
+            SystemClock.sleep(2000)
+        }
         front = null
         if (hasPlace) app.getSystemService(LocationManager::class.java).removeTestProvider(PROVIDER)
         hasPlace = false

@@ -33,6 +33,8 @@ internal val CarRig.inFront: BarLook get() = door.bar
 
 /** True when the car's picture has the clock card and the ground of Home, in the colours of [night]. */
 internal fun CarRig.homeShows(night: Boolean? = NightMode.night.value): Boolean {
+    // The app makes its window a moment after the first page was asked for.
+    if (window == null) return false
     val colours = CarColors.of(night)
     val clock = home.clock
     // The end of the clock card has no text, and the strip below the card has the ground.

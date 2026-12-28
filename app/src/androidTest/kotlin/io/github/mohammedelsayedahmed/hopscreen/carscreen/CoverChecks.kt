@@ -29,6 +29,7 @@ internal val coverChecks = Section("cover") {
         rig.display.showStatus(screen)
         SystemClock.sleep(100)
     }
+    check("a status page takes the place of the last video picture", waitUntil { rig.car.number == null } != null)
     rig.startVideo()
     check(
         "a new session gets one new surface, in the same window",

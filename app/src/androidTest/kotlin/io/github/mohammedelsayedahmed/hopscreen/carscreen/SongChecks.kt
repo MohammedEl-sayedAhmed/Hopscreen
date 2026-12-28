@@ -87,7 +87,7 @@ private fun Bench.hiddenCard() {
     fun rests(name: String, next: MadeUpSong) {
         session.play(next)
         SystemClock.sleep(1500)
-        check("$name: nobody asks for the song", song.value == null, song.value ?: "none")
+        check("$name: nobody asks for the song", song.value == null, if (song.value == null) "nobody" else "somebody")
         rig.car.still()
         val before = rig.car.pictures
         SystemClock.sleep(4000)

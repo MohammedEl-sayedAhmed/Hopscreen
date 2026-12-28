@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * blocks for a map and a black bar of 80 dp at its left. The empty margins of the video are pink, so that a picture shows
  * any mistake. The picture stands still until [paint] draws it again.
  */
-internal class BarRig(bench: Bench, width: Int, height: Int) {
+internal class BarRig(private val bench: Bench, width: Int, height: Int) {
     val rig: CarRig
     val config: AaServiceDiscovery.Config
     private val unit = height / 720f
@@ -56,7 +56,13 @@ internal class BarRig(bench: Bench, width: Int, height: Int) {
         openAndroidAuto()
         checkNotNull(waitUntil { surface != null }) { "no surface for the video" }
         // The view counts only pictures that are decoded after it was made.
-        rig.car.after(::paint)
+        val before = rig.car.pictures
+        paint()
+        if (waitUntil(10_000) { rig.car.pictures > before } == null) {
+            // Seen once, right after the phone turned. This picture stands still, and a real Android Auto sends the next one.
+            bench.say("INFO no new picture at the car in 10 s, with $before pictures before. The video is painted again.")
+            rig.car.after(::paint)
+        }
         checkNotNull(waitUntil { rig.inFront.androidAuto }) { "the first picture was not seen" }
         rig.car.still()
     }
