@@ -25,6 +25,7 @@ object CarProfiles {
         "video_bitrate_kbps",
         "video_dpi_auto",
         "video_dpi_manual",
+        AppSettings.KEY_UI_SIZE,
         "aa_fill_mode",
         "aa_auto_crop",
         "aa_picture_size",
@@ -65,13 +66,19 @@ object CarProfiles {
         return values
     }
 
-    /** Writes the values that [snapshot] holds. A key missing from it (a profile from an older version) is left as it is. */
+    /**
+     * Writes the values that [snapshot] holds. A key missing from it (a profile from an older version) is left
+     * as it is. Only the size differs: a profile from before that key was saved with today's medium, so it loads as medium.
+     */
     internal fun restoreValues(snapshot: Map<String, Any>, editor: SharedPreferences.Editor) {
         for (key in PROFILE_KEYS) {
             when (val value = snapshot[key] ?: continue) {
                 is Boolean -> editor.putBoolean(key, value)
                 else -> editor.putString(key, value.toString())
             }
+        }
+        if (snapshot.isNotEmpty() && AppSettings.KEY_UI_SIZE !in snapshot) {
+            editor.putString(AppSettings.KEY_UI_SIZE, AppSettings.UiSize.MEDIUM.stored)
         }
     }
 

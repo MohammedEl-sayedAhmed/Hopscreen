@@ -132,7 +132,7 @@
 
     <!-- Advanced: the page with the sub-screens, and the sub-screens (#44) -->
     <string name="adv_car_picture">صورة السيارة</string>
-    <string name="adv_car_picture_body">حجم الصورة وملاءمتها وحجم النص على شاشة السيارة</string>
+    <string name="adv_car_picture_body">الحجم وجودة الصورة وملاءمتها على شاشة السيارة</string>
     <string name="adv_sound">الصوت والميكروفون</string>
     <string name="adv_sound_body">أين يعمل الصوت والموسيقى</string>
     <string name="adv_dev">أدوات المطوّر</string>
@@ -140,7 +140,15 @@
     <string name="adv_auto">تلقائي</string>
     <string name="adv_reconnecting">جارٍ إعادة اتصال &#8296;Android&#160;Auto&#8297; بالإعداد الجديد…</string>
 
-    <string name="adv_picture_size">حجم الصورة</string>
+    <string name="adv_ui_size">الحجم على شاشة السيارة</string>
+    <string name="adv_ui_size_body">حجم النصوص والأزرار والبطاقات في &#8296;Android&#160;Auto&#8297;. الحجم الصغير يترك مساحة أكبر للخريطة.</string>
+    <string name="adv_ui_size_small">صغير</string>
+    <string name="adv_ui_size_medium">متوسط</string>
+    <string name="adv_ui_size_large">كبير</string>
+    <string name="adv_ui_size_number">رقم</string>
+    <string name="adv_dpi_now">رقم &#8296;DPI&#8297; الآن: %1$d</string>
+    <string name="adv_dpi_help">الرقم الأعلى يجعل كل شيء أكبر.</string>
+    <string name="adv_picture_size">جودة الصورة</string>
     <string name="adv_picture_size_body">التلقائي يستخدم &#8296;1080p&#8297; على شاشات السيارة العريضة و&#8296;720p&#8297; على الصغيرة.</string>
     <string name="adv_fit">ملاءمة الشاشة</string>
     <string name="adv_fit_body">كيف تملأ الصورة شاشة السيارة.</string>
@@ -150,10 +158,6 @@
     <string name="adv_fit_whole_body">يعرض كل شيء مع أشرطة سوداء.</string>
     <string name="adv_fit_fill">ملء الشاشة</string>
     <string name="adv_fit_fill_body">من الحافة إلى الحافة، وتُقصّ الحواف.</string>
-    <string name="adv_text_size">حجم النص</string>
-    <string name="adv_text_size_body">تلقائي، أو رقم &#8296;DPI&#8297;. الرقم الأعلى يجعل النص أصغر.</string>
-    <string name="adv_text_number">رقم &#8296;DPI&#8297;</string>
-    <string name="adv_text_auto_now">التلقائي الآن: %1$d</string>
     <string name="adv_shape">شكل شاشة السيارة</string>
     <string name="adv_shape_body">يُكتشف من السيارة. غيّره فقط إذا كان خاطئًا.</string>
     <string name="adv_shape_wide">عريضة</string>
@@ -243,7 +247,7 @@
     <string name="dev_page_closed">مغلقة</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
     <string name="dev_custom_size">حجم مخصص</string>
-    <string name="dev_custom_size_body">يستبدل حجم الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>
+    <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>
     <string name="dev_width">العرض (بكسل)</string>
     <string name="dev_height">الارتفاع (بكسل)</string>
     <string name="dev_frame_rate">معدل الإطارات</string>

@@ -5,6 +5,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaFillMode
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaSize
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.CarOrientation
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.FitChoice
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.UiSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -132,10 +133,33 @@ class AdvancedSettingsTest {
     }
 
     @Test
-    fun `auto text size follows the picture size`() {
-        assertEquals(213, AppSettings.autoVideoDpi(1280, 720))
-        assertEquals(319, AppSettings.autoVideoDpi(1920, 1080))
-        assertEquals(120, AppSettings.autoVideoDpi(800, 100))
+    fun `each size follows the short side of the visible picture`() {
+        assertEquals(listOf(177, 213, 256), UiSize.values().map { AppSettings.autoVideoDpi(1760, 720, it) })
+        assertEquals(listOf(265, 319, 384), UiSize.values().map { AppSettings.autoVideoDpi(1920, 1080, it) })
+        assertEquals(80, AppSettings.autoVideoDpi(800, 100, UiSize.MEDIUM))
+        assertEquals(640, AppSettings.autoVideoDpi(3840, 2160, UiSize.LARGE))
+    }
+
+    @Test
+    fun `the size is medium until another one is chosen, and an unknown value reads as medium`() {
+        assertEquals(UiSize.MEDIUM, AppSettings.uiSize(FakeSharedPreferences().context()))
+        assertEquals(UiSize.MEDIUM, AppSettings.uiSize(FakeSharedPreferences(mapOf("aa_ui_size" to "huge")).context()))
+        assertEquals(listOf("small", "medium", "large"), UiSize.values().map { it.stored })
+        for (size in UiSize.values()) {
+            assertEquals(size, AppSettings.uiSize(FakeSharedPreferences(mapOf("aa_ui_size" to size.stored)).context()))
+        }
+    }
+
+    @Test
+    fun `a number typed before the sizes came stays in use, and a chosen size keeps it stored`() {
+        val prefs = FakeSharedPreferences(mapOf("video_dpi_auto" to false, "video_dpi_manual" to "200"))
+        val context = prefs.context()
+        assertEquals(200, AppSettings.videoDpi(context, 1760, 720))
+        assertEquals("number", AppSettings.sizeName(context))
+        AppSettings.setUiSize(context, UiSize.SMALL)
+        assertEquals(177, AppSettings.videoDpi(context, 1760, 720))
+        assertEquals("small", AppSettings.sizeName(context))
+        assertEquals("200", prefs.getString("video_dpi_manual", null))
     }
 
     @Test
@@ -150,7 +174,7 @@ class AdvancedSettingsTest {
     @Test
     fun `a change to a picture setting reconnects Android Auto, a change to sound or logging does not`() {
         val reconnect = listOf(
-            "aa_picture_size", "aa_fill_mode", "aa_auto_crop", "video_dpi_auto", "video_dpi_manual", "car_orientation",
+            "aa_picture_size", "aa_fill_mode", "aa_auto_crop", "video_dpi_auto", "video_dpi_manual", "aa_ui_size", "car_orientation",
             "video_resolution_mode", "video_resolution_custom_width", "video_resolution_custom_height", "video_frame_rate",
         )
         reconnect.forEach { assertTrue(it, it in AppSettings.VIDEO_SETTING_KEYS) }
@@ -162,6 +186,7 @@ class AdvancedSettingsTest {
     @Test
     fun `a car profile keeps the picture size and the fit choice`() {
         assertTrue("aa_picture_size" in CarProfiles.PROFILE_KEYS)
+        assertTrue("aa_ui_size" in CarProfiles.PROFILE_KEYS)
         assertTrue("aa_fill_mode" in CarProfiles.PROFILE_KEYS)
         assertTrue("aa_auto_crop" in CarProfiles.PROFILE_KEYS)
         removed.forEach { assertFalse(it in CarProfiles.PROFILE_KEYS) }

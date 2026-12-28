@@ -138,7 +138,7 @@
 
     <!-- Advanced: the page with the sub-screens, and the sub-screens (#44) -->
     <string name="adv_car_picture">Car picture</string>
-    <string name="adv_car_picture_body">Size, fit and text size on the car screen</string>
+    <string name="adv_car_picture_body">Size, quality and fit on the car screen</string>
     <string name="adv_sound">Sound and mic</string>
     <string name="adv_sound_body">Where voice and music play</string>
     <string name="adv_dev">Developer tools</string>
@@ -148,7 +148,15 @@
     <string name="adv_1080p" translatable="false">1080p</string>
     <string name="adv_reconnecting">Reconnecting Android&#160;Auto with the new setting…</string>
 
-    <string name="adv_picture_size">Picture size</string>
+    <string name="adv_ui_size">Size on the car screen</string>
+    <string name="adv_ui_size_body">How large Android&#160;Auto draws text, buttons and cards. Small leaves more room for the map.</string>
+    <string name="adv_ui_size_small">Small</string>
+    <string name="adv_ui_size_medium">Medium</string>
+    <string name="adv_ui_size_large">Large</string>
+    <string name="adv_ui_size_number">Number</string>
+    <string name="adv_dpi_now">DPI now: %1$d</string>
+    <string name="adv_dpi_help">A higher number draws everything larger.</string>
+    <string name="adv_picture_size">Picture quality</string>
     <string name="adv_picture_size_body">Auto uses 1080p on wide car screens and 720p on small ones.</string>
     <string name="adv_fit">Fit to screen</string>
     <string name="adv_fit_body">How the picture fills the car screen.</string>
@@ -158,10 +166,6 @@
     <string name="adv_fit_whole_body">Shows everything, with black bars.</string>
     <string name="adv_fit_fill">Fill the screen</string>
     <string name="adv_fit_fill_body">Edge to edge. The edges are cut off.</string>
-    <string name="adv_text_size">Text size</string>
-    <string name="adv_text_size_body">Auto, or a DPI number. A higher number makes text smaller.</string>
-    <string name="adv_text_number">DPI number</string>
-    <string name="adv_text_auto_now">Auto now: %1$d</string>
     <string name="adv_dpi_label" translatable="false">DPI</string>
     <string name="adv_shape">Car screen shape</string>
     <string name="adv_shape_body">Found from the car. Change it only if it is wrong.</string>
@@ -252,7 +256,7 @@
     <string name="dev_page_closed">Closed</string>
     <string name="dev_group_picture">Picture tests</string>
     <string name="dev_custom_size">Custom size</string>
-    <string name="dev_custom_size_body">Replaces Picture size. Uses the closest size Android&#160;Auto offers.</string>
+    <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>
     <string name="dev_width">Width (px)</string>
     <string name="dev_height">Height (px)</string>
     <string name="dev_frame_rate">Frame rate</string>
