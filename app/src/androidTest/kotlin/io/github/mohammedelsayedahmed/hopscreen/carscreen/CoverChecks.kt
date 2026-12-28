@@ -42,10 +42,10 @@ private fun Bench.openAndCloseManyTimes(rig: CarRig, parts: TestParts) {
     val uncovers = mutableListOf<Long?>()
     repeat(100) { round ->
         rig.show(parts.home)
-        covers += waitUntil(5000) { rig.car.showsHome }
+        covers += waitUntil(2000) { rig.car.showsHome }
         SystemClock.sleep(50)
         rig.hide(parts.home)
-        uncovers += waitUntil(5000) { rig.car.number != null }
+        uncovers += waitUntil(2000) { rig.car.number != null }
         if (round % 10 == 0) {
             rig.show(parts.bar)
             SystemClock.sleep(60)
@@ -71,8 +71,10 @@ private fun Bench.coverForLong(rig: CarRig, parts: TestParts) {
     val open = drawnIn8s()
     rig.show(parts.home)
     waitUntil { rig.car.showsHome }
+    val first = rig.car.pictures
     val covered = drawnIn8s()
-    check("the page stays for 8 s", rig.car.showsHome)
+    val without = rig.car.seen.drop(first).count { !it.home }
+    check("the page stays for 8 s", rig.car.showsHome && without == 0, "${rig.car.pictures - first} pictures, $without without the page")
     check("the video goes on below the page", covered > open * 0.5, "pictures in 8 s: covered=$covered open=$open")
     rig.hide(parts.home)
     val ms = rig.waitForVideo()

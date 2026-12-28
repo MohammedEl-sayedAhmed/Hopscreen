@@ -20,11 +20,11 @@ A debug build is signed with `app/debug.keystore`, which is in the repository. S
 [Android CI](../.github/workflows/android-ci.yml) runs on every pull request and on every push to `main`:
 
 ```bash
-./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest
+./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest compileGithubDebugAndroidTestKotlin
 ./gradlew processGithubReleaseManifest processPlayReleaseManifest
 ```
 
-The first command builds both flavors and runs their unit tests. The second command makes the release manifests of both flavors, and `.github/scripts/check_manifests.py` checks them. CI also checks that both APKs come from a clean checkout, and uploads the `github` debug APK.
+The first command builds both flavors, runs their unit tests, and compiles the check program of the car screen. The second command makes the release manifests of both flavors, and `.github/scripts/check_manifests.py` checks them. CI also checks that both APKs come from a clean checkout, and uploads the `github` debug APK.
 
 [CodeQL](../.github/workflows/codeql.yml) builds `assembleGithubDebug` and `assemblePlayDebug` to scan the code.
 
@@ -46,7 +46,7 @@ The results are at the bottom of the run's page, one download for each group, su
 - `car-screen/all-1760x720.png` and the others: all pictures of one screen size on one sheet. The folders next to them have the pictures in full size.
 - `logcat.txt` and `emulator.log`: for a crash, or an emulator that did not start.
 
-**On your computer.** The emulator needs about 4 GB of free memory, a processor with virtual machines turned on, and the Android 16 image. The script stops when the device is not an emulator, because the checks change the clock and the language, and remove Hopscreen first.
+**On your computer.** The emulator needs about 4 GB of free memory, a processor with virtual machines turned on, and the Android 16 image. The script stops when the device is not an emulator, because the checks change the clock and the language, and remove Hopscreen first. For another Android version, use its image in the first two commands, such as `system-images;android-29;default;x86_64`.
 
 ```bash
 sdkmanager emulator platform-tools "system-images;android-36;default;x86_64"

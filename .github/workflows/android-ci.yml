@@ -63,8 +63,10 @@ jobs:
           restore-keys: gradle-android-ci-${{ runner.os }}-${{ runner.arch }}-
 
       # Both flavors (AgDR-0011): github has the in-app update, play has none.
-      - name: Build both flavors and run their unit tests
-        run: ./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest --no-daemon
+      # The last task only compiles the check program of the car screen (AgDR-0030). Car screen does not run for every
+      # change, so a rename in the app could break the program and no check would show it.
+      - name: Build both flavors, run their unit tests, compile the car screen checks
+        run: ./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest compileGithubDebugAndroidTestKotlin --no-daemon
 
       # Fails when the play manifest has an update piece, or the github manifest lacks one. The release
       # manifests come from the manifest tasks only: no release build, so the extra time is a few seconds.
