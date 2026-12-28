@@ -1,6 +1,6 @@
 # Check the car screen on an emulator at GitHub
 
-**Ticket**: #252, for the steps of #240
+**Ticket**: #252, for the steps of #240. #260 added Home, the song card, the bar and three more groups.
 **Date**: 2026-12-28
 **Status**: accepted (PR for #252)
 
@@ -50,7 +50,7 @@
 | Option | For | Against |
 |--------|-----|---------|
 | One machine for all | Simple. | One run took up to 9 min 33 s of its 12 minutes, and each step of #240 brings new sections. |
-| **Two groups at the same time: a named list, and "all the others"** | About half the time. A new section always runs, because it is in "all the others" until somebody moves it. | Two emulators to start. |
+| **Some groups at the same time: named ones, and "all the others"** | Each group is short. A new section always runs, because it is in "all the others" until somebody moves it. | An emulator to start for each group. |
 | A named list for each group | Easy to read. | A section that is in no list never runs, and nobody sees it. |
 
 ## Decision
@@ -63,16 +63,16 @@
 6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
 7. The pictures stay for 14 days as a download, with one sheet for each screen size. Everybody can download them, so they hold only made-up data.
 8. The check is not required. A pull request that does not touch the car screen does not start it, and a required check that never starts would block the merge.
-9. **Two groups.** `pages` runs pages, cover, language and touch. `rest` runs every section that is not in the list of `pages`: today encoder and rate. One red group does not stop the other one. A run by hand with named sections uses one machine.
+9. **Five groups.** `pages` runs pages, cover, encoder, language and touch. `home`, `song` and `bar` run the one section with their name. `rest` runs every section that is in no other group: today only rate, so the next steps of #240 have room. One red group does not stop the other one. A run by hand with named sections uses one machine.
 10. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
 
 ## Consequences
 
 - The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the hand-over of the APKs. The groups start at the same time, so they do not add up.
-- On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. In two groups, that is about 190 s for `pages` and 155 s for `rest`.
+- On one machine, a run took 9 min 41 s, and the next one 11 min 45 s, so the speed of the machines changes by a fifth. In the first run, the emulator was ready after 40 s, and the sections took: rate 118 s, pages 83 s, cover 72 s, encoder 36 s, language 25 s, touch 12 s. With the five groups, one run took: bar 252 s, pages 202 s, home 191 s, rate 125 s, song 116 s.
 - A run stops after 20 minutes of work: 8 for the build, 11 for the groups and 1 for the last job. The wait for a free machine comes on top.
 - The program has 400 s at GitHub. It started 87 to 210 s after its job, so it always ends before the 11 minutes (660 s) are over. Only then do the logs and the pictures of a hang stay. Change both limits together.
-- When `rest` gets too long, move sections to the list `PAGES_GROUP` in the workflow, or add a third group.
+- Before the bar had its own group, rate and bar together took 397 s of the 400 s. When `rest` gets too long, give a section its own group: its name goes into the matrix and into `OWN_GROUP` in the workflow.
 - The emulator reaches about 16 pictures per second, not 30. So a limit for a time or a rate must be wide. The rate check fails only below 70 % of the old car screen. A smaller loss shows only on a phone.
 - Google's tools (`cmdline-tools`) have a fixed version and a checksum. The emulator and the Android image are always the newest ones, because `sdkmanager` offers no older ones. An update there can break the check with no change in our code.
 - Dependabot keeps the actions current. The digest of the container and the version of `cmdline-tools` need an update by hand.
@@ -92,6 +92,8 @@
   | The program hangs | "The program was stopped after 60 s" (400 s in a normal run) |
   | The program ends too early, with no error | "The program did not reach its end" |
   | The emulator does not start | "The emulator did not start in 60 s" (300 s in a normal run) |
+
+- [A run where the app wrote the song into its logs on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52378772983): the section `song` found the title, the artist and the album in the app's log and in the system log. The other four groups passed.
 
 GitHub deletes the logs of a run after some time.
 

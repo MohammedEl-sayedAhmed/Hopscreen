@@ -38,7 +38,15 @@ The check program in `app/src/androidTest/` runs inside the app on an Android em
 
 **At GitHub.** The check "Car screen" starts by itself on a pull request that changes the car screen. To start it by hand, open Actions, then "Car screen", then "Run workflow". The button is there when the workflow is on `main`. You can name some sections only, such as `pages,touch`.
 
-The checks run in two groups at the same time: `pages` and `rest`. The check "Car screen" is green only when both passed. A run with named sections uses one machine, and its group is called `chosen`.
+The checks run in five groups at the same time. The check "Car screen" is green only when all of them passed. A run with named sections uses one machine, and its group is called `chosen`.
+
+| Group | Sections |
+|---|---|
+| `pages` | `pages`, `cover`, `encoder`, `language` and `touch`: the car window, Android Auto's video and the touches |
+| `home` | `home`: our own start page, its way in and out of Android Auto, its music buttons, its clock, day and night |
+| `song` | `song`: the song card, and that a song never reaches a log or a file |
+| `bar` | `bar`: our bar beside Android Auto, and what each button does |
+| `rest` | Every other section. Today that is `rate`, the pictures per second |
 
 The results are at the bottom of the run's page, one download for each group, such as `car-screen-pages`. GitHub keeps them for 14 days:
 
