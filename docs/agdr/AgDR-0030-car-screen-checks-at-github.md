@@ -2,10 +2,88 @@
 
 **Ticket**: #252, for the steps of #240
 **Date**: 2026-12-28
-**Status**: draft. The first runs decide how the emulator gets the processor's help for virtual machines.
+**Status**: accepted (PR for #252)
 
 ## Context
 
 - The new car screen (#240) needs checks on a real Android system: the pictures of each page, touches, and no break in the video when a page opens. Until now they ran by hand on one laptop, from files that were not in the repository.
 - Each run needs about 4 GB of free memory there, and a pull request does not show if the checks still pass.
-- GitHub's machines are free for a public repository.
+- GitHub's machines are free for a public repository. The emulator needs `/dev/kvm` there, the processor's help for virtual machines. Without it, the emulator is too slow.
+- The runner's normal user cannot open `/dev/kvm`. A probe on `ubuntu-24.04` showed `crw-rw---- root kvm`, and the user is not in the group `kvm`.
+
+## Options Considered
+
+### Where the checks run
+
+| Option | For | Against |
+|--------|-----|---------|
+| **An emulator at GitHub** | Runs by itself for each pull request, needs nothing of the owner's laptop. | Slow, and its speed changes. No graphics card. |
+| The laptop, by hand | A person sees the result at once. | Takes the memory that the owner needs, and is easily forgotten. |
+| Real phones at a paid service | Real phones. | Costs money, needs a secret, and sends the app to another company. |
+
+### How the emulator gets `/dev/kvm`
+
+| Option | For | Against |
+|--------|-----|---------|
+| A step as root on the machine that opens the device for every user | GitHub's own advice, short. | A root step in a workflow was not wanted. It changes the whole machine. |
+| **A container that gets this one device** | A documented setting of GitHub Actions (`options: --device`). Nothing else of the machine changes. | A second job, and the user inside the container is root. `harden-runner` does not support container jobs. |
+| No virtual machine help | No rights at all. | Too slow for the checks. |
+
+### Who starts the emulator
+
+| Option | For | Against |
+|--------|-----|---------|
+| **Plain steps with Google's own tools** | No new outside part. About 30 lines that we can read. | We keep them up to date ourselves. |
+| A ready-made emulator action | Shorter. | One more outside part with its own updates. It also expects a machine where `/dev/kvm` is open. |
+
+### Which Android
+
+| Option | For | Against |
+|--------|-----|---------|
+| **Android 16, the plain image** | The app's `targetSdk`. The image has no Google apps, so nothing updates itself during the checks, and the download is 0.8 GB. | No Android Auto. The program plays that part anyway. |
+| Android 16 with Google's apps | Closer to a phone. | 1.9 GB, and the apps work in the background after each start. |
+| Android 10 as a second one | The oldest version that the app supports. #241 had a fault only there. | Twice the machines. It can come later. |
+
+## Decision
+
+1. The check program is in `app/src/androidTest/`. It uses only `android.app.Instrumentation`, no test library. Each section is one file and one line in `CarScreenChecks.kt`.
+2. The workflow `car-screen.yml` has two jobs. The first one builds both APKs like Android CI does. The second one runs the emulator in a container, and it has no Gradle.
+3. **The container** is `eclipse-temurin:17-jdk-noble` with a fixed digest. It gets `/dev/kvm` and nothing more: no `--privileged`, no added capability. **The user inside the container is root, and Docker gives it a device that the runner's normal user may not open.** GitHub deletes the machine after the job.
+4. The second job has no `harden-runner`, because that action does not support container jobs. The job has `contents: read`, no secret and no saved token. The first job keeps `harden-runner`.
+5. **A green check means that the program reached its end and that nothing failed.** `am instrument` ends with status 0 also after a crash. So the program writes a last line with its numbers of PASS and FAIL, and `car_screen_result.py` compares them with the lines in the output. No last line, other numbers, no PASS or one FAIL: the job fails.
+6. The script works only on an emulator, because the checks change the clock and the language and remove the app first.
+7. The pictures stay for 14 days as a download, with one sheet for each screen size. Everybody can download them, so they hold only made-up data.
+8. The check is not required. A pull request that does not touch the car screen does not start it, and a required check that never starts would block the merge.
+9. The Gradle cache is the one of Android CI, read only. The check program adds no library, so this workflow saves nothing of its own.
+
+## Consequences
+
+- The container costs about 35 seconds: 7 s to start it, 11 s for the packages, and the rest for the second job with its hand-over of the APKs. The first run took 9 min 41 s in total. The emulator was ready after 40 s, and the checks took about 6 minutes.
+- Both jobs together stop after 20 minutes. Each new section uses a part of that.
+- The emulator reaches about 16 pictures per second, not 30. So a limit for a time or a rate must be wide. The rate check fails only below 70 % of the old car screen. A smaller loss shows only on a phone.
+- Google's tools (`cmdline-tools`) have a fixed version and a checksum. The emulator and the Android image are always the newest ones, because `sdkmanager` offers no older ones. An update there can break the check with no change in our code.
+- Dependabot keeps the actions current. The digest of the container and the version of `cmdline-tools` need an update by hand.
+- Without `harden-runner`, nobody records which servers the second job talks to. It gets no secret that it could lose.
+- A car, a real phone, Android Auto itself, the real decoder and Android 10 to 15 are not covered. `docs/building.md` says how to run the checks on a computer, also with another Android image.
+
+## Evidence
+
+- [The first full run](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52346220515): 71 checks passed in all six sections.
+- [A run that was broken on purpose](https://github.com/MohammedEl-sayedAhmed/Hopscreen/actions/runs/52348186231), with one job for each case. Every job failed, for the right reason:
+
+  | What was broken | What the job said |
+  |---|---|
+  | One check fails | The FAIL line |
+  | The app crashes | "The app crashed" and "The program did not reach its end" |
+  | The program hangs | "The program was stopped after 60 s" (600 s in a normal run) |
+  | The program ends too early, with no error | "The program did not reach its end" |
+  | The emulator does not start | "The emulator did not start in 60 s" (300 s in a normal run) |
+
+GitHub deletes the logs of a run after some time.
+
+## Artifacts
+
+- Issues #252 and #240
+- `app/src/androidTest/`, `.github/workflows/car-screen.yml`
+- `.github/scripts/car_screen_checks.sh`, `car_screen_result.py` and its tests
+- `docs/building.md`, "Check the car screen"
