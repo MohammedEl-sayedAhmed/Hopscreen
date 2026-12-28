@@ -98,7 +98,7 @@ fun backTarget(screen: Screen, fromSettings: Boolean, nearbyFrom: Screen): Scree
     Screen.NEARBY -> nearbyFrom
     Screen.CAR_PICTURE, Screen.SOUND_MIC, Screen.UPDATES, Screen.DEVELOPER -> Screen.ADVANCED
     Screen.CAR_TEST -> Screen.DEVELOPER
-    Screen.ADVANCED -> Screen.SETTINGS
+    Screen.ADVANCED, Screen.CAR_HOME -> Screen.SETTINGS
     Screen.HELP, Screen.ABOUT -> if (fromSettings) Screen.SETTINGS else Screen.HOME
     else -> Screen.HOME
 }

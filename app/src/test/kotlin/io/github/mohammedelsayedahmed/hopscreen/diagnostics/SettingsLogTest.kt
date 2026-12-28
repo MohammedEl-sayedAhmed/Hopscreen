@@ -1,9 +1,19 @@
 package io.github.mohammedelsayedahmed.hopscreen.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsLogTest {
+
+    @Test
+    fun `the method and the Asr rule of the prayer times stay out of the log`() {
+        assertFalse(SettingsLog.logged("car_home_prayer_method"))
+        assertFalse(SettingsLog.logged("car_home_prayer_asr"))
+        assertTrue(SettingsLog.logged("car_home_prayer"))
+        assertTrue(SettingsLog.logged("video_frame_rate"))
+    }
 
     @Test
     fun `a change shows the old and the new value`() {

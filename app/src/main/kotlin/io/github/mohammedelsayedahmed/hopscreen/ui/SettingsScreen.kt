@@ -81,9 +81,10 @@ fun SubScreen(title: String, name: String, onBack: () -> Unit, content: @Composa
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit, onCarHome: () -> Unit) {
     SubScreen(stringResource(R.string.settings), "settings", onBack) {
         WirelessCarGroup()
+        CarScreenGroup(onCarHome)
         PrivacyGroup()
         GroupLabel(stringResource(R.string.settings_group_app))
         DashGroup {

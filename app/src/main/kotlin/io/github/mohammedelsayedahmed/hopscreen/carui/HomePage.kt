@@ -92,7 +92,8 @@ internal fun Modifier.card() = clip(RoundedCornerShape(CARD_CORNER.dp)).backgrou
 @Composable
 private fun ClockCard(modifier: Modifier) {
     val units = CarUi.units
-    val now = rememberCarClock(units.pick("EEEEdMMMM", "EEEdMMM"))
+    val face = rememberClockFace(rememberCarClock(units.pick("EEEEdMMMM", "EEEdMMM")))
+    val now = face.clock
     // Android Auto's session asks for it too, but only while it runs.
     val context = LocalContext.current
     LaunchedEffect(now.time) { withContext(Dispatchers.Default) { NightMode.current(context) } }
@@ -107,6 +108,10 @@ private fun ClockCard(modifier: Modifier) {
             Spacer(Modifier.height(units.pick(16, 12).dp))
             CarText(now.date, CarType.text(units.pick(34f, 28f)), CarUi.colors.text2)
         }
+        NextPrayerLine(
+            face.prayer, PrayerSizes.besideClock(units),
+            Modifier.fillMaxSize().padding(start = units.pick(460, 298).dp, end = units.pick(32, 20).dp),
+        )
     }
 }
 

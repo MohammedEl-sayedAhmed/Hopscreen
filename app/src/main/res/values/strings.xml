@@ -17,6 +17,23 @@
     <string name="car_bar_music">Music</string>
     <string name="car_bar_phone">Phone</string>
     <string name="car_bar_voice">Voice</string>
+    <!-- The next prayer on the car's Home page (#258). The numbers go in as text, so they stay Latin digits. -->
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <plurals name="car_prayer_hours">
+        <item quantity="one">%1$s h</item>
+        <item quantity="other">%1$s h</item>
+    </plurals>
+    <plurals name="car_prayer_minutes">
+        <item quantity="one">%1$s min</item>
+        <item quantity="other">%1$s min</item>
+    </plurals>
+    <string name="car_prayer_in">in %1$s</string>
+    <string name="car_prayer_in_both">in %1$s %2$s</string>
+    <string name="car_prayer_now">now</string>
     <string name="music_nothing_plays">Nothing playing</string>
     <string name="music_nothing_plays_hint">Tap to play the last one</string>
     <!-- For screen readers: the music buttons on the car screen show only icons. -->
@@ -137,6 +154,30 @@
     <string name="home_car_caption_waiting">Your car screen</string>
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="settings_group_privacy">Privacy</string>
+    <!-- The page of the car's Home in Settings (#258). Later steps add the weather widget and the fuel numbers to it. -->
+    <string name="settings_group_car_screen">Car screen</string>
+    <string name="car_home">Home page</string>
+    <string name="car_home_body">What Home shows on the car screen</string>
+    <string name="car_home_prayer">Prayer times</string>
+    <string name="car_home_prayer_body">Shows the next prayer beside the clock. Your phone calculates it from its last known location. Nothing is sent.</string>
+    <string name="car_home_prayer_no_location">Hopscreen has no access to your location. Allow it in the phone\'s settings, or the car shows no prayer.</string>
+    <string name="car_home_prayer_method">Calculation method</string>
+    <string name="car_home_prayer_method_body">The authority whose times your mosque follows</string>
+    <string name="prayer_method_egypt">Egyptian General Authority of Survey</string>
+    <string name="prayer_method_egypt_body">Fajr 19.5°, Isha 17.5°</string>
+    <string name="prayer_method_umm_al_qura">Umm al-Qura, Makkah</string>
+    <string name="prayer_method_umm_al_qura_body">Fajr 18.5°, Isha 90 minutes after Maghrib, 120 in Ramadan</string>
+    <string name="prayer_method_mwl">Muslim World League</string>
+    <string name="prayer_method_mwl_body">Fajr 18°, Isha 17°</string>
+    <string name="prayer_method_isna">Islamic Society of North America</string>
+    <string name="prayer_method_isna_body">Fajr 15°, Isha 15°</string>
+    <string name="prayer_method_karachi">University of Islamic Sciences, Karachi</string>
+    <string name="prayer_method_karachi_body">Fajr 18°, Isha 18°</string>
+    <string name="car_home_prayer_asr">Asr time</string>
+    <string name="prayer_asr_one">Shafi\'i, Maliki, Hanbali</string>
+    <string name="prayer_asr_one_body">When a shadow is as long as its object</string>
+    <string name="prayer_asr_two">Hanafi</string>
+    <string name="prayer_asr_two_body">When a shadow is twice as long as its object</string>
     <string name="settings_send_location">Send location to the car</string>
     <string name="settings_send_location_body">When the car asks, Hopscreen sends your position, speed, altitude and heading, and the time of the reading.</string>
     <string name="settings_group_app">App</string>

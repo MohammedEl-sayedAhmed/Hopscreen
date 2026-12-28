@@ -34,6 +34,12 @@ class AdvancedSettingsTest {
     }
 
     @Test
+    fun `the prayer times on the car's Home are off at first`() {
+        assertFalse(AppSettings.carHomePrayer(FakeSharedPreferences().context()))
+        assertTrue(AppSettings.carHomePrayer(FakeSharedPreferences(mapOf("car_home_prayer" to true)).context()))
+    }
+
+    @Test
     fun `dropping removed settings twice changes nothing the second time`() {
         val prefs = FakeSharedPreferences(mapOf("audio_stereo" to true, "debug_overlay" to true))
         AppSettings.dropRemovedSettings(prefs.context())
