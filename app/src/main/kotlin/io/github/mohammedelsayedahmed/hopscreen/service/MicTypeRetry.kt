@@ -38,14 +38,17 @@ internal class MicTypeRetry {
 
     private var armed = false
 
-    /** The start fell back to the connected-device type because Android refused the microphone type. */
+    /** Android refused a call of the start, so the service can miss the microphone type, the location type, or both. */
     fun refusedAtStart() {
         armed = true
     }
 
-    /** A later start got the microphone type, so nothing is missing any more. */
-    fun startedWithMic() {
-        armed = false
+    /**
+     * Android took [types], at a later start or for the voice button. The one call ends only when nothing is
+     * missing any more: the microphone is there, and the location too when the service wants it.
+     */
+    fun took(types: Int, locationWanted: Boolean) {
+        if (missing(types, micWanted = true, locationWanted) == 0) armed = false
     }
 
     /** The service is stopping. */
@@ -73,11 +76,13 @@ internal class MicTypeRetry {
                 (!state.keyguardLocked || state.appOnTop)
 
         /** The types that the service may have and does not hold: the microphone, and the location. */
+        internal fun missing(state: State): Int = missing(state.currentTypes, state.micGranted, state.locationWanted)
+
         // The microphone constant is a plain int; it is only compared, and sdkInt is checked first.
         @SuppressLint("InlinedApi")
-        internal fun missing(state: State): Int {
-            val mic = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE.takeIf { state.micGranted && state.currentTypes and it == 0 } ?: 0
-            val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.takeIf { state.locationWanted && state.currentTypes and it == 0 } ?: 0
+        private fun missing(currentTypes: Int, micWanted: Boolean, locationWanted: Boolean): Int {
+            val mic = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE.takeIf { micWanted && currentTypes and it == 0 } ?: 0
+            val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.takeIf { locationWanted && currentTypes and it == 0 } ?: 0
             return mic or location
         }
 
@@ -86,11 +91,19 @@ internal class MicTypeRetry {
          * it is the one call of before. With it, a second call follows a refusal, without the location: it adds
          * the microphone alone, or it holds the types that the service has.
          */
-        @SuppressLint("InlinedApi")
-        internal fun plan(state: State): LinkServiceTypes.Plan {
-            val missing = missing(state)
+        internal fun plan(state: State): LinkServiceTypes.Plan = plan(state.currentTypes, missing(state))
+
+        /**
+         * The calls for the car's voice button. They always ask for the microphone, also without its permission:
+         * Android then refuses, and the button gets that answer. The last call never has a location that the
+         * service does not hold, so a refused location leaves the microphone.
+         */
+        internal fun voicePlan(currentTypes: Int, locationWanted: Boolean): LinkServiceTypes.Plan =
+            plan(currentTypes, missing(currentTypes, micWanted = true, locationWanted))
+
+        private fun plan(currentTypes: Int, missing: Int): LinkServiceTypes.Plan {
             val location = missing and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            val steps = listOfNotNull(state.currentTypes or missing, (state.currentTypes or (missing xor location)).takeIf { location != 0 })
+            val steps = listOfNotNull(currentTypes or missing, (currentTypes or (missing xor location)).takeIf { location != 0 })
             return LinkServiceTypes.Plan(steps, added = location)
         }
     }
