@@ -24,6 +24,11 @@ internal class FakeCar(val width: Int, val height: Int, thread: Handler) {
     private var last: Image? = null
     private var closed = false
 
+    /** Runs for each picture that comes. [watched] counts the pictures for which it was true. */
+    @Volatile var watch: (() -> Boolean)? = null
+    @Volatile var watched = 0
+        private set
+
     val surface: Surface get() = reader.surface
     val seen = CopyOnWriteArrayList<Seen>()
     val pictures: Int get() = seen.size
@@ -43,6 +48,7 @@ internal class FakeCar(val width: Int, val height: Int, thread: Handler) {
             last?.close()
             last = image
             val home = pixel(width / 2, height / 2 + 50) == TestParts.HOME_COLOUR
+            if (watch?.invoke() == true) watched++
             seen += Seen(if (home) null else VideoPicture.number(::content), home)
         }
     }

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarColors
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ProtocolSniffer
 import java.io.File
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
@@ -17,7 +18,10 @@ internal val songChecks = Section("song") {
     songStaysPrivate()
 }
 
-/** The songs for one look. Everywhere: one in the language of the page, and one that is too long. */
+/**
+ * The songs for one look. Everywhere: one in the language of the page, and one that is too long. Two songs in a row have
+ * different covers, so the cover of the song before does not pass for the new one.
+ */
 private fun songsFor(look: Look): Map<String, MadeUpSong> = buildMap {
     val english = MadeUpSong.ENGLISH
     val wide = look.width == 1760
@@ -123,7 +127,8 @@ private fun Bench.hiddenCard() {
 /**
  * The song comes through a whole session, with the app's most detailed log turned on. After that, neither the system log
  * nor a file of the app has its title, its artist, its album or its cover. The same search must find what the app does
- * write, so a search in the wrong place fails.
+ * write, so a search in the wrong place fails. It finds a cover by its mark ([MadeUpCover.MARK]): as a file, as text and
+ * as hex. It does not find Base64, a picture that was saved again, or the first 32 bytes alone.
  *
  * No line of the checks may have a text of a song: the report goes into the system log too.
  */
@@ -149,16 +154,18 @@ private fun Bench.songStaysPrivate() {
     // The name of the music app is not private: the app writes it into its own log, next to the state of the music.
     val written = Secret("the music app's name", MadeUpSong.MUSIC_APP.toByteArray())
     Log.i("CarScreenChecks", "a line for the search: ${MadeUpSong.MUSIC_APP}")
+    val cover = Secret("the cover", MadeUpCover.MARK.toByteArray())
     val secrets = songs.flatMap { song ->
-        val cover = song.cover!!.png
-        // Some bytes from the middle of the cover, without a line break.
-        val part = cover.asList().drop(cover.size / 2).windowed(16).first { 10 !in it.map(Byte::toInt) && 13 !in it.map(Byte::toInt) }
         // The start of a text is enough. The lines of the app can be cut.
-        listOf(
-            Secret("the title", song.title.take(12).toByteArray()), Secret("the artist", song.artist!!.take(12).toByteArray()),
-            Secret("the cover", part.toByteArray()),
-        )
-    } + Secret("the album", MadeUpSong.ALBUM.take(18).toByteArray())
+        listOf(Secret("the title", song.title.take(12).toByteArray()), Secret("the artist", song.artist!!.take(12).toByteArray()))
+    } + Secret("the album", MadeUpSong.ALBUM.take(18).toByteArray()) + cover
+    val png = songs.first().cover!!.png
+    val forms = mapOf(
+        "a file" to png, "text" to png.decodeToString().toByteArray(),
+        "the app's hex of 256 bytes" to ProtocolSniffer.hexPreview(png, 256).toByteArray(),
+    )
+    val missed = forms.filterValues { found(it.inputStream(), listOf(cover)).isEmpty() }.keys
+    check("the search knows a cover as a file, as text and as hex", missed.isEmpty(), missed)
 
     val files = listOf(app.dataDir, app.getExternalFilesDir(null)!!.parentFile!!)
         .flatMap { root -> root.walkTopDown().filter { it.isFile && it.canRead() } }
@@ -184,7 +191,7 @@ private class Secret(val name: String, bytes: ByteArray) {
     fun isIn(line: String) = forms.any { line.contains(it, ignoreCase = true) }
 }
 
-/** The names of the secrets that are in this text. Each byte is one letter, so it also finds Arabic and parts of a picture. */
+/** The names of the secrets that are in this text. Each byte is one letter, so it also finds Arabic. */
 private fun found(input: InputStream, secrets: List<Secret>): Set<String> {
     val names = mutableSetOf<String>()
     input.bufferedReader(StandardCharsets.ISO_8859_1).useLines { lines ->
