@@ -1,7 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
 /** Where the phone was. Not a data class: its text must not hold the place, because a log could print it. */
-internal class Place(val latitude: Double, val longitude: Double)
+internal class GeoPlace(val latitude: Double, val longitude: Double)
 
 /**
  * The last place that Android gave, for the prayer times. While the phone is locked or another app is in front, Android
@@ -9,10 +9,10 @@ internal class Place(val latitude: Double, val longitude: Double)
  */
 internal class PrayerPlace {
     @Volatile
-    private var last: Place? = null
+    private var last: GeoPlace? = null
 
     /** The place that [ask] gives now, or else the last one. While the prayer times are not [on], nobody asks and nothing stays. */
-    fun read(on: Boolean, ask: () -> Place?): Place? {
+    fun read(on: Boolean, ask: () -> GeoPlace?): GeoPlace? {
         if (!on) {
             forget()
             return null

@@ -10,7 +10,7 @@ import org.junit.Test
 class PrayerPlaceTest {
 
     private val memory = PrayerPlace()
-    private val here = Place(12.25, 34.75)
+    private val here = GeoPlace(12.25, 34.75)
 
     @Test
     fun `a refused place is the last known one, so the prayer stays`() {
@@ -21,7 +21,7 @@ class PrayerPlaceTest {
     @Test
     fun `a new place takes the place of the old one`() {
         memory.read(on = true) { here }
-        val there = Place(-12.25, 34.75)
+        val there = GeoPlace(-12.25, 34.75)
         assertSame(there, memory.read(on = true) { there })
         assertSame(there, memory.read(on = true) { null })
     }
