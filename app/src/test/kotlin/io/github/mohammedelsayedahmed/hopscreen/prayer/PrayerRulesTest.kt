@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The rules around the times: the next prayer, the days when the clock changes, far zones and the far north. */
+/** The rules around the times: the next prayer, the days when the clock changes, the date line and the far north. */
 class PrayerRulesTest {
 
     private val cairoZone = ZoneId.of("Africa/Cairo")
@@ -20,14 +20,14 @@ class PrayerRulesTest {
     private val lat = 30.0444
     private val lng = 31.2357
 
-    private fun cairo(date: LocalDate, zone: ZoneId = cairoZone) =
-        requireNotNull(PrayerTimes.day(date, lat, lng, zone, PrayerMethod.EGYPT, AsrRule.ONE))
+    private fun cairo(date: LocalDate) =
+        requireNotNull(PrayerTimes.day(date, lat, lng, PrayerMethod.EGYPT, AsrRule.ONE))
 
     private fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = 0): Instant =
         LocalDateTime.of(year, month, day, hour, minute, second).atZone(cairoZone).toInstant()
 
-    private fun next(now: Instant, zone: ZoneId = cairoZone) =
-        requireNotNull(PrayerTimes.next(now, lat, lng, zone, PrayerMethod.EGYPT, AsrRule.ONE))
+    private fun next(now: Instant) =
+        requireNotNull(PrayerTimes.next(now, lat, lng, PrayerMethod.EGYPT, AsrRule.ONE))
 
     private fun clockMinutes(from: Instant, to: Instant) =
         Duration.between(from.atZone(cairoZone).toLocalTime(), to.atZone(cairoZone).toLocalTime()).toMinutes()
@@ -114,36 +114,32 @@ class PrayerRulesTest {
     }
 
     @Test
-    fun `a phone in another time zone gets the same moments`() {
-        val noon = at(2026, 3, 10, 13, 0)
-        // Late in Cairo's evening it is already the next day in Auckland, and still the day before in Los Angeles.
-        val late = at(2026, 3, 10, 22, 0)
-        for (zone in listOf("Europe/London", "America/Los_Angeles", "Pacific/Auckland", "Pacific/Kiritimati", "UTC")) {
-            assertEquals(zone, next(noon), next(noon, ZoneId.of(zone)))
-            assertEquals(zone, next(late), next(late, ZoneId.of(zone)))
+    fun `the next prayer is right at each hour, also beside the date line`() {
+        val places = listOf(lat to lng, -36.85 to 174.76, 21.31 to -157.86, -13.83 to -171.77, 1.87 to -157.4, 0.0 to 180.0, 0.0 to -180.0)
+        val start = Instant.parse("2026-03-09T00:00:00Z")
+        for ((latitude, longitude) in places) {
+            val all = (7L..13L).flatMap { d ->
+                val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 3, d.toInt()), latitude, longitude, PrayerMethod.MWL, AsrRule.ONE))
+                Prayer.entries.map { it to day[it] }
+            }
+            for (hour in 0L..48L) {
+                val now = start.plusSeconds(hour * 3600)
+                val (prayer, at) = all.first { !it.second.isBefore(now) }
+                assertEquals("$latitude, $longitude at $now", NextPrayer(prayer, at, Duration.between(now, at).toMinutes()), PrayerTimes.next(now, latitude, longitude, PrayerMethod.MWL, AsrRule.ONE))
+            }
         }
     }
 
     @Test
-    fun `the times of a date are those whose noon lies on that date in the zone`() {
-        // Places near the date line: their noon is close to midnight in UTC.
-        val places = listOf(
-            Triple(-36.85, 174.76, "Pacific/Auckland"), Triple(21.31, -157.86, "Pacific/Honolulu"), Triple(1.87, -157.4, "Pacific/Kiritimati"),
-        )
-        for ((latitude, longitude, zoneName) in places) {
-            val zone = ZoneId.of(zoneName)
-            val date = LocalDate.of(2026, 3, 10)
-            val day = requireNotNull(PrayerTimes.day(date, latitude, longitude, zone, PrayerMethod.MWL, AsrRule.ONE))
-            val dhuhr = day[Prayer.DHUHR].atZone(zone)
-            assertEquals(zoneName, date, dhuhr.toLocalDate())
-            assertTrue("$zoneName: Dhuhr at ${dhuhr.toLocalTime()}", dhuhr.hour in 11..13)
-        }
+    fun `after Isha in Cairo, the next Fajr is less than nine hours away`() {
+        // A phone that kept the time zone of Honolulu once skipped this Fajr: there it was still the morning.
+        assertEquals(NextPrayer(Prayer.FAJR, Instant.parse("2026-03-31T02:18:00Z"), 518), next(Instant.parse("2026-03-30T17:40:00Z")))
     }
 
     @Test
     fun `Asr at shadow 2 is later than at shadow 1, and nothing else moves`() {
         val one = cairo(LocalDate.of(2026, 3, 10))
-        val two = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), lat, lng, cairoZone, PrayerMethod.EGYPT, AsrRule.TWO))
+        val two = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), lat, lng, PrayerMethod.EGYPT, AsrRule.TWO))
         assertTrue(Duration.between(one[Prayer.ASR], two[Prayer.ASR]).toMinutes() in 30..90)
         for (prayer in Prayer.entries - Prayer.ASR) assertEquals(one[prayer], two[prayer])
     }
@@ -152,7 +148,7 @@ class PrayerRulesTest {
     fun `a smaller angle gives a later Fajr and an earlier Isha`() {
         val date = LocalDate.of(2026, 3, 10)
         val egypt = cairo(date)
-        val isna = requireNotNull(PrayerTimes.day(date, lat, lng, cairoZone, PrayerMethod.ISNA, AsrRule.ONE))
+        val isna = requireNotNull(PrayerTimes.day(date, lat, lng, PrayerMethod.ISNA, AsrRule.ONE))
         assertTrue(isna[Prayer.FAJR].isAfter(egypt[Prayer.FAJR]))
         assertTrue(isna[Prayer.ISHA].isBefore(egypt[Prayer.ISHA]))
         for (prayer in listOf(Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB)) assertEquals(egypt[prayer], isna[prayer])
@@ -161,21 +157,19 @@ class PrayerRulesTest {
     @Test
     fun `where the sun does not go deep enough, Fajr and Isha take their part of the night`() {
         // Stockholm at midsummer: the sun stays less than 8 degrees below the horizon.
-        val zone = ZoneId.of("Europe/Stockholm")
         val date = LocalDate.of(2026, 6, 21)
-        val day = requireNotNull(PrayerTimes.day(date, 59.33, 18.07, zone, PrayerMethod.MWL, AsrRule.ONE))
+        val day = requireNotNull(PrayerTimes.day(date, 59.33, 18.07, PrayerMethod.MWL, AsrRule.ONE))
         val night = Duration.ofHours(24).minus(Duration.between(day.sunrise, day[Prayer.MAGHRIB])).toMinutes()
         // 18 and 17 of the 60 parts of the night.
         assertEquals(night * 18 / 60.0, Duration.between(day[Prayer.FAJR], day.sunrise).toMinutes().toDouble(), 1.5)
         assertEquals(night * 17 / 60.0, Duration.between(day[Prayer.MAGHRIB], day[Prayer.ISHA]).toMinutes().toDouble(), 1.5)
-        val tomorrow = requireNotNull(PrayerTimes.day(date.plusDays(1), 59.33, 18.07, zone, PrayerMethod.MWL, AsrRule.ONE))
+        val tomorrow = requireNotNull(PrayerTimes.day(date.plusDays(1), 59.33, 18.07, PrayerMethod.MWL, AsrRule.ONE))
         assertTrue(day[Prayer.ISHA].isBefore(tomorrow[Prayer.FAJR]))
     }
 
     @Test
     fun `in winter the same place uses the angles`() {
-        val zone = ZoneId.of("Europe/Stockholm")
-        val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 12, 21), 59.33, 18.07, zone, PrayerMethod.MWL, AsrRule.ONE))
+        val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 12, 21), 59.33, 18.07, PrayerMethod.MWL, AsrRule.ONE))
         val night = Duration.ofHours(24).minus(Duration.between(day.sunrise, day[Prayer.MAGHRIB])).toMinutes()
         assertTrue(Duration.between(day[Prayer.FAJR], day.sunrise).toMinutes() < night * 18 / 60 - 60)
     }
@@ -183,19 +177,18 @@ class PrayerRulesTest {
     @Test
     fun `where the sun does not set or rise, there are no times`() {
         // Tromso: midnight sun in June, polar night in December.
-        val zone = ZoneId.of("Europe/Oslo")
-        assertNull(PrayerTimes.day(LocalDate.of(2026, 6, 21), 69.65, 18.96, zone, PrayerMethod.MWL, AsrRule.ONE))
-        assertNull(PrayerTimes.day(LocalDate.of(2026, 12, 21), 69.65, 18.96, zone, PrayerMethod.MWL, AsrRule.ONE))
-        assertNull(PrayerTimes.next(Instant.parse("2026-06-21T10:00:00Z"), 69.65, 18.96, zone, PrayerMethod.MWL, AsrRule.ONE))
-        assertNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 21), 69.65, 18.96, zone, PrayerMethod.MWL, AsrRule.ONE))
+        assertNull(PrayerTimes.day(LocalDate.of(2026, 6, 21), 69.65, 18.96, PrayerMethod.MWL, AsrRule.ONE))
+        assertNull(PrayerTimes.day(LocalDate.of(2026, 12, 21), 69.65, 18.96, PrayerMethod.MWL, AsrRule.ONE))
+        assertNull(PrayerTimes.next(Instant.parse("2026-06-21T10:00:00Z"), 69.65, 18.96, PrayerMethod.MWL, AsrRule.ONE))
+        assertNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 21), 69.65, 18.96, PrayerMethod.MWL, AsrRule.ONE))
     }
 
     @Test
     fun `a place that is no place gives no times`() {
         for (latitude in listOf(91.0, 90.0, Double.NaN)) {
-            assertNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), latitude, 0.0, cairoZone, PrayerMethod.EGYPT, AsrRule.ONE))
+            assertNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), latitude, 0.0, PrayerMethod.EGYPT, AsrRule.ONE))
         }
-        assertNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), 30.0, 181.0, cairoZone, PrayerMethod.EGYPT, AsrRule.ONE))
+        assertNull(PrayerTimes.day(LocalDate.of(2026, 3, 10), 30.0, 181.0, PrayerMethod.EGYPT, AsrRule.ONE))
     }
 
     @Test

@@ -3,7 +3,6 @@ package io.github.mohammedelsayedahmed.hopscreen.prayer
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
@@ -70,28 +69,22 @@ data class NextPrayer(val prayer: Prayer, val at: Instant, val minutesLeft: Long
 object PrayerTimes {
 
     /**
-     * The times of [date], a date of the calendar in [zone]. Null where the sun does not rise or set on that day.
-     * The answer holds moments, so it is the same on a day when the clock changes.
+     * The times of [date] at the place, by the sun and not by a time zone. Only the few countries that count their
+     * days from the other side of the date line call this day by another date. Null where the sun does not rise or set.
      */
-    fun day(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId, method: PrayerMethod, asr: AsrRule): PrayerDay? {
-        var utcDay = date.toEpochDay()
-        // The noon of a UTC day can lie on the day before or after in a zone far from Greenwich.
-        repeat(2) {
-            val noon = instant(utcDay, noon(utcDay, longitude, NOON_UTC - longitude / 15)).atZone(zone).toLocalDate()
-            utcDay += date.toEpochDay() - noon.toEpochDay()
-        }
-        return solarDay(utcDay, latitude, longitude, method, asr, ramadan = isRamadan(date))
-    }
+    fun day(date: LocalDate, latitude: Double, longitude: Double, method: PrayerMethod, asr: AsrRule): PrayerDay? =
+        solarDay(date.toEpochDay(), latitude, longitude, method, asr, ramadan = isRamadan(date))
 
     /**
-     * The first prayer that is not over at [now]. After Isha it is Fajr of the next day. [zone] gives the date of
-     * the place for the calendar; the answer is a moment and needs no zone.
+     * The first prayer that is not over at [now]. After Isha it is Fajr of the next day. The phone's time zone does not
+     * count: it can be far from the place.
      */
-    fun next(now: Instant, latitude: Double, longitude: Double, zone: ZoneId, method: PrayerMethod, asr: AsrRule): NextPrayer? {
+    fun next(now: Instant, latitude: Double, longitude: Double, method: PrayerMethod, asr: AsrRule): NextPrayer? {
         val minute = now.truncatedTo(ChronoUnit.MINUTES)
-        val today = now.atZone(zone).toLocalDate()
+        // The sun is one hour earlier for each 15 degrees to the east: 240 seconds for a degree.
+        val today = LocalDate.ofEpochDay(floor((now.epochSecond + longitude * 240) / 86_400).toLong())
         for (offset in -1L..1L) {
-            val day = day(today.plusDays(offset), latitude, longitude, zone, method, asr) ?: continue
+            val day = day(today.plusDays(offset), latitude, longitude, method, asr) ?: continue
             for (prayer in Prayer.entries) {
                 val at = day[prayer]
                 if (!at.isBefore(minute)) return NextPrayer(prayer, at, ChronoUnit.MINUTES.between(minute, at))

@@ -21,7 +21,7 @@ class PublishedTimesTest {
 
     /** [published] holds Fajr, sunrise, Dhuhr, Asr, Maghrib and Isha as the source's clock showed them, in 24 hours. */
     private fun check(city: City, date: LocalDate, method: PrayerMethod, asr: AsrRule, published: String) {
-        val day = requireNotNull(PrayerTimes.day(date, city.latitude, city.longitude, city.zone, method, asr))
+        val day = requireNotNull(PrayerTimes.day(date, city.latitude, city.longitude, method, asr))
         val ours = listOf(day[Prayer.FAJR], day.sunrise, day[Prayer.DHUHR], day[Prayer.ASR], day[Prayer.MAGHRIB], day[Prayer.ISHA])
         val names = listOf("Fajr", "sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
         val theirs = published.split(" ").map(LocalTime::parse)

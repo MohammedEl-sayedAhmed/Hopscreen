@@ -87,11 +87,10 @@ private fun lineNow(context: Context): PrayerLine? {
     val place = PrayerPlace.shared.read(AppSettings.carHomePrayer(context)) {
         NightMode.lastLocation(context)?.let { Place(it.latitude, it.longitude) }
     } ?: return null
-    val zone = ZoneId.systemDefault()
     val next = PrayerTimes.next(
-        Instant.now(), place.latitude, place.longitude, zone, AppSettings.prayerMethod(context), AppSettings.prayerAsrRule(context),
+        Instant.now(), place.latitude, place.longitude, AppSettings.prayerMethod(context), AppSettings.prayerAsrRule(context),
     ) ?: return null
-    return PrayerLine.of(next, zone, DateFormat.is24HourFormat(context))
+    return PrayerLine.of(next, ZoneId.systemDefault(), DateFormat.is24HourFormat(context))
 }
 
 @Composable
