@@ -274,6 +274,8 @@
     <string name="dev_page_closed">مغلقة</string>
     <string name="dev_late_bluetooth">إصلاح الموسيقى بعد اتصال متأخر للبلوتوث</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
+    <string name="dev_new_car_screen">شاشة السيارة الجديدة</string>
+    <string name="dev_new_car_screen_body">تتغير الصفحات دون انقطاع الصورة. الشكل نفسه. تبدأ مع الاتصال التالي بالسيارة.</string>
     <string name="dev_custom_size">حجم مخصص</string>
     <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>
     <string name="dev_width">العرض (بكسل)</string>

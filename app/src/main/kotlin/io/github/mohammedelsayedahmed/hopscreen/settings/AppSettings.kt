@@ -209,6 +209,11 @@ object AppSettings {
 
     const val KEY_LATE_BLUETOOTH_REPAIR = "late_bluetooth_repair"
 
+    /** One car display that stays alive, with a layer for our own screens (#241). Off until a drive proves it; a car link reads it once. */
+    fun newCarScreen(context: Context): Boolean = prefs(context).getBoolean(KEY_NEW_CAR_SCREEN, false)
+
+    const val KEY_NEW_CAR_SCREEN = "new_car_screen"
+
     /** "Test buttons over Android Auto" in Developer tools (#239). Off by default. */
     fun aaTestButtons(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_TEST_BUTTONS, false)
 

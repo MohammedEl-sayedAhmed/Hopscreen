@@ -78,6 +78,11 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
 
         GroupLabel(stringResource(R.string.dev_group_picture))
         DashGroup {
+            SwitchRow(
+                stringResource(R.string.dev_new_car_screen), stringResource(R.string.dev_new_car_screen_body),
+                AppSettings.newCarScreen(context), "devtools.new_car_screen",
+            ) { AppSettings.putBoolean(context, AppSettings.KEY_NEW_CAR_SCREEN, it) }
+            RowDivider(start = 20.dp)
             val custom = AppSettings.resolutionMode(context) == AppSettings.ResolutionMode.CUSTOM
             SwitchRow(
                 stringResource(R.string.dev_custom_size), stringResource(R.string.dev_custom_size_body),

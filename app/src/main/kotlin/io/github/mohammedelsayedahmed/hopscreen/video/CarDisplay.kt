@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.WindowManager
@@ -34,6 +35,9 @@ class CarDisplay(
     @Volatile var screen = CarScreen.STARTING
         private set
     private var touchDownAt = 0L
+
+    /** The new car screen (#241), or null while its switch is off. Read once, so a car link keeps one way to its end. */
+    internal val living = if (AppSettings.newCarScreen(context)) LivingCarScreen(context, logger, onOpenAa, ::showCurrent) else null
 
     /** Point the car display at a (new) encoder surface of [w]x[h]. */
     fun attach(surface: Surface, w: Int, h: Int) = main.post {
@@ -77,6 +81,7 @@ class CarDisplay(
         aaMargin = widthMargin to heightMargin
         aaOnSurface = onSurface
         aaOnTouch = onTouch
+        living?.video = AaVideo(videoWidth, videoHeight, widthMargin, heightMargin, onSurface, onTouch)
         mode = Mode.AA
         showCurrent()
     }
@@ -88,6 +93,7 @@ class CarDisplay(
 
     private fun showCurrent() {
         val display = carDisplay?.display ?: return
+        living?.let { it.show(display, mode, screen); return }
         val page = presentation as? CarStatusPresentation
         if (mode == Mode.STATUS && page != null && page.isShowing && page.languages == context.resources.configuration.locales) {
             page.change(screen)
@@ -121,6 +127,7 @@ class CarDisplay(
     /** Car touch in car-display pixels, delivered to whatever is on screen. */
     /** Sends one car touch, with every finger that is down, into the car screen's views. */
     fun touch(action: Int, points: List<io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint>) = main.post {
+        living?.let { it.touch(action, points); return@post }
         val view = presentation?.window?.decorView ?: return@post
         if (points.isEmpty()) return@post
         val now = SystemClock.uptimeMillis()
@@ -153,9 +160,13 @@ class CarDisplay(
     }
 
     /** Draws the current screen again, so a still picture still gives the encoder a fresh frame. */
-    fun redraw() = main.post { presentation?.window?.decorView?.invalidate() }
+    fun redraw() = main.post {
+        presentation?.window?.decorView?.invalidate()
+        living?.redraw()
+    }
 
     fun release() = main.post {
+        living?.release()
         presentation?.dismiss()
         presentation = null
         carDisplay?.release()
