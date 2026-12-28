@@ -1,8 +1,11 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
+import io.github.mohammedelsayedahmed.hopscreen.aa.CarCall
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -173,5 +176,104 @@ class HomeDoorTest {
         assertTrue(door.bar.timeShows && door.bar.coverMayShow)
         door.press(BarButton.HOME)
         assertFalse(door.bar.timeShows || door.bar.coverMayShow)
+    }
+
+    // --- a call (#257) ---
+
+    private val runs = CallLook.of(listOf(CarCall(CarCall.State.ACTIVE, "Mama", "+44 7700 900123", 1_000)))
+    private val rings = CallLook.of(listOf(CarCall(CarCall.State.RINGING, "Mama", "+44 7700 900123", null)))
+
+    @Test
+    fun `the strip shows a running call only while Android Auto is in front with a picture`() {
+        door.calls = runs
+        door.withoutAndroidAuto(CarScreen.CLOSED)
+        assertNull(door.strip)
+        door.withAndroidAuto(session)
+        assertNull("no picture yet", door.strip)
+        door.pictureShows(session)
+        assertSame(runs.call, door.strip)
+        door.press(BarButton.HOME)
+        assertNull("Home has the call card", door.strip)
+        door.press(BarButton.MAPS)
+        assertSame(runs.call, door.strip)
+        door.press(BarButton.MUSIC)
+        assertSame(runs.call, door.strip)
+        door.exitIcon()
+        door.allApps()
+        assertSame(runs.call, door.strip)
+    }
+
+    @Test
+    fun `the strip hides while anything rings and when the call ends`() {
+        androidAutoRuns()
+        door.calls = rings
+        assertNull(door.strip)
+        door.calls = runs
+        assertSame(runs.call, door.strip)
+        door.calls = CallLook.NONE
+        assertNull(door.strip)
+    }
+
+    @Test
+    fun `on the Phone page of our bar the strip hides, and the Phone button shows the call time`() {
+        androidAutoRuns()
+        door.calls = runs
+        door.press(BarButton.MAPS)
+        assertNull(door.bar.timedCall)
+        door.press(BarButton.PHONE)
+        assertNull("that page shows the call itself", door.strip)
+        assertSame(runs.call, door.bar.timedCall)
+        door.press(BarButton.HOME)
+        assertNull("Home has the call card", door.bar.timedCall)
+        door.calls = CallLook.NONE
+        door.press(BarButton.PHONE)
+        assertNull(door.bar.timedCall)
+    }
+
+    @Test
+    fun `a Phone page that Android Auto was not asked for keeps the strip`() {
+        androidAutoRuns()
+        door.calls = runs
+        keysGoOut = false
+        door.press(BarButton.PHONE)
+        assertSame(runs.call, door.strip)
+        assertNull(door.bar.timedCall)
+    }
+
+    @Test
+    fun `the Phone button shows the call on every page`() {
+        door.withoutAndroidAuto(CarScreen.WAITING)
+        assertEquals(PhoneCall.NONE, door.bar.call)
+        androidAutoRuns()
+        for (button in listOf(BarButton.HOME, BarButton.MAPS, BarButton.MUSIC, BarButton.PHONE)) {
+            door.press(button)
+            door.calls = rings
+            assertEquals(button.log, PhoneCall.RINGS, door.bar.call)
+            assertNull("a ring has no time", door.bar.timedCall)
+            door.calls = runs
+            assertEquals(button.log, PhoneCall.RUNS, door.bar.call)
+            door.calls = CallLook.NONE
+            assertEquals(button.log, PhoneCall.NONE, door.bar.call)
+        }
+    }
+
+    @Test
+    fun `a call never changes the page in front`() {
+        androidAutoRuns()
+        door.press(BarButton.MAPS)
+        lines.clear()
+        for (look in listOf(rings, runs, CallLook.NONE)) {
+            door.calls = look
+            assertFalse(door.open)
+            assertEquals(BarButton.MAPS, door.bar.chosen)
+        }
+        door.press(BarButton.HOME)
+        for (look in listOf(rings, runs, CallLook.NONE)) {
+            door.calls = look
+            assertTrue(door.open)
+            assertEquals(BarButton.HOME, door.bar.chosen)
+        }
+        assertEquals(listOf("Home opens: home button"), lines)
+        assertEquals(listOf("maps"), asked)
     }
 }

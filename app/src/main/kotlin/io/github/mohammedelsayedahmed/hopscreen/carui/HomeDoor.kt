@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaPage
+import io.github.mohammedelsayedahmed.hopscreen.aa.CarCall
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
 
 /** The buttons of our bar. [log] goes into the log, so it never changes. */
@@ -14,9 +15,16 @@ internal enum class BarButton(val log: String, val page: AaPage? = null) {
 
 /**
  * What the bar shows. [chosen] looks selected. [onHome] says that Home is in front, and [androidAuto] that Android Auto
- * shows a picture, so that it can take a key.
+ * shows a picture, so that it can take a key. [call] is what the Phone button says about the calls, and [timedCall] is
+ * the running call whose time stands on that button: the page in front shows neither the call card nor the strip.
  */
-internal data class BarLook(val chosen: BarButton?, val onHome: Boolean, val androidAuto: Boolean) {
+internal data class BarLook(
+    val chosen: BarButton?,
+    val onHome: Boolean,
+    val androidAuto: Boolean,
+    val call: PhoneCall = PhoneCall.NONE,
+    val timedCall: CarCall? = null,
+) {
     /** A button that does not work yet looks off. The buttons for the music on the phone stand on Home, so Music works. */
     fun works(button: BarButton) = androidAuto || button == BarButton.HOME || button == BarButton.MUSIC
 
@@ -49,7 +57,22 @@ internal class HomeDoor(
     /** The button of our bar for the page in front. Null when nobody chose the page of Android Auto with the bar. */
     private var chosen: BarButton? = null
 
-    val bar get() = BarLook(chosen, onHome = open, androidAuto = session != null && picture)
+    /** What the calls show (#257). A call never changes the page in front. */
+    var calls = CallLook.NONE
+
+    private val androidAutoShows get() = session != null && picture
+
+    /**
+     * The running call for the strip over Android Auto, or null. Home has the call card, and the Phone page that the
+     * driver opened with our bar shows the call itself.
+     */
+    val strip: CarCall? get() = calls.running.takeIf { androidAutoShows && !open && chosen != BarButton.PHONE }
+
+    val bar
+        get() = BarLook(
+            chosen, onHome = open, androidAuto = androidAutoShows,
+            call = calls.phone, timedCall = calls.running.takeIf { !open && chosen == BarButton.PHONE },
+        )
 
     /** Android Auto does not show. [screen] says why. */
     fun withoutAndroidAuto(screen: CarScreen) {

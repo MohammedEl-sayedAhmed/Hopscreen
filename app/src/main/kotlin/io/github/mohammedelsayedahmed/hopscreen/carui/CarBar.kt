@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -27,8 +28,14 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
@@ -108,14 +115,24 @@ private fun Button(button: BarButton, look: BarLook, cover: ImageBitmap?, onTap:
     val place = lookOf(button)
     val chosen = look.chosen == button
     val works = look.works(button)
-    val name = stringResource(place.name)
-    val color = if (!works) colors.off else if (chosen) colors.onInk else colors.text
-    val surface = if (chosen) colors.ink else if (button == BarButton.VOICE) colors.card else colors.ground
+    // A call shows on the Phone button on every page, also while another button is selected.
+    val call = look.call.takeIf { button == BarButton.PHONE && works && it != PhoneCall.NONE }
+    val name = stringResource(
+        when (call) {
+            PhoneCall.RINGS -> R.string.car_bar_phone_rings
+            PhoneCall.RUNS -> R.string.car_bar_phone_call
+            else -> place.name
+        },
+    )
+    val color = if (!works) colors.off else if (call != null) Color.White else if (chosen) colors.onInk else colors.text
+    val surface = if (call != null) colors.yes else if (chosen) colors.ink else if (button == BarButton.VOICE) colors.card else colors.ground
+    val timed = look.timedCall.takeIf { call != null }
     val touches = remember { MutableInteractionSource() }
     Box(
         Modifier
             .absoluteOffset(units.pick(14, 9).dp, units.pick(place.y, place.y - 5).dp)
             .size(units.pick(92, 102).dp)
+            .then(if (call == PhoneCall.RINGS) Modifier.ring(colors.yes) else Modifier)
             .clip(if (button == BarButton.VOICE) CircleShape else RoundedCornerShape(30.dp))
             .background(pressedColor(surface, color, touches))
             .clickable(touches, indication = null, enabled = works, role = Role.Tab) {
@@ -130,10 +147,26 @@ private fun Button(button: BarButton, look: BarLook, cover: ImageBitmap?, onTap:
     ) {
         if (cover != null) {
             Image(cover, null, Modifier.size(68.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop)
+        } else if (timed != null) {
+            // The page in front shows neither the call card nor the strip.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painterResource(place.filled), null, Modifier.size(44.dp), colorFilter = ColorFilter.tint(color))
+                CallTime(timed, CarType.barTime(28f), color)
+            }
+        } else if (call != null) {
+            Image(painterResource(place.filled), null, Modifier.size(52.dp), colorFilter = ColorFilter.tint(color))
         } else {
             Image(painterResource(if (chosen) place.filled else place.icon), null, Modifier.size(52.dp), colorFilter = ColorFilter.tint(color))
         }
     }
+}
+
+/** The ring around the Phone button while the phone rings: 4 thick, and 5 away from the button. */
+private fun Modifier.ring(color: Color) = drawBehind {
+    val out = 7.dp.toPx()
+    drawRoundRect(
+        color, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), CornerRadius(37.dp.toPx()), Stroke(4.dp.toPx()),
+    )
 }
 
 /**

@@ -1,14 +1,9 @@
 package io.github.mohammedelsayedahmed.hopscreen.carscreen
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarColors
-import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ProtocolSniffer
-import java.io.File
-import java.io.InputStream
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /** The song card of Home (#251): its looks, that it rests while nobody sees it, and that the song stays private. */
@@ -126,11 +121,8 @@ private fun Bench.hiddenCard() {
 
 /**
  * The song comes through a whole session, with the app's most detailed log turned on. After that, neither the system log
- * nor a file of the app has its title, its artist, its album or its cover. The same search must find what the app does
- * write, so a search in the wrong place fails. It finds a cover by its mark ([MadeUpCover.MARK]): as a file, as text and
- * as hex. It does not find Base64, a picture that was saved again, or the first 32 bytes alone.
- *
- * No line of the checks may have a text of a song: the report goes into the system log too.
+ * nor a file of the app has its title, its artist, its album or its cover. The search finds a cover by its mark
+ * ([MadeUpCover.MARK]). It does not find Base64, a picture that was saved again, or the first 32 bytes alone.
  */
 private fun Bench.songStaysPrivate() {
     setting("debug_verbose_logging", true)
@@ -151,51 +143,12 @@ private fun Bench.songStaysPrivate() {
     auto.end()
     rig.end()
 
-    // The name of the music app is not private: the app writes it into its own log, next to the state of the music.
-    val written = Secret("the music app's name", MadeUpSong.MUSIC_APP.toByteArray())
-    Log.i("CarScreenChecks", "a line for the search: ${MadeUpSong.MUSIC_APP}")
-    val cover = Secret("the cover", MadeUpCover.MARK.toByteArray())
+    val cover = Secret("the cover", MadeUpCover.MARK)
     val secrets = songs.flatMap { song ->
         // The start of a text is enough. The lines of the app can be cut.
-        listOf(Secret("the title", song.title.take(12).toByteArray()), Secret("the artist", song.artist!!.take(12).toByteArray()))
-    } + Secret("the album", MadeUpSong.ALBUM.take(18).toByteArray()) + cover
-    val png = songs.first().cover!!.png
-    val forms = mapOf(
-        "a file" to png, "text" to png.decodeToString().toByteArray(),
-        "the app's hex of 256 bytes" to ProtocolSniffer.hexPreview(png, 256).toByteArray(),
-    )
-    val missed = forms.filterValues { found(it.inputStream(), listOf(cover)).isEmpty() }.keys
-    check("the search knows a cover as a file, as text and as hex", missed.isEmpty(), missed)
-
-    val files = listOf(app.dataDir, app.getExternalFilesDir(null)!!.parentFile!!)
-        .flatMap { root -> root.walkTopDown().filter { it.isFile && it.canRead() } }
-        // Our own pictures.
-        .filter { "car-screen" !in it.path.split(File.separator) }
-    waitUntil(5000) { files.any { found(it.inputStream(), listOf(written)).isNotEmpty() } }
-    val inFiles = files.flatMap { file -> found(file.inputStream(), secrets).map { "$it in ${file.name}" } }
-    check("the search reads the app's own log", files.any { found(it.inputStream(), listOf(written)).isNotEmpty() }, "${files.size} files")
-    check("no file of the app has the song", inFiles.isEmpty(), inFiles)
-    val inLog = phone.read("logcat -d") { found(it, secrets + written) }
-    check("the search reads the system log", written.name in inLog)
-    check("the system log does not have the song", (inLog - written.name).isEmpty(), inLog - written.name)
-}
-
-/** Something that no log may have, as it is and as the two kinds of hex that the app writes. */
-private class Secret(val name: String, bytes: ByteArray) {
-    private val forms = listOf(
-        String(bytes, StandardCharsets.ISO_8859_1),
-        bytes.joinToString(" ") { "%02x".format(it) },
-        bytes.joinToString("") { "%02x".format(it) },
-    )
-
-    fun isIn(line: String) = forms.any { line.contains(it, ignoreCase = true) }
-}
-
-/** The names of the secrets that are in this text. Each byte is one letter, so it also finds Arabic. */
-private fun found(input: InputStream, secrets: List<Secret>): Set<String> {
-    val names = mutableSetOf<String>()
-    input.bufferedReader(StandardCharsets.ISO_8859_1).useLines { lines ->
-        for (line in lines) secrets.filter { it.isIn(line) }.mapTo(names) { it.name }
-    }
-    return names
+        listOf(Secret("the title", song.title.take(12)), Secret("the artist", song.artist!!.take(12)))
+    } + Secret("the album", MadeUpSong.ALBUM.take(18)) + cover
+    searchKnows("a cover", listOf(cover), songs.first().cover!!.png)
+    // The name of the music app is not private: the app writes it into its own log, next to the state of the music.
+    staysPrivate("the song", secrets, written = MadeUpSong.MUSIC_APP)
 }

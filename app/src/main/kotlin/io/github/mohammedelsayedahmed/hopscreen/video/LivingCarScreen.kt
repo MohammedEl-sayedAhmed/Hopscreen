@@ -9,15 +9,25 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
+import io.github.mohammedelsayedahmed.hopscreen.aa.CarCall
 import io.github.mohammedelsayedahmed.hopscreen.carui.BarButton
+import io.github.mohammedelsayedahmed.hopscreen.carui.CallButtons
+import io.github.mohammedelsayedahmed.hopscreen.carui.CallLook
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarBar
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarCalls
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarHome
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarStrip
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.HomeDoor
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * What [CarDisplay] shows while the switch "New car screen" is on (#241, AgDR-0028): one [CarWindow] that stays for the
@@ -25,7 +35,8 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
  * All work happens on the main thread. [onStale] asks the owner to call [show] again.
  *
  * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden. The bar
- * (#253) stands above both, unless the driver wants Android Auto's own bar.
+ * (#253) stands above both, unless the driver wants Android Auto's own bar. A running call (#257) shows on Home, on the
+ * bar, and as a strip over Android Auto.
  */
 internal class LivingCarScreen(
     private val context: Context,
@@ -56,8 +67,14 @@ internal class LivingCarScreen(
     /** The ground around Android Auto's picture (#253). It shows only beside our own bar. */
     private val frame = CarPart { viewContext -> window!!.shape.let { CarFrameView(viewContext, it.width, it.height) } }
 
-    private val home = CarHome(context, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
+    private val calls = CarCalls(CallButtons(AaSessionProbe::sendCallKey, log = { logger.log("new car screen: $it") }))
+
+    /** Asks for the calls while a window shows. Asking is what makes the app read them (#242). */
+    private var callWatch: Job? = null
+
+    private val home = CarHome(context, calls, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
     private val bar = CarBar(::press)
+    private val strip = CarStrip(calls)
     private val door = HomeDoor(
         openPage = { AaSessionProbe.openPage(context, it) },
         // The end of the wheel's path (#141).
@@ -86,6 +103,7 @@ internal class LivingCarScreen(
             val new = CarWindow(context, display, shape) { if (it === window) onStale() }
             new.create()
             window = new
+            callWatch = CoroutineScope(Dispatchers.Main.immediate).launch { AaCarData.shared.calls.collect(::callsChanged) }
             fill(new, mode, screen)
             new.show()
             logger.log("new car screen: window ${++windows} for ${shape.width}x${shape.height} dpi=${shape.dpi}")
@@ -107,12 +125,15 @@ internal class LivingCarScreen(
             if (session == null) door.withoutAndroidAuto(screen) else door.withAndroidAuto(session)
             // The first parts, so that every other one stands above them. Home covers the frame.
             viewOf(frame, window).visibility = if (session?.area != null) View.VISIBLE else View.GONE
-            placeHome(window)
             bar.units = units
+            // Before the strip is placed: a call that runs through a new size gets its view at once.
+            strip.units = units
+            placeHome(window)
             val ownBar = if (session != null) session.area == null else AppSettings.aaOwnBar(context)
             viewOf(bar.part, window).visibility = if (ownBar) View.GONE else View.VISIBLE
         } else {
             door.noLayout()
+            placeCall(window)
         }
         for ((part, visible) in parts) viewOf(part, window).visibility = if (visible) View.VISIBLE else View.GONE
         if (mode == CarDisplay.Mode.AA) {
@@ -132,15 +153,31 @@ internal class LivingCarScreen(
         page = null
     }
 
-    /** Home and the bar as the door says. */
+    /** Home, the bar and the call strip as the door says. */
     private fun placeHome(window: CarWindow) {
-        bar.look = door.bar
         val view = viewOf(home.part, window)
         val open = door.open
         // Android Auto comes to the front. Home still draws once, see-through, because the first drawing is slow and the
         // driver must not wait for it later. Then [homeDrawn] hides it.
         view.alpha = if (open || view === drawnHome) 1f else 0f
         view.visibility = if (open || view !== drawnHome) View.VISIBLE else View.GONE
+        placeCall(window)
+    }
+
+    /** The call on the bar, and the strip over Android Auto. The strip gets its view with the first call that it shows. */
+    private fun placeCall(window: CarWindow) {
+        bar.look = door.bar
+        val call = door.strip.takeIf { hasHome }
+        strip.call = call
+        if (call != null) viewOf(strip.part, window).visibility = View.VISIBLE else partViews[strip.part]?.view?.visibility = View.GONE
+    }
+
+    /** A call came, changed or ended. The page in front stays as it is. */
+    private fun callsChanged(now: List<CarCall>) {
+        val look = CallLook.of(now)
+        calls.show(look)
+        door.calls = look
+        window?.let(::placeCall)
     }
 
     private fun homeDrawn(view: View) {
@@ -152,7 +189,7 @@ internal class LivingCarScreen(
 
     private fun pictureShows(video: AaVideo) {
         door.pictureShows(video)
-        bar.look = door.bar
+        window?.let(::placeCall)
     }
 
     /** A tap on our bar. */
@@ -164,6 +201,8 @@ internal class LivingCarScreen(
     /** The driver tapped Android Auto's exit icon. The video keeps its surface and goes on below Home. */
     fun openHome() {
         val window = window?.takeIf { hasHome } ?: return
+        // The second tap of a double tap on the icon can land on the call card.
+        if (!door.open) calls.lock()
         door.exitIcon()
         placeHome(window)
     }
@@ -283,6 +322,8 @@ internal class LivingCarScreen(
     }
 
     fun release() {
+        callWatch?.cancel()
+        callWatch = null
         window?.dismiss()
         window = null
         page = null

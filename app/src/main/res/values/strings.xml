@@ -17,6 +17,14 @@
     <string name="car_bar_music">Music</string>
     <string name="car_bar_phone">Phone</string>
     <string name="car_bar_voice">Voice</string>
+    <!-- For screen readers: the Phone button of the bar while the phone rings, and during a call. -->
+    <string name="car_bar_phone_rings">Phone, incoming call</string>
+    <string name="car_bar_phone_call">Phone, call in progress</string>
+    <string name="car_call_calling">Calling you</string>
+    <string name="car_call_decline">Decline</string>
+    <string name="car_call_answer">Answer</string>
+    <string name="car_call_hang_up">Hang up</string>
+    <string name="car_call_unknown">Unknown number</string>
     <string name="music_nothing_plays">Nothing playing</string>
     <string name="music_nothing_plays_hint">Tap to play the last one</string>
     <!-- For screen readers: the music buttons on the car screen show only icons. -->

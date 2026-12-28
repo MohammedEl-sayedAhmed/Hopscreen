@@ -131,6 +131,8 @@ internal class FakePhone(private val bench: Bench) {
         send(AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS, AaStatusLog.MSG_PLAYBACK_STATUS, song.status())
     }
 
+    fun sendCalls(vararg calls: MadeUpCall) = send(AaServiceDiscovery.CHANNEL_PHONE_STATUS, AaStatusLog.MSG_PHONE_STATUS, MadeUpCall.status(*calls))
+
     private fun has(channelId: Int, id: Int) = got.any { it.channel == channelId && it.id == id }
     private fun bodies(channelId: Int, id: Int) = got.filter { it.channel == channelId && it.id == id }.map { it.body }
     private fun field(body: ByteArray, number: Int) = AaProtobuf.parse(body).first { it.number == number }

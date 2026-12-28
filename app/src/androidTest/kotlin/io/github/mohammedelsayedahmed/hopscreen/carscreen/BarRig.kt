@@ -31,6 +31,15 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int, session
     /** White squares, at points of Android Auto's area. */
     @Volatile private var marks = emptyList<Pair<Int, Int>>()
 
+    /** A plain colour in place of the map. */
+    @Volatile var ground: Int? = null
+
+    /** How many video surfaces the app gave, and how many it took away. */
+    @Volatile var surfaces = 0
+        private set
+    @Volatile var lostSurfaces = 0
+        private set
+
     /** What the bar asked Android Auto for. */
     val asked = CopyOnWriteArrayList<String>()
 
@@ -50,7 +59,11 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int, session
 
     fun openAndroidAuto() = rig.display.showAa(
         config.resolution.width, config.resolution.height, config.widthMargin, config.heightMargin, config.area,
-        onSurface = { surface = it; paint() },
+        onSurface = {
+            surface = it
+            if (it != null) surfaces++ else lostSurfaces++
+            paint()
+        },
         onTouch = { fingers, finger, action ->
             rig.touches += "$action/$finger " + fingers.joinToString(" ") { (x, y, id) -> "$id:$x,$y" }
         },
@@ -104,6 +117,7 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int, session
         box(Color.BLUE, bar + EDGE, 0f, width - EDGE, EDGE)
         box(Color.rgb(255, 128, 0), bar + EDGE, height - EDGE, width - EDGE, height)
         box(Color.BLACK, 0f, 0f, bar, height)
+        ground?.let { box(it, bar, 0f, width, height) }
         for ((x, y) in marks) box(Color.WHITE, x - 2f, y - 2f, x + 3f, y + 3f)
     }
 

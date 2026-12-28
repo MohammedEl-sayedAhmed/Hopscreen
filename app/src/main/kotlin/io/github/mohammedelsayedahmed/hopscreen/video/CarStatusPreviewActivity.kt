@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarCalls
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.Home
 import io.github.mohammedelsayedahmed.hopscreen.carui.MusicKeys
@@ -47,11 +48,12 @@ class CarStatusPreviewActivity : ComponentActivity() {
             // The new car page has a layout for wide screens only.
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             val keys = MusicKeys.of(this)
+            val calls = CarCalls.none()
             setContent {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val units = CarUnits(constraints.maxWidth, constraints.maxHeight)
                     if (units.designed) {
-                        Home(units, screen, keys, onOpenAa = {}, onAllApps = {})
+                        Home(units, screen, keys, calls, onOpenAa = {}, onAllApps = {})
                     } else {
                         AndroidView({ CarStatusView(it, screen) {} }, Modifier.fillMaxSize())
                     }
