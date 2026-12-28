@@ -213,9 +213,13 @@ class FocusCycleWindow(
      * Whether a `VIDEO_FOCUS_REQUEST` ends the session. NATIVE (2) is the driver's Exit, unless the
      * reason is PHONE_SCREEN_OFF (1). Phones also send one at startup, so it counts only after video
      * arrived on this connection. Inside our own focus cycle it never ends the session.
+     *
+     * [openHome] runs only for the driver's Exit. It returns true when our own Home page takes the screen (#250,
+     * AgDR-0029): then the session goes on below it.
      */
-    fun endsSession(mode: Long?, reason: Long?, videoThisConnection: Boolean, nowMs: Long): Boolean =
-        mode == 2L && reason != 1L && videoThisConnection && !isOpen(nowMs)
+    fun endsSession(
+        mode: Long?, reason: Long?, videoThisConnection: Boolean, nowMs: Long, openHome: () -> Boolean = { false },
+    ): Boolean = mode == 2L && reason != 1L && videoThisConnection && !isOpen(nowMs) && !openHome()
 
     companion object {
         /** The gap between release and retake is 400 ms. This leaves room for a slow sender thread. */

@@ -2,6 +2,8 @@ package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
@@ -141,6 +144,9 @@ internal object CarType {
     @ReadOnlyComposable
     fun label(size: Float) = if (arabic()) style(size, FontWeight.Normal, 1.45f) else style(size, FontWeight.Medium, 1.2f)
 
+    /** The names in Android Auto's menu, which are English in every language. */
+    fun menu(size: Float) = style(size, FontWeight.Medium, 1.2f)
+
     /** Large digits, such as the clock. Always Latin, so they are the same in Arabic. */
     fun digits(size: Float) = style(size, FontWeight.Medium, 1f, -0.035f)
 
@@ -183,6 +189,12 @@ internal fun CarText(
         autoSize = TextAutoSize.StepBased(style.fontSize * smallest, style.fontSize, 1.sp),
     )
 }
+
+/**
+ * Gives large digits a line as high as their size, as on the build sheet. Compose never makes the first or the last
+ * line of a text lower than its font, which is about a sixth more.
+ */
+internal fun Modifier.digitsLine(size: Float) = height(size.dp).wrapContentHeight(unbounded = true)
 
 /** The colour of a surface under a finger: a little of [content] in [surface]. No motion. */
 @Composable

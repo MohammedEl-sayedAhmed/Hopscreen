@@ -158,6 +158,12 @@ class AaSessionProbe(
     /** Called on the receive thread with each change of the music, and with null at each new connection (#233). */
     @Volatile
     var onMusic: ((state: AaStatusLog.Music?) -> Unit)? = null
+    /**
+     * Called on the receive thread when the driver taps Android Auto's exit icon. True when our own page opens over
+     * Android Auto (#250). Then the session goes on. Without it, or with false, the session ends.
+     */
+    @Volatile
+    var onExit: (() -> Boolean)? = null
     private var socket: Socket? = null
     private var worker: Thread? = null
 
@@ -943,7 +949,8 @@ class AaSessionProbe(
                             // Our own NATIVE release can provoke this request. Stay PROJECTED.
                             logger.log("KEYFRAME VIDEO_FOCUS_REQUEST inside our focus cycle: staying PROJECTED, session kept")
                         }
-                        if (focusCycleWindow.endsSession(mode, reason, videoThisConnection, monotonicMs())) stop() else {
+                        val openHome = { onExit?.invoke() == true }
+                        if (focusCycleWindow.endsSession(mode, reason, videoThisConnection, monotonicMs(), openHome)) stop() else {
                             val focus = AaProtobuf.Writer().int(1, 1).bool(2, false).build() // PROJECTED
                             channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_VIDEO_FOCUS_NOTIFICATION, focus)
                         }

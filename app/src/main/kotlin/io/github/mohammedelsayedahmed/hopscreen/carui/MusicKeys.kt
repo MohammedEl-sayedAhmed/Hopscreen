@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
+import kotlin.math.roundToInt
 
 /**
  * The three music buttons as key presses on the phone. Android gives the keys to the app that played last, as with the
@@ -50,9 +51,12 @@ internal class MusicKeys(private val send: (keyCode: Int, down: Boolean) -> Unit
         /** The phone's own music keys. They need no permission. */
         fun of(context: Context): MusicKeys {
             val audio = context.getSystemService(AudioManager::class.java)
+            var downAt = 0L
             return MusicKeys { keyCode, down ->
                 val now = SystemClock.uptimeMillis()
-                audio.dispatchMediaKeyEvent(KeyEvent(now, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, 0))
+                // Both events carry the time of the press. Else Android sees no pair, and the music app gets only the release.
+                if (down) downAt = now
+                audio.dispatchMediaKeyEvent(KeyEvent(downAt, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, 0))
             }
         }
     }
@@ -78,7 +82,7 @@ internal fun MusicButtons(
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
-            val sideIcon = (side * SIDE_ICON).toInt()
+            val sideIcon = (side * SIDE_ICON).roundToInt()
             RoundButton(R.drawable.ic_skip_previous, R.string.music_previous, side, sideIcon, surface, sideColor) {
                 ActivityLog.tap("car.music_previous")
                 keys.previous()
