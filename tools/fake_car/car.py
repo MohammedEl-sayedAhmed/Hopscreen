@@ -92,6 +92,9 @@ class Scenario:
     # The two numbers of BT_ADDR. The recorded car sends 0 or 1 in each.
     bluetooth_status: int = 0
     need_auto_connect: int = 1
+    # Ticket 233: seconds after the first picture at which the car's Bluetooth music link comes up. The car then sends
+    # BT_ADDR with NeedAutoConnect 0.
+    bluetooth_after: float | None = None
 
 
 def car_info(scenario):
@@ -108,10 +111,10 @@ def video_args(scenario):
             "BitRate": scenario.bit_rate, "FrameInterval": scenario.frame_interval}
 
 
-def bt_addr(scenario):
+def bt_addr(scenario, need_auto_connect=None):
     """BT_ADDR with a made-up address (the locally administered bit is set). The meaning of the two numbers is not known (#131)."""
     return {"BluetoothStatus": scenario.bluetooth_status, "BluetoothAddr": "02:00:00:00:00:01",
-            "NeedAutoConnect": scenario.need_auto_connect}
+            "NeedAutoConnect": scenario.need_auto_connect if need_auto_connect is None else need_auto_connect}
 
 
 def gesture_steps(gesture):
@@ -157,6 +160,8 @@ class FakeCar:
         self._start_pictures = 0
         self._page_open = False
         self._page_planned = False
+        self._again_since = None  # when the last AppStatus came that followed a picture
+        self._again_video_ctrl = None  # when the car answered it with VIDEO_CTRL
 
     # --- the loop ---
 
@@ -241,6 +246,10 @@ class FakeCar:
         if self._heartbeat_due is None:
             self._heartbeat_due = now + HEARTBEAT_S
 
+    def _send_video_ctrl(self, now):
+        self._command(now, "VIDEO_CTRL", {"PlayStatus": 1})
+        self._again_video_ctrl = now if self._again_since is not None else None
+
     # --- phone to car ---
 
     def _on_bytes(self, data):
@@ -279,6 +288,8 @@ class FakeCar:
 
     def _on_app_status(self, now, sdk):
         st = self.stats
+        self._again_since = now if st.first_picture is not None else None
+        self._again_video_ctrl = None
         st.new_phone_start()
         self._start_pictures = 0
         self._event(now, f"phone start {st.phone_starts}: AppStatus, Android SDK {sdk}")
@@ -313,7 +324,7 @@ class FakeCar:
         elif name == "VIDEO_SUP_RSP":
             self._after(now, VIDEO_ARGS_S, self._send_video_args)
         elif name == "SPEECH_ARGS":
-            self._after(now, VIDEO_CTRL_S, lambda t: self._command(t, "VIDEO_CTRL", {"PlayStatus": 1}))
+            self._after(now, VIDEO_CTRL_S, self._send_video_ctrl)
 
     def _on_video(self, now, item):
         st = self.stats
@@ -329,7 +340,14 @@ class FakeCar:
             return
         self._seen(now, "video")
         first_of_run = st.first_picture is None
-        st.picture(now, frames.NAL_KEY in types)
+        key = frames.NAL_KEY in types
+        if key and self._again_video_ctrl is not None:
+            # A phone that starts from nothing sends no picture before VIDEO_CTRL. An open session goes on with its video.
+            kept = f"{self._start_pictures} pictures came before it" if self._start_pictures else "no picture came before it"
+            self._event(now, f"key frame {now - self._again_since:.3f} s after AppStatus {st.phone_starts}, "
+                             f"{now - self._again_video_ctrl:.3f} s after VIDEO_CTRL; {kept}")
+            self._again_since = self._again_video_ctrl = None
+        st.picture(now, key)
         self._start_pictures += 1
         if first_of_run:
             self._event(now, "first picture")
@@ -352,6 +370,8 @@ class FakeCar:
             self._after(now, sc.silent_after, self._go_silent)
         if sc.stop_reading_after is not None:
             self._after(now, sc.stop_reading_after, self._stop_reading)
+        if sc.bluetooth_after is not None:
+            self._after(now, sc.bluetooth_after, self._bluetooth_connects)
         at = sc.touch_after
         for gesture in sc.touches:
             steps = gesture_steps(gesture)
@@ -359,6 +379,10 @@ class FakeCar:
             for offset, name, data in steps:
                 self._after(now, at + offset, lambda t, n=name, d=data: self._send(t, n, d))
             at += steps[-1][0] + GESTURE_GAP_S
+
+    def _bluetooth_connects(self, now):
+        self._event(now, "the car's Bluetooth music link came up: BT_ADDR with NeedAutoConnect 0")
+        self._command(now, "BT_ADDR", bt_addr(self.sc, need_auto_connect=0))
 
     def _go_silent(self, now):
         self.sending = False
