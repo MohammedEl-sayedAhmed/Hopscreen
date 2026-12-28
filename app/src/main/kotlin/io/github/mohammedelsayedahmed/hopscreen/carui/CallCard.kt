@@ -95,7 +95,7 @@ internal fun CallOrMusicCard(calls: CarCalls, keys: MusicKeys, modifier: Modifie
     if (look.call == null) {
         MusicCard(modifier, keys)
     } else {
-        key(calls.locks) { CallCard(look.call, look.phone == PhoneCall.RINGS, calls::press, modifier) }
+        key(0) { CallCard(look.call, look.phone == PhoneCall.RINGS, calls::press, modifier) }
     }
 }
 

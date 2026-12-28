@@ -202,7 +202,6 @@ internal class LivingCarScreen(
     fun openHome() {
         val window = window?.takeIf { hasHome } ?: return
         // The second tap of a double tap on the icon can land on the call card.
-        if (!door.open) calls.lock()
         door.exitIcon()
         placeHome(window)
     }

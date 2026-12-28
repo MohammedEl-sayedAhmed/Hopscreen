@@ -29,7 +29,7 @@ internal data class CallLook(val call: CarCall?, val phone: PhoneCall, val count
      * two hidden callers look the same. With another [count], it can be the other one of them.
      */
     fun sameButtons(other: CallLook): Boolean {
-        if (phone != other.phone || count != other.count) return false
+        if (phone != other.phone) return false
         val mine = call ?: return other.call == null
         val theirs = other.call ?: return false
         return mine.number == theirs.number && (mine.number != null || mine.name == theirs.name)
@@ -55,7 +55,7 @@ internal class CallerText(val text: String, val isNumber: Boolean)
 /** The name, else the number. Null for a hidden caller. */
 internal fun CarCall.callerText(): CallerText? {
     val text = name?.takeIf { it.isNotBlank() } ?: number?.takeIf { it.isNotBlank() } ?: return null
-    return CallerText(text, isNumber = text != name || text.codePoints().noneMatch { Character.isLetter(it) })
+    return CallerText(text, isNumber = text != name)
 }
 
 /** The call time at [nowMs], a time of [AaCarData.nowMs]: "2:14", then "1:02:14". Null while the start is not known. */
