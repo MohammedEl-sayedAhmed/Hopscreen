@@ -49,6 +49,13 @@
     <string name="car_prayer_in">بعد &#8296;%1$s&#8297;</string>
     <string name="car_prayer_in_both">بعد &#8296;%1$s&#8297; و&#8296;%2$s&#8297;</string>
     <string name="car_prayer_now">الآن</string>
+    <string name="car_speed_unit">كم/س</string>
+    <string name="car_trip_title">هذه الرحلة</string>
+    <string name="car_trip_distance">&#8296;%1$s&#8297; كم</string>
+    <string name="car_trip_minutes">&#8296;%1$s&#8297; د</string>
+    <string name="car_trip_hours">&#8296;%1$s&#8297; س</string>
+    <string name="car_trip_hours_minutes">&#8296;%1$s&#8297; س &#8296;%2$s&#8297; د</string>
+    <string name="car_trip_cost">≈ &#8296;%1$s&#8297;</string>
     <string name="music_nothing_plays">لا شيء قيد التشغيل</string>
     <string name="music_nothing_plays_hint">اضغط لتشغيل آخر ما سمعته</string>
     <string name="music_previous">السابق</string>
@@ -189,6 +196,12 @@
     <string name="prayer_asr_one_body">عندما يصير ظل الشيء مثله</string>
     <string name="prayer_asr_two">الحنفي</string>
     <string name="prayer_asr_two_body">عندما يصير ظل الشيء مثليه</string>
+    <string name="car_home_no_precise_location">لا يستطيع &#8296;Hopscreen&#8297; الوصول إلى موقعك الدقيق. اسمح به من إعدادات الهاتف، وإلا فلن تعرض السيارة السرعة ولا الرحلة.</string>
+    <string name="car_home_cost">تكلفة الرحلة</string>
+    <string name="car_home_cost_body">تعرض بطاقة السرعة التكلفة التقريبية لهذه الرحلة. تحتاج إلى الرقمين معًا، ويبقيان على هاتفك.</string>
+    <string name="car_home_fuel_use">استهلاك الوقود (لتر لكل 100 كم)</string>
+    <string name="car_home_fuel_price">سعر اللتر</string>
+    <string name="car_home_currency">العملة</string>
     <string name="settings_send_location">إرسال الموقع إلى السيارة</string>
     <string name="settings_send_location_body">عندما تطلب السيارة ذلك، يرسل &#8296;Hopscreen&#8297; موقعك وسرعتك وارتفاعك واتجاهك ووقت القراءة.</string>
     <string name="settings_group_app">التطبيق</string>

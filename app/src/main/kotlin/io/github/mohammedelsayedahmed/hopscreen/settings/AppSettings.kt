@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
+import io.github.mohammedelsayedahmed.hopscreen.drive.TripCost
 import io.github.mohammedelsayedahmed.hopscreen.prayer.AsrRule
 import io.github.mohammedelsayedahmed.hopscreen.prayer.PrayerMethod
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
@@ -252,8 +253,34 @@ object AppSettings {
     const val KEY_PRAYER_METHOD = "car_home_prayer_method"
     const val KEY_PRAYER_ASR = "car_home_prayer_asr"
 
-    /** The choices of the prayer times say something about the driver, so the settings log leaves them out. */
-    val UNLOGGED_KEYS = setOf(KEY_PRAYER_METHOD, KEY_PRAYER_ASR)
+    /**
+     * The two numbers for the cost of a trip on the car's Home (#261): litres for 100 km, and the price of one litre.
+     * Null until the driver types one, and then the card has no cost. [text] is what the driver typed; a text that
+     * is no number above 0 takes the number away.
+     */
+    fun fuelUse(context: Context): Double? = TripCost.parse(string(context, KEY_FUEL_USE), TripCost.MAX_FUEL_USE)
+    fun setFuelUse(context: Context, text: String) = putNumber(context, KEY_FUEL_USE, TripCost.parse(text, TripCost.MAX_FUEL_USE))
+
+    fun fuelPrice(context: Context): Double? = TripCost.parse(string(context, KEY_FUEL_PRICE), TripCost.MAX_PRICE)
+    fun setFuelPrice(context: Context, text: String) = putNumber(context, KEY_FUEL_PRICE, TripCost.parse(text, TripCost.MAX_PRICE))
+
+    /** The short currency name that the driver typed. Empty: the currency of the phone's region. */
+    fun tripCurrency(context: Context): String = string(context, KEY_TRIP_CURRENCY)
+    fun setTripCurrency(context: Context, name: String) =
+        prefs(context).edit { name.trim().take(TripCost.MAX_CURRENCY_NAME).trim().let { if (it.isEmpty()) remove(KEY_TRIP_CURRENCY) else putString(KEY_TRIP_CURRENCY, it) } }
+
+    private fun putNumber(context: Context, key: String, value: Double?) =
+        prefs(context).edit { if (value == null) remove(key) else putString(key, TripCost.stored(value)) }
+
+    const val KEY_FUEL_USE = "car_home_fuel_use"
+    const val KEY_FUEL_PRICE = "car_home_fuel_price"
+    const val KEY_TRIP_CURRENCY = "car_home_currency"
+
+    /**
+     * Settings that say something about the driver, so the settings log leaves them out: the choices of the prayer
+     * times, and what a trip costs.
+     */
+    val UNLOGGED_KEYS = setOf(KEY_PRAYER_METHOD, KEY_PRAYER_ASR, KEY_FUEL_USE, KEY_FUEL_PRICE, KEY_TRIP_CURRENCY)
 
     /**
      * "Show Android Auto's own bar" in Developer tools (#253). It counts only with [newCarScreen]: our bar and the smaller

@@ -55,8 +55,9 @@ import java.util.Locale
 
 /**
  * Hopscreen's own first page on the car's screen (docs/car-screen.md). [guide] is the state that the start guide
- * explains before Android Auto runs. While Android Auto runs, it is null: then the music card shows, or the card of a
- * call, and "All apps" works. [onSettings] is null while Android Auto's own bar shows: then there is no Settings card.
+ * explains before Android Auto runs. While Android Auto runs, it is null: then the music card, or the card of a call,
+ * and the card with the speed and the trip show, and "All apps" works. [onSettings] is null while Android Auto's own
+ * bar shows: then there is no Settings card.
  *
  * The strip at the left is for the bar ([CarBar]), which is a part of its own. A card whose step is not built yet does not show.
  */
@@ -71,6 +72,7 @@ internal fun HomePage(
     Box(modifier.fillMaxSize().background(CarUi.colors.ground), contentAlignment = AbsoluteAlignment.TopLeft) {
         if (guide == null) {
             CallOrMusicCard(calls, keys, Modifier.at(home.music))
+            DriveCard(Modifier.at(home.drive))
         } else {
             StartGuide(guide, onOpenAa, Modifier.at(home.music))
             Box(Modifier.at(home.drive).card(), contentAlignment = Alignment.Center) {
