@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The sections run in eight groups at the same time, each on its own machine.
+  # The sections run in nine groups at the same time, each on its own machine.
   checks:
     name: Car screen checks (${{ matrix.group }})
     needs: build
@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         # A run by hand that names its sections needs one machine only.
-        group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "home", "song", "bar", "call", "callpictures", "settings", "rest"]') }}
+        group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "home", "song", "bar", "call", "callpictures", "settings", "speed", "rest"]') }}
     permissions:
       contents: read
     # The emulator needs /dev/kvm, and the runner's normal user cannot open it. So the container gets this device, with
@@ -112,7 +112,7 @@ jobs:
       # group "rest" runs every section that is in no other group, so a new section always runs. Give a section its own
       # group, here and in the matrix, when "rest" takes too long.
       PAGES_GROUP: pages,cover,language,touch,encoder
-      OWN_GROUP: home,song,bar,call,callpictures,settings
+      OWN_GROUP: home,song,bar,call,callpictures,settings,speed
       ANDROID_HOME: /opt/android
       ANDROID_AVD_HOME: /opt/avd
       # Plain Android without Google's apps: a small download, and nothing updates itself during the checks.
