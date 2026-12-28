@@ -258,6 +258,8 @@
     <string name="dev_page_closed">Closed</string>
     <string name="dev_late_bluetooth">Repair music after a late Bluetooth connection</string>
     <string name="dev_group_picture">Picture tests</string>
+    <string name="dev_new_car_screen">New car screen</string>
+    <string name="dev_new_car_screen_body">Pages can change without a break in the picture. It looks the same. Starts with the next connection to the car.</string>
     <string name="dev_custom_size">Custom size</string>
     <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>
     <string name="dev_width">Width (px)</string>
