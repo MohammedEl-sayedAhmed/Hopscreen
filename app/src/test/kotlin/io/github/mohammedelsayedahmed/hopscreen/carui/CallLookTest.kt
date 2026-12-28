@@ -121,13 +121,26 @@ class CallLookTest {
     private var result = KeyResult.SENT
     private val buttons = CallButtons(sendKey = { sent += it; result }, log = { lines += it }, now = { nowMs })
 
+    private val mamaRings = CallLook.of(listOf(call(State.RINGING)))
+    private val mamaRuns = CallLook.of(listOf(call(State.ACTIVE)))
+    private val engineer = CarCall(State.ACTIVE, "Emergency Maintenance Engineer", "+44 7700 900456", 2_000)
+
+    /** The buttons of [look] show, and long enough to take a press. */
+    private fun shows(look: CallLook) {
+        buttons.show(look)
+        nowMs += 1_000
+    }
+
     @Test
     fun `Answer sends key 5, and Decline and Hang up send key 6`() {
         assertEquals(AaKeys.KEYCODE_CALL, CallButton.ANSWER.keycode)
-        for (button in CallButton.entries) {
+        shows(mamaRings)
+        for (button in listOf(CallButton.ANSWER, CallButton.DECLINE)) {
             assertTrue(buttons.press(button))
             nowMs += 1_000
         }
+        shows(mamaRuns)
+        assertTrue(buttons.press(CallButton.HANG_UP))
         assertEquals(listOf(5, 6, 6), sent)
         assertEquals(
             listOf(
@@ -146,20 +159,102 @@ class CallLookTest {
 
     @Test
     fun `a second press within one second sends nothing, so a double tap never ends two calls`() {
-        assertTrue(buttons.press(CallButton.ANSWER))
+        shows(CallLook.of(listOf(call(State.ACTIVE), call(State.ON_HOLD, "Emergency Maintenance Engineer"))))
+        assertTrue(buttons.press(CallButton.HANG_UP))
         nowMs += 300
-        assertFalse("Hang up stands where Answer stood", buttons.press(CallButton.HANG_UP))
+        assertFalse(buttons.press(CallButton.HANG_UP))
         nowMs += 699
         assertFalse(buttons.press(CallButton.HANG_UP))
-        assertEquals(listOf(5), sent)
+        assertEquals(listOf(6), sent)
         nowMs += 1
         assertTrue("one second after the first press, not after the last ignored one", buttons.press(CallButton.HANG_UP))
-        assertEquals(listOf(5, 6), sent)
+        assertEquals(listOf(6, 6), sent)
         assertEquals("call button hang up: ignored, 300 ms after the last press", lines[1])
     }
 
     @Test
+    fun `Hang up that comes where Answer stood takes no press of a double tap`() {
+        shows(mamaRings)
+        assertTrue(buttons.press(CallButton.ANSWER))
+        nowMs += 200
+        buttons.show(mamaRuns)
+        nowMs += 100
+        assertFalse(buttons.press(CallButton.HANG_UP))
+        assertEquals(listOf(5), sent)
+    }
+
+    @Test
+    fun `a button takes no press in the first second after another call came under it`() {
+        // The finger is on its way to Hang up for Mama. She ends the call herself, and the call on hold takes her place.
+        shows(CallLook.of(listOf(call(State.ACTIVE), engineer.copy(state = State.ON_HOLD))))
+        buttons.show(CallLook.of(listOf(engineer)))
+        nowMs += 400
+        assertFalse("this would end the wrong call", buttons.press(CallButton.HANG_UP))
+        nowMs += 599
+        assertFalse(buttons.press(CallButton.HANG_UP))
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals("call button hang up: ignored, 400 ms after the call or its buttons changed", lines[0])
+        nowMs += 1
+        assertTrue(buttons.press(CallButton.HANG_UP))
+        assertEquals(listOf(6), sent)
+    }
+
+    @Test
+    fun `a button takes no press in the first second after it took the place of another button`() {
+        // Decline and Answer come where the music buttons stood, and where Hang up stood.
+        for (before in listOf(CallLook.NONE, CallLook.of(listOf(engineer)))) {
+            shows(before)
+            buttons.show(CallLook.of(listOf(engineer, call(State.RINGING))))
+            nowMs += 999
+            assertFalse(buttons.press(CallButton.ANSWER))
+            assertFalse(buttons.press(CallButton.DECLINE))
+            nowMs += 1
+        }
+        // Hang up comes where Decline stood: the caller gave up, and the other call goes on.
+        buttons.show(CallLook.of(listOf(engineer)))
+        nowMs += 999
+        assertFalse("this would end the wrong call", buttons.press(CallButton.HANG_UP))
+        assertEquals(emptyList<Int>(), sent)
+    }
+
+    @Test
+    fun `the same call in a new state keeps its button`() {
+        shows(mamaRuns)
+        for (state in listOf(State.MUTED, State.ON_HOLD, State.CONFERENCE, State.ACTIVE)) {
+            buttons.show(CallLook.of(listOf(call(state, startedAtMs = 1_500))))
+        }
+        assertTrue(buttons.press(CallButton.HANG_UP))
+        assertEquals(listOf(6), sent)
+    }
+
+    @Test
+    fun `callers without a number are told apart by their names`() {
+        val hidden = CarCall(State.ACTIVE, null, null, 1_000)
+        assertTrue(CallLook.of(listOf(hidden)).sameButtons(CallLook.of(listOf(hidden.copy(startedAtMs = 9_000)))))
+        assertFalse(CallLook.of(listOf(hidden)).sameButtons(CallLook.of(listOf(hidden.copy(name = "Mama")))))
+        assertTrue("a name that the phone finds later", mamaRuns.sameButtons(CallLook.of(listOf(call(State.ACTIVE, name = null)))))
+        assertFalse(mamaRuns.sameButtons(mamaRings))
+        assertTrue(CallLook.NONE.sameButtons(CallLook.of(emptyList())))
+    }
+
+    @Test
+    fun `a button that no longer shows sends nothing`() {
+        // The page is drawn a moment after the calls change. A press in that moment is for the button of before.
+        shows(mamaRuns)
+        shows(CallLook.of(listOf(call(State.ACTIVE), engineer.copy(state = State.RINGING))))
+        assertFalse("key 6 would reject the call that rings", buttons.press(CallButton.HANG_UP))
+        shows(mamaRuns)
+        assertFalse(buttons.press(CallButton.ANSWER))
+        assertFalse(buttons.press(CallButton.DECLINE))
+        shows(CallLook.NONE)
+        CallButton.entries.forEach { assertFalse(it.log, buttons.press(it)) }
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals("call button hang up: ignored, it does not show", lines[0])
+    }
+
+    @Test
     fun `a key that did not go out is said and logged`() {
+        shows(mamaRuns)
         result = KeyResult.NO_SESSION
         assertFalse(buttons.press(CallButton.HANG_UP))
         nowMs += 1_000
@@ -176,8 +271,13 @@ class CallLookTest {
 
     @Test
     fun `the log of the buttons never has the caller`() {
+        buttons.show(mamaRings)
+        buttons.press(CallButton.ANSWER)
+        nowMs += 1_000
         buttons.press(CallButton.ANSWER)
         buttons.press(CallButton.DECLINE)
-        for (line in lines) for (personal in listOf(NAME, NUMBER)) assertFalse(line, personal in line)
+        buttons.press(CallButton.HANG_UP)
+        assertEquals(4, lines.size)
+        for (line in lines) for (personal in listOf(NAME, NUMBER, "7700")) assertFalse(line, personal in line)
     }
 }

@@ -20,6 +20,17 @@ internal data class CallLook(val call: CarCall?, val phone: PhoneCall) {
      */
     val running get() = call.takeIf { phone == PhoneCall.RUNS }
 
+    /** True when [button] stands under [call]: Decline and Answer while it rings, and Hang up while it runs. */
+    fun has(button: CallButton) = phone == if (button == CallButton.HANG_UP) PhoneCall.RUNS else PhoneCall.RINGS
+
+    /** True when [other] has the same buttons for the same caller. The phone names a call only by its number and name. */
+    fun sameButtons(other: CallLook): Boolean {
+        if (phone != other.phone) return false
+        val mine = call ?: return other.call == null
+        val theirs = other.call ?: return false
+        return mine.number == theirs.number && (mine.number != null || mine.name == theirs.name)
+    }
+
     companion object {
         val NONE = CallLook(null, PhoneCall.NONE)
 
@@ -51,9 +62,14 @@ internal enum class CallButton(val log: String, val keycode: Int) {
 }
 
 /**
- * Sends the key of a call button. After one press that was taken, the presses of the next [gapMs] do nothing: Hang up
- * comes where Answer stood, and a double tap must never end two calls. [sendKey] says what became of one key.
- * Each press writes one line to [log], with the button and the key, and nothing about the caller.
+ * Sends the key of a call button, and never for a call that the driver did not mean. [sendKey] says what became of one
+ * key. Each press writes one line to [log], with the button and the key, and nothing about the caller.
+ *
+ * A press does nothing in three cases:
+ * - within [gapMs] after a press that was taken: Hang up comes where Answer stood, and a double tap must never end two calls.
+ * - within [gapMs] after [show] brought another call or other buttons: the finger was on its way to what stood there
+ *   before. Of two calls, the second one takes the place of the first when that one ends.
+ * - when its button does not show: the page is drawn a moment after the calls change.
  */
 internal class CallButtons(
     private val sendKey: (keycode: Int) -> KeyResult,
@@ -62,11 +78,29 @@ internal class CallButtons(
     private val gapMs: Long = GAP_MS,
 ) {
     private var lastAt: Long? = null
+    private var shown = CallLook.NONE
+    private var shownAt: Long? = null
+
+    /** The calls now look like [look]. A new state or a new time of the same call changes no button. */
+    @Synchronized
+    fun show(look: CallLook) {
+        if (!look.sameButtons(shown)) shownAt = now()
+        shown = look
+    }
 
     /** True when the key went out. */
     @Synchronized
     fun press(button: CallButton): Boolean {
         val at = now()
+        if (!shown.has(button)) {
+            log("call button ${button.log}: ignored, it does not show")
+            return false
+        }
+        val shownFor = shownAt?.let { at - it }
+        if (shownFor != null && shownFor in 0 until gapMs) {
+            log("call button ${button.log}: ignored, $shownFor ms after the call or its buttons changed")
+            return false
+        }
         val age = lastAt?.let { at - it }
         if (age != null && age in 0 until gapMs) {
             log("call button ${button.log}: ignored, $age ms after the last press")
