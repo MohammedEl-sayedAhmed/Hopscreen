@@ -135,6 +135,44 @@ class AaBesideBarTest {
         assertEquals(AaKeys.SUPPORTED, preview.keycodes)
     }
 
+    private fun preview(vararg stored: Pair<String, Any>) =
+        AaServiceDiscovery.configFromSettings(context(newScreen, *stored), preview = true, newScreen = true, previewScreen = PreviewScreen.CAR)
+
+    @Test
+    fun `the preview of the new car screen asks for the same as a car with this screen`() {
+        for (size in UiSize.entries) for (extra in listOf("frame_nothing" to "", AppSettings.KEY_AA_OWN_BAR to true)) {
+            val stored = arrayOf("aa_ui_size" to size.stored, extra)
+            val car = config(1760, 720, newScreen, *stored)
+            // No car, a car with another screen and an upright car: none of them counts.
+            for ((width, height) in listOf(0 to 0, 1024 to 600, 1080 to 1920)) {
+                noCar()
+                CarScreenInfo.update(width, height)
+                assertEquals("$size $extra after ${width}x$height", car, preview(*stored))
+                assertEquals("the preview must not change the car's size", width to height, CarScreenInfo.width to CarScreenInfo.height)
+            }
+        }
+    }
+
+    @Test
+    fun `the preview of the new car screen never asks for more than 1080p`() {
+        val custom = preview("video_resolution_mode" to "custom", "video_resolution_custom_width" to "2560", "video_resolution_custom_height" to "1440")
+        assertEquals(1920 to 1080, custom.resolution.width to custom.resolution.height)
+        assertEquals(1920 to 1080, preview("aa_picture_size" to "1080").resolution.let { it.width to it.height })
+        assertEquals(1280 to 720, preview("aa_picture_size" to "720").resolution.let { it.width to it.height })
+        // A car setting for an upright screen does not turn this one.
+        assertEquals(preview(), preview("car_orientation" to "portrait"))
+    }
+
+    @Test
+    fun `the log line names the picture, the margins, the density and the area`() {
+        val c = preview("aa_ui_size" to "large")
+        assertEquals(
+            "resolution=1920x1080 fps=2 density=241 size=large ui=1143x451dp widthMargin=198 heightMargin=400 autoCrop=true fillMode=FIT " +
+                "carScreen=1760x720 besideOurBar=1600x680 ownBar=121 scale=1.0",
+            AaServiceDiscovery.settingsLine(context("aa_ui_size" to "large"), c, 1760, 720),
+        )
+    }
+
     @Test
     fun `a link keeps the car screen that it started with`() {
         config(1760, 720)

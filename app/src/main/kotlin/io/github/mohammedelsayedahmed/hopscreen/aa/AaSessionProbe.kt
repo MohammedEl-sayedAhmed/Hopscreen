@@ -69,6 +69,8 @@ class AaSessionProbe(
         val preview: Boolean = false,
         /** The car link shows the new car screen (#241). It decides the area and the keys that this session asks for (#253). */
         val newScreen: Boolean = false,
+        /** The car screen that Car Preview plays (#259), or null. */
+        val previewScreen: PreviewScreen? = null,
     )
 
     companion object {
@@ -1038,7 +1040,7 @@ class AaSessionProbe(
                         logger.log("the phone asked for service discovery")
                         everEstablished = true
                         runCatching { onEstablished?.invoke() }
-                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, preview = config.preview, newScreen = config.newScreen)
+                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, config.preview, config.newScreen, config.previewScreen)
                         phoneMediaAudio = discoveryConfig.phoneMediaAudio
                         barMeasured = false
                         testConfig = discoveryConfig.takeIf { it.testButtons }
