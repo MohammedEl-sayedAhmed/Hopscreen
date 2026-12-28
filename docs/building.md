@@ -48,7 +48,7 @@ The checks run in eight groups at the same time. The check "Car screen" is green
 | `bar` | `bar`: our bar beside Android Auto, and what each button does |
 | `call` | `call`: a running call on the strip and on Home, its buttons and keys, and that a caller never reaches a log or a file |
 | `callpictures` | `callpictures`: pictures of a call on each page, also with long names and numbers |
-| `settings` | `settings`: the Settings page, its way in and out over the video, both choices, and the look in Android Auto |
+| `settings` | `settings`: the Settings page, its way in and out over the video, both choices, a double tap on its card, and the size and the look in Android Auto |
 | `rest` | Every other section. Today that is `rate`, the pictures per second |
 
 The results are at the bottom of the run's page, one download for each group, such as `car-screen-pages`. GitHub keeps them for 14 days:

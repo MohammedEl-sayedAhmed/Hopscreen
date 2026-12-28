@@ -40,6 +40,10 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int, session
     @Volatile var lostSurfaces = 0
         private set
 
+    /** How many pictures a video surface took. */
+    @Volatile var painted = 0
+        private set
+
     /** What the bar asked Android Auto for. */
     val asked = CopyOnWriteArrayList<String>()
 
@@ -92,6 +96,7 @@ internal class BarRig(private val bench: Bench, width: Int, height: Int, session
         val canvas = target.lockHardwareCanvas()
         draw(canvas)
         target.unlockCanvasAndPost(canvas)
+        painted++
         PerfStats.recordAaDecodedAt()
     }
 
