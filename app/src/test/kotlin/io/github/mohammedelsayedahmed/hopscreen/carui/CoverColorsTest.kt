@@ -188,6 +188,32 @@ class CoverColorsTest {
         assertTrue(spread(little) < spread(full))
     }
 
+    @Test
+    fun `the colours are worked out once for each cover, and only two covers are kept`() {
+        val asked = ArrayList<String>()
+        val cache = CoverLooksCache<String> { asked += it; if (it == "broken") null else plain(hsl(120, 0.8, 0.4)) }
+        val a = String(charArrayOf('a'))
+        val b = String(charArrayOf('b'))
+        val c = String(charArrayOf('c'))
+        val first = cache.get(a)
+        assertEquals(CoverColors.from(plain(hsl(120, 0.8, 0.4)), night = true), first!!.of(night = true))
+        assertEquals(CoverColors.from(plain(hsl(120, 0.8, 0.4)), night = false), first.of(night = false))
+        assertTrue(cache.get(a) === first)
+        cache.get(b)
+        assertTrue("back to the previous cover", cache.get(a) === first)
+        assertEquals(listOf("a", "b"), asked)
+        cache.get(c)
+        cache.get(b)
+        assertEquals("b was the third cover back", listOf("a", "b", "c", "b"), asked)
+
+        assertEquals(null, cache.get("broken"))
+        assertEquals(null, cache.get("broken"))
+        assertEquals("a broken cover is read once", 5, asked.size)
+        cache.clear()
+        cache.get(b)
+        assertEquals(6, asked.size)
+    }
+
     private companion object {
         const val SIDE = 32
     }

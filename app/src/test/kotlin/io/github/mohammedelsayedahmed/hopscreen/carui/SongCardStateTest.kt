@@ -217,6 +217,38 @@ class SongCardStateTest {
         }
     }
 
+    @Test(timeout = 20_000)
+    fun `each card comes with the colours of its cover, worked out once and away from the caller's thread`() {
+        val scope = CoroutineScope(Dispatchers.Default + Job())
+        val songs = MutableStateFlow<CarSong?>(null)
+        val seen = CopyOnWriteArrayList<SongLook?>()
+        val threads = CopyOnWriteArrayList<Thread>()
+        val red = IntArray(64) { 0xFFCC2020.toInt() }
+        try {
+            scope.launch(Dispatchers.Unconfined) { songLooks(songs) { threads += Thread.currentThread(); red }.collect { seen += it } }
+            songs.value = song()
+            waitFor("the song") { seen.lastOrNull()?.card?.title == TITLE }
+            assertEquals(CoverColors.from(red, night = true), seen.last()!!.colors!!.of(night = true))
+            assertEquals(CoverColors.from(red, night = false), seen.last()!!.colors!!.of(night = false))
+
+            songs.value = song(positionMs = 90_000, atMs = 9_000)
+            waitFor("the new position") { seen.last()!!.card.positionAt(9_000) == 90_000L }
+            songs.value = song(title = TITLE_2, picture = null)
+            waitFor("the song without a cover") { seen.last()!!.card.title == TITLE_2 }
+            assertNull(seen.last()!!.colors)
+            assertEquals("one cover, read once", 1, threads.size)
+            assertFalse(threads.single() === Thread.currentThread())
+
+            songs.value = null
+            waitFor("nothing") { seen.last() == null }
+            songs.value = song()
+            waitFor("the song again") { seen.last() != null }
+            assertEquals("the covers went with the last song", 2, threads.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private fun waitFor(what: String, condition: () -> Boolean) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (!condition()) {

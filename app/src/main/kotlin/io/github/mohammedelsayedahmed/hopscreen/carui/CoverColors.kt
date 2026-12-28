@@ -139,3 +139,32 @@ internal data class CoverColors(val tint: Int, val accent: Int, val onAccent: In
         }
     }
 }
+
+/** The colours of one cover for both looks; null for a cover whose pixels cannot be read. */
+internal class CoverLooks(val day: CoverColors, val night: CoverColors) {
+    fun of(night: Boolean) = if (night) this.night else day
+}
+
+/**
+ * Works out the colours once for each cover. It keeps the present and the previous cover and no more: a driver who
+ * goes back one song gets the colours at once, and an old picture does not stay in memory. One thread at a time.
+ */
+internal class CoverLooksCache<Cover : Any>(private val pixels: (Cover) -> IntArray?) {
+    private var present: Pair<Cover, CoverLooks?>? = null
+    private var previous: Pair<Cover, CoverLooks?>? = null
+
+    fun get(cover: Cover): CoverLooks? {
+        present?.let { if (it.first === cover) return it.second }
+        val known = previous?.takeIf { it.first === cover }
+        val looks = if (known != null) known.second else pixels(cover)?.let { CoverLooks(CoverColors.from(it, night = false), CoverColors.from(it, night = true)) }
+        previous = present
+        present = cover to looks
+        return looks
+    }
+
+    /** Forgets both covers, when no song is left. */
+    fun clear() {
+        present = null
+        previous = null
+    }
+}

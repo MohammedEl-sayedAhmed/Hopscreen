@@ -1,28 +1,216 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaCarData
+import io.github.mohammedelsayedahmed.hopscreen.aa.CarSong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
-/** The music card of Home. It knows no song yet (#251), so it always has the look for "nothing plays". */
+/**
+ * The music card of Home: the song that Android Auto plays, in colours from its cover (#251). While nothing plays, it
+ * shows a hint and the three buttons. Watching the song is what makes the app read it (#242).
+ */
 @Composable
 internal fun MusicCard(modifier: Modifier, keys: MusicKeys) {
+    val look by remember { songLooks(AaCarData.shared.song, ::coverPixels) }.collectAsState(null)
+    val card = modifier.clip(RoundedCornerShape(CARD_CORNER.dp))
+    val song = look
+    if (song != null) SongOnCard(song, card, keys) else NothingPlays(card, keys)
+}
+
+/** A card with the colours of its cover. They come together, so a new song never shows in the colours of the old one. */
+internal class SongLook(val card: SongCard, val colors: CoverLooks?)
+
+/**
+ * The cards for [songs], each with the colours of its cover. The colours are worked out away from the main thread.
+ * [pixels] gives a few thousand pixels of a cover, or null for a cover that cannot be read.
+ */
+internal fun songLooks(songs: Flow<CarSong?>, pixels: (ImageBitmap) -> IntArray?): Flow<SongLook?> = flow {
+    val cache = CoverLooksCache(pixels)
+    songs.songCards().collect { card ->
+        // No song is left: the covers go, too.
+        if (card == null) cache.clear()
+        emit(card?.let { SongLook(it, it.cover?.let(cache::get)) })
+    }
+}.flowOn(Dispatchers.Default)
+
+/** The cover as [COLOR_SIDE] x [COLOR_SIDE] pixels: enough for its colours. Null if Android cannot read it. */
+private fun coverPixels(cover: ImageBitmap): IntArray? = runCatching {
+    val full = cover.asAndroidBitmap()
+    val small = Bitmap.createScaledBitmap(full, COLOR_SIDE, COLOR_SIDE, true)
+    IntArray(COLOR_SIDE * COLOR_SIDE).also {
+        small.getPixels(it, 0, COLOR_SIDE, 0, 0, COLOR_SIDE, COLOR_SIDE)
+        if (small !== full) small.recycle()
+    }
+}.getOrNull()
+
+/** The colours of the card: from the cover, or the plain ones of the sheet without a cover. */
+private class CardPaint(val surface: Color, val text2: Color, val track: Color, val accent: Color, val onAccent: Color)
+
+@Composable
+private fun paintOf(look: SongLook): CardPaint {
+    val colors = CarUi.colors
+    val cover = look.colors?.of(night = colors === CarColors.Night)
+        ?: return CardPaint(colors.card, colors.text2, colors.track, colors.ink, colors.onInk)
+    return CardPaint(Color(cover.tint), Color(cover.text2), Color(cover.track), Color(cover.accent), Color(cover.onAccent))
+}
+
+@Composable
+private fun SongOnCard(look: SongLook, modifier: Modifier, keys: MusicKeys) {
+    val units = CarUi.units
+    val card = look.card
+    val paint = paintOf(look)
+    val edge = units.pick(40, 32).dp
+    Box(modifier.background(paint.surface)) {
+        if (units.wide) {
+            Row(Modifier.padding(start = edge, top = edge, end = edge), verticalAlignment = Alignment.CenterVertically) {
+                Cover(card.cover, 240)
+                Spacer(Modifier.width(32.dp))
+                SongTexts(card, gap = 12)
+            }
+        } else {
+            Column(Modifier.padding(start = edge, top = edge, end = edge)) {
+                Cover(card.cover, 210)
+                Spacer(Modifier.height(18.dp))
+                SongTexts(card, gap = 4)
+            }
+        }
+        if (card.durationMs != null) {
+            Progress(card, paint, Modifier.padding(start = edge, top = units.pick(338, 390).dp, end = edge))
+        }
+        MusicButtons(
+            keys, if (card.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow,
+            play = units.pick(156, 128), playIconSize = if (card.playing) units.pick(87, 72) else units.pick(94, 76),
+            side = units.pick(116, 102), gap = units.pick(56, 18),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = units.pick(44, 32).dp),
+            surface = paint.surface, playSurface = paint.accent, playColor = paint.onAccent,
+        )
+    }
+}
+
+/** The cover, or a note in its place. The picture has no description: the song's texts stand next to it. */
+@Composable
+private fun Cover(cover: ImageBitmap?, size: Int) {
+    val place = Modifier.size(size.dp).clip(RoundedCornerShape(24.dp)).background(CarUi.colors.raised)
+    if (cover != null) {
+        Image(cover, null, place, contentScale = ContentScale.Crop)
+    } else {
+        Box(place, contentAlignment = Alignment.Center) {
+            Image(
+                painterResource(R.drawable.ic_music_note), null, Modifier.size((size * 0.38f).dp),
+                colorFilter = ColorFilter.tint(CarUi.colors.text2),
+            )
+        }
+    }
+}
+
+/**
+ * The song and the artist, one line each: a longer text ends with "…". Each text takes the full width, so an Arabic
+ * title starts at the right also on an English page.
+ */
+@Composable
+private fun SongTexts(card: SongCard, gap: Int) {
+    val units = CarUi.units
+    val colors = CarUi.colors
+    val arabicPage = LocalConfiguration.current.locales[0].language == "ar"
+    Column {
+        card.title?.let { CarText(it, CarType.title(units.pick(if (arabicPage) 46f else 50f, 42f)), colors.text, Modifier.fillMaxWidth()) }
+        if (card.title != null && card.artist != null) Spacer(Modifier.height(gap.dp))
+        card.artist?.let { CarText(it, CarType.text(units.pick(36f, 32f)), colors.text, Modifier.fillMaxWidth()) }
+    }
+}
+
+/** The progress line with both times. It never mirrors. Only this part changes while a song plays. */
+@Composable
+private fun Progress(card: SongCard, paint: CardPaint, modifier: Modifier) {
+    val length = card.durationMs ?: return
+    val now = remember { mutableLongStateOf(AaCarData.nowMs()) }
+    LaunchedEffect(card) {
+        now.longValue = AaCarData.nowMs()
+        // A paused song stands still, so nothing is drawn again for it.
+        while (card.playing) {
+            delay(PROGRESS_STEP_MS)
+            now.longValue = AaCarData.nowMs()
+        }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier.fillMaxWidth()) {
+            // The clock is read while drawing: a new value draws the line again and builds no part of the card again.
+            Box(
+                Modifier.fillMaxWidth().height(8.dp).drawBehind {
+                    val round = CornerRadius(size.height / 2)
+                    drawRoundRect(paint.track, cornerRadius = round)
+                    val played = size.width * (card.progressAt(now.longValue) ?: 0f)
+                    // A line shorter than its own height would not be round.
+                    if (played > 0) drawRoundRect(paint.accent, size = Size(maxOf(played, size.height), size.height), cornerRadius = round)
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                PlayedTime(card, now, paint.text2)
+                CarText(songTime(length), CarType.text(28f), paint.text2)
+            }
+        }
+    }
+}
+
+/** The played time. It is built again only when its text changes, once a second. */
+@Composable
+private fun PlayedTime(card: SongCard, now: LongState, color: Color) {
+    val text by remember(card) { derivedStateOf { songTime(card.positionAt(now.longValue)) } }
+    CarText(text, CarType.text(28f), color)
+}
+
+@Composable
+private fun NothingPlays(modifier: Modifier, keys: MusicKeys) {
     val units = CarUi.units
     val colors = CarUi.colors
     Column(
-        modifier.clip(RoundedCornerShape(CARD_CORNER.dp)).background(colors.card).padding(horizontal = 24.dp),
+        modifier.background(colors.card).padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -39,3 +227,12 @@ internal fun MusicCard(modifier: Modifier, keys: MusicKeys) {
 
 /** The corner of every card, in units. */
 internal const val CARD_CORNER = 40
+
+/** The side of the small picture that gives the colours of a cover. */
+private const val COLOR_SIDE = 48
+
+/**
+ * How often the progress is drawn again. The line of a song of three minutes moves by one pixel in about 0.3 s, and
+ * the played time changes once a second. The car's encoder sends each new picture, so more would only cost data.
+ */
+private const val PROGRESS_STEP_MS = 500L
