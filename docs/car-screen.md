@@ -20,7 +20,7 @@ Where the code differs from the sheet:
 
 - **"Nothing plays"** has three buttons, not one. Previous and next are the same as before Android Auto.
 - **The colours from the cover** have a fixed lightness, the one of the example below. Only the hue and the strength come from the cover, so no colour needs a correction. The hue is the one with the largest area. A cover without a colour gives greys.
-- **The song and the artist** have one line each. A longer text gets smaller, down to 70%, and then ends with "…". Each starts at the side of its own language.
+- **The song and the artist** follow the rule "Long texts of a song" under the music card.
 - **Three looks of the song have no drawing.** No cover: a note in a raised square, with card, ink and track. A length that is not known: no line and no times. Paused or stopped: the play icon on accent.
 - **A gap between two songs** of up to 2 seconds keeps the playing look.
 - **The progress** is drawn again twice a second, and only while Home shows.
@@ -149,6 +149,17 @@ Android Auto's own bar is about 89 wide at the size "Small". So the picture star
 | Times | 28, 12 under the line | the same |
 | Play or pause | 156 round, accent, 44 above the card's lower edge | 128, 32 above |
 | Previous, next | 116 round target, icon 72, gap 56 | 102, icon 63, gap 18 |
+
+**Long texts of a song.** Most real titles are longer than the one in the drawing.
+
+| Text | Wide | Narrow |
+|---|---|---|
+| Song | Up to two lines at 50 (Arabic 46). If two lines are not enough, smaller, down to 42. Then "…" | One line, 42 down to 34. Then "…". Two lines would reach the progress line |
+| Artist | One line, 36 down to 30. Then "…" | One line, 32 down to 28. Then "…" |
+
+- The song and the artist stay centred beside the cover as one block. Two lines, the gap and the artist fit into the 240 of the cover.
+- Each text starts at the side of its own language: an Arabic title at the right, also on an English page.
+- A text is Arabic when its first letter is. An Arabic text gets the higher line of Arabic letters: 1.45 beside the cover, and 1.3 under the cover of the narrow layout, with 12 between the cover and the song.
 
 ### Clock card
 
