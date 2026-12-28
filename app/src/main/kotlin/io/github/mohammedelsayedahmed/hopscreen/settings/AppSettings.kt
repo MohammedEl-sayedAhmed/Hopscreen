@@ -1,6 +1,8 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
+import io.github.mohammedelsayedahmed.hopscreen.prayer.AsrRule
+import io.github.mohammedelsayedahmed.hopscreen.prayer.PrayerMethod
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
 import androidx.core.content.edit
@@ -213,6 +215,23 @@ object AppSettings {
     fun newCarScreen(context: Context): Boolean = prefs(context).getBoolean(KEY_NEW_CAR_SCREEN, false)
 
     const val KEY_NEW_CAR_SCREEN = "new_car_screen"
+
+    /** "Prayer times" on the page of the car's Home (#258, AgDR-0032). Off until the driver turns it on. */
+    fun carHomePrayer(context: Context): Boolean = prefs(context).getBoolean(KEY_CAR_HOME_PRAYER, false)
+    fun setCarHomePrayer(context: Context, on: Boolean) = putBoolean(context, KEY_CAR_HOME_PRAYER, on)
+
+    fun prayerMethod(context: Context): PrayerMethod = PrayerMethod.of(prefs(context).getString(KEY_PRAYER_METHOD, null))
+    fun setPrayerMethod(context: Context, method: PrayerMethod) = putString(context, KEY_PRAYER_METHOD, method.stored)
+
+    fun prayerAsrRule(context: Context): AsrRule = AsrRule.of(prefs(context).getString(KEY_PRAYER_ASR, null))
+    fun setPrayerAsrRule(context: Context, rule: AsrRule) = putString(context, KEY_PRAYER_ASR, rule.stored)
+
+    const val KEY_CAR_HOME_PRAYER = "car_home_prayer"
+    const val KEY_PRAYER_METHOD = "car_home_prayer_method"
+    const val KEY_PRAYER_ASR = "car_home_prayer_asr"
+
+    /** The choices of the prayer times say something about the driver, so the settings log leaves them out. */
+    val UNLOGGED_KEYS = setOf(KEY_PRAYER_METHOD, KEY_PRAYER_ASR)
 
     /** "Test buttons over Android Auto" in Developer tools (#239). Off by default. */
     fun aaTestButtons(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_TEST_BUTTONS, false)

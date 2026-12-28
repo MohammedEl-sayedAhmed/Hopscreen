@@ -107,6 +107,10 @@ private fun ClockCard(modifier: Modifier) {
             Spacer(Modifier.height(units.pick(16, 12).dp))
             CarText(now.date, CarType.text(units.pick(34f, 28f)), CarUi.colors.text2)
         }
+        NextPrayerLine(
+            now, PrayerSizes.besideClock(units),
+            Modifier.fillMaxSize().padding(start = units.pick(460, 298).dp, end = units.pick(32, 20).dp),
+        )
     }
 }
 
