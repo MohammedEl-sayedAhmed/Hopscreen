@@ -224,4 +224,10 @@ class AdvancedSettingsTest {
         val on = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to true)).context()
         assertTrue(AppSettings.lateBluetoothRepair(on, default = false))
     }
+
+    @Test
+    fun `the new car screen is off until the switch turns it on`() {
+        assertFalse(AppSettings.newCarScreen(FakeSharedPreferences().context()))
+        assertTrue(AppSettings.newCarScreen(FakeSharedPreferences(mapOf(AppSettings.KEY_NEW_CAR_SCREEN to true)).context()))
+    }
 }

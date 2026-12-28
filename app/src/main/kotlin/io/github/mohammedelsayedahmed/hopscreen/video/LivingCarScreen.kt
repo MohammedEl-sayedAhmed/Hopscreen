@@ -1,0 +1,183 @@
+package io.github.mohammedelsayedahmed.hopscreen.video
+
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
+import android.os.SystemClock
+import android.view.Display
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
+
+/**
+ * What [CarDisplay] shows while the switch "New car screen" is on (#241, AgDR-0028): one [CarWindow] that stays for the
+ * whole car link. A page change only adds, shows or hides something in it, so Android Auto's video keeps its surface.
+ * All work happens on the main thread. [onStale] asks the owner to call [show] again.
+ */
+internal class LivingCarScreen(
+    private val context: Context,
+    private val logger: DiagnosticLogger,
+    private val onOpenAa: () -> Unit,
+    private val onStale: () -> Unit,
+) {
+    /** Android Auto's current session. A new object is a new session, and it gets a new surface. */
+    var video: AaVideo? = null
+
+    /** Null before the first picture, and when Android refused the window. */
+    var window: CarWindow? = null
+        private set
+    private var windows = 0
+    private val router = CarTouchRouter()
+    private val downAt = mutableMapOf<CarTouchRouter.Target, Long>()
+
+    /** A view in the window, with the phone's languages when it was made. Its texts stay in that language. */
+    private class Made<V : View>(val view: V, val languages: LocaleList)
+
+    private var page: Made<CarStatusView>? = null
+    private var pageScreen: CarScreen? = null
+
+    /** The parts that were shown, in their order from the bottom up, and whether each one shows now. */
+    private val parts = LinkedHashMap<CarPart, Boolean>()
+    private val partViews = mutableMapOf<CarPart, Made<View>>()
+
+    /** Brings the window to this page. It makes a new window only when the old one cannot stay. */
+    fun show(display: Display, mode: CarDisplay.Mode, screen: CarScreen) {
+        val shape = CarWindowShape.of(display)
+        val old = window
+        if (old != null && old.shape.canStay(old.isShowing, shape)) {
+            fill(old, mode, screen)
+            return
+        }
+        release()
+        try {
+            val new = CarWindow(context, display, shape, onStale)
+            new.create()
+            window = new
+            fill(new, mode, screen)
+            new.show()
+            logger.log("new car screen: window ${++windows} for ${shape.width}x${shape.height} dpi=${shape.dpi}")
+        } catch (e: WindowManager.InvalidDisplayException) {
+            logger.log("presentation failed: $e")
+            release()
+        }
+    }
+
+    private fun fill(window: CarWindow, mode: CarDisplay.Mode, screen: CarScreen) {
+        for ((part, visible) in parts) viewOf(part, window).visibility = if (visible) View.VISIBLE else View.GONE
+        if (mode == CarDisplay.Mode.AA) {
+            val video = video ?: return
+            if (window.videoView?.video !== video) window.videoView = AaVideoView(viewContext(window), video, logger)
+            page?.let { window.layer.removeView(it.view) }
+            page = null
+        } else {
+            showPage(window, screen)
+            window.videoView = null
+        }
+    }
+
+    private fun showPage(window: CarWindow, screen: CarScreen) {
+        val old = page
+        if (old != null && old.languages == languages()) {
+            if (screen != pageScreen) old.view.show(screen)
+            pageScreen = screen
+            return
+        }
+        followDirection(window)
+        val new = Made(CarStatusView(viewContext(window), screen, onOpenAa), languages())
+        // Below the parts, as Android Auto's video is.
+        window.layer.addView(new.view, 0)
+        old?.let { window.layer.removeView(it.view) }
+        page = new
+        pageScreen = screen
+    }
+
+    /** Shows [part] above everything that is there. Android Auto's video goes on below it. */
+    fun show(part: CarPart) {
+        parts[part] = true
+        window?.let { viewOf(part, it).visibility = View.VISIBLE }
+    }
+
+    /**
+     * Hides [part]. It keeps its view, so the next [show] is fast. GONE and never INVISIBLE: Android cuts our window
+     * out over the video, and it works out that hole again only in a layout. After INVISIBLE, the part would come back
+     * behind the video.
+     */
+    fun hide(part: CarPart) {
+        if (part in parts) parts[part] = false
+        partViews[part]?.view?.visibility = View.GONE
+    }
+
+    private fun viewOf(part: CarPart, window: CarWindow): View {
+        val old = partViews[part]
+        if (old != null && old.languages == languages()) return old.view
+        followDirection(window)
+        val new = part.make(viewContext(window))
+        val at = old?.let { window.layer.indexOfChild(it.view) } ?: -1
+        window.layer.addView(new, at)
+        old?.let { window.layer.removeView(it.view) }
+        partViews[part] = Made(new, languages())
+        return new
+    }
+
+    /** Arabic mirrors the layer, and Compose reads the direction from it. */
+    private fun followDirection(window: CarWindow) {
+        window.layer.layoutDirection = context.resources.configuration.layoutDirection
+    }
+
+    private fun languages(): LocaleList = context.resources.configuration.locales
+
+    /** From Android 12 on, a window has the phone's language, also when the driver chose another one for this app only. */
+    private fun viewContext(window: CarWindow): Context {
+        if (window.context.resources.configuration.locales == languages()) return window.context
+        return window.context.createConfigurationContext(Configuration().apply { setLocales(languages()) })
+    }
+
+    /** Sends one car touch, in car-display pixels, to the layer and to the video, each with its own fingers. */
+    fun touch(action: Int, points: List<TouchPoint>) {
+        val window = window ?: return
+        for (part in router.route(action, points) { window.layer.covers(it.x, it.y) }) {
+            val view = if (part.target == CarTouchRouter.Target.LAYER) window.layer else window.videoView
+            val now = SystemClock.uptimeMillis()
+            if (part.action == MotionEvent.ACTION_DOWN) downAt[part.target] = now
+            val event = motionEvent(part, downAt[part.target] ?: now, now) ?: continue
+            try {
+                view?.dispatchTouchEvent(event)
+            } finally {
+                event.recycle()
+            }
+        }
+    }
+
+    private fun motionEvent(touch: CarTouchRouter.Routed, downAt: Long, now: Long): MotionEvent? {
+        val fingers = touch.points
+        val props = Array(fingers.size) { i ->
+            MotionEvent.PointerProperties().apply { id = fingers[i].id; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        }
+        val coords = Array(fingers.size) { i ->
+            MotionEvent.PointerCoords().apply { x = fingers[i].x; y = fingers[i].y; pressure = 1f; size = 1f }
+        }
+        return try {
+            MotionEvent.obtain(downAt, now, touch.action, fingers.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        } catch (e: IllegalArgumentException) {
+            // One bad car message must not close the app.
+            logger.log("touch dropped: action=${touch.action} fingers=${fingers.size} $e")
+            null
+        }
+    }
+
+    /** Draws the window again, so a still picture still gives the encoder a fresh frame. */
+    fun redraw() {
+        window?.window?.decorView?.invalidate()
+    }
+
+    fun release() {
+        window?.dismiss()
+        window = null
+        page = null
+        partViews.clear()
+        router.forget()
+    }
+}
