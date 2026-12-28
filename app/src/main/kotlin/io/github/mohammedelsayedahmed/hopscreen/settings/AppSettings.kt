@@ -26,6 +26,7 @@ object AppSettings {
     private const val DEFAULT_BITRATE_KBPS = 6000
     private const val DEFAULT_DPI_AUTO = true
     private const val DEFAULT_DPI_MANUAL = 160
+    private const val DEFAULT_UI_SIZE = "small"
     private const val DEFAULT_AUTO_CROP = true
     private const val DEFAULT_PICTURE_SIZE = "auto"
     private const val DEFAULT_FILL_MODE = "fit"
@@ -45,6 +46,7 @@ object AppSettings {
         "video_bitrate_kbps" to DEFAULT_BITRATE_KBPS.toString(),
         "video_dpi_auto" to DEFAULT_DPI_AUTO,
         "video_dpi_manual" to DEFAULT_DPI_MANUAL.toString(),
+        KEY_UI_SIZE to DEFAULT_UI_SIZE,
         "aa_fill_mode" to DEFAULT_FILL_MODE,
         "aa_auto_crop" to DEFAULT_AUTO_CROP,
         "aa_picture_size" to DEFAULT_PICTURE_SIZE,
@@ -133,21 +135,61 @@ object AppSettings {
     fun videoBitrateKbps(context: Context): Int =
         prefs(context).getString("video_bitrate_kbps", DEFAULT_BITRATE_KBPS.toString())?.toIntOrNull() ?: DEFAULT_BITRATE_KBPS
 
+    /** Stored key of [UiSize]. A stored value: it never changes. */
+    const val KEY_UI_SIZE = "aa_ui_size"
+
     /**
-     * Auto-detect replicates the exact formula CarDisplay.attach() already
-     * uses for the car's own virtual display -- scaled off the video's own
-     * [width]x[height], not the phone's screen density (that sized the car
-     * home screen correctly; the phone's own density has nothing to do with
-     * how big things render on the car's panel). Manual is a straight AA
-     * `density` value.
+     * How large Android Auto draws (AgDR-0027). [dpiAt720] is the density when the area that
+     * Android Auto draws in has a short side of 720 px. dp = px * 160 / density, so that side gets about 650, 541 or 450 dp. Large must not go
+     * below 450 dp: under that, Android Auto can change the density by itself. SMALL is the default.
+     * MEDIUM is the look from before the sizes on 1280x720 and 1920x1080 screens.
+     */
+    enum class UiSize(val stored: String, val dpiAt720: Int) { SMALL("small", 177), MEDIUM("medium", 213), LARGE("large", 256) }
+
+    /** The chosen size. It applies only while [videoDpiAuto] is true. */
+    fun uiSize(context: Context): UiSize {
+        val stored = prefs(context).getString(KEY_UI_SIZE, DEFAULT_UI_SIZE)
+        return UiSize.values().firstOrNull { it.stored == stored } ?: UiSize.SMALL
+    }
+
+    /** The size in effect, for the log: small, medium, large, or number for a typed number. */
+    fun sizeName(context: Context): String = if (videoDpiAuto(context)) uiSize(context).stored else "number"
+
+    /** Chooses a size, and so leaves the typed number. The typed number stays stored. */
+    fun setUiSize(context: Context, size: UiSize) = prefs(context).edit {
+        putString(KEY_UI_SIZE, size.stored)
+        putBoolean("video_dpi_auto", true)
+    }
+
+    /**
+     * Chooses the typed number. A driver who never typed one starts from [densityNow], the density in use,
+     * so the picture does not change until they type. A stored [DEFAULT_DPI_MANUAL] counts as never typed:
+     * a car profile stores that default for a driver who typed nothing.
+     */
+    fun useDpiNumber(context: Context, densityNow: Int) {
+        val p = prefs(context)
+        p.edit {
+            val typed = p.getString("video_dpi_manual", null)?.toIntOrNull()
+            if (videoDpiAuto(context) && (typed == null || typed == DEFAULT_DPI_MANUAL)) putString("video_dpi_manual", densityNow.toString())
+            putBoolean("video_dpi_auto", false)
+        }
+    }
+
+    /**
+     * The density to ask Android Auto for. [width] x [height] is the area that Android Auto draws in: the
+     * video without its margins. A typed number wins over the size. A higher density draws everything larger.
      */
     fun videoDpi(context: Context, width: Int, height: Int): Int {
-        if (videoDpiAuto(context)) return autoVideoDpi(width, height)
+        if (videoDpiAuto(context)) return autoVideoDpi(width, height, uiSize(context))
         return manualVideoDpi(context)
     }
 
-    /** The density Auto sends for a video of [width] x [height]. */
-    fun autoVideoDpi(width: Int, height: Int): Int = (minOf(width, height) / 720f * 213).toInt().coerceIn(120, 320)
+    /** The density that a typed number or a size may give. */
+    val DPI_RANGE = 80..640
+
+    /** The density of [size] when Android Auto draws in [width] x [height]. It rounds down, so the area never gets fewer dp than the size says. */
+    fun autoVideoDpi(width: Int, height: Int, size: UiSize): Int =
+        (minOf(width, height) * size.dpiAt720 / 720).coerceIn(DPI_RANGE)
 
     /** True if the auto-DPI formula is in use; false means a manual value was set. */
     fun videoDpiAuto(context: Context): Boolean = prefs(context).getBoolean("video_dpi_auto", DEFAULT_DPI_AUTO)
@@ -175,14 +217,12 @@ object AppSettings {
      * `width_margin`/`height_margin` automatically from the car's real
      * reported screen size (CarScreenInfo) vs. the chosen AA resolution's
      * aspect ratio, instead of leaving it at 0 (plain letterbox/pillarbox)
-     * or requiring a manually-typed debug value. The per-side-vs-total
-     * semantics of the wire field are still unconfirmed (claude/roadmap.md)
-     * -- turn this off if a live test shows the crop going the wrong way.
+     * or requiring a manually-typed debug value.
      */
     fun aaAutoCrop(context: Context): Boolean =
         prefs(context).getBoolean("aa_auto_crop", DEFAULT_AUTO_CROP)
 
-    /** Picture size Android Auto draws at, when no Custom resolution is set. */
+    /** The "Picture quality" choice: the video size to ask Android Auto for, when no Custom resolution is set. */
     enum class AaSize(val stored: String) { AUTO("auto"), P720("720"), P1080("1080") }
 
     /**
@@ -235,7 +275,7 @@ object AppSettings {
 
     private const val OLD_DOWNSCALE_KEY = "video_downscale_720p"
 
-    /** The new picture-size value for an old "Downscale resolution" value, or null to keep Auto. */
+    /** The new "Picture quality" value for an old "Downscale resolution" value, or null to keep Auto. */
     internal fun migratedPictureSize(oldDownscale: Boolean): String? = if (oldDownscale) null else "1080"
 
     /**
@@ -266,7 +306,7 @@ object AppSettings {
     val VIDEO_SETTING_KEYS = setOf(
         "car_orientation", "video_resolution_mode", "video_resolution_custom_width",
         "video_resolution_custom_height", "video_frame_rate", "video_dpi_auto", "video_dpi_manual",
-        "aa_auto_crop", "aa_fill_mode", "aa_picture_size",
+        KEY_UI_SIZE, "aa_auto_crop", "aa_fill_mode", "aa_picture_size",
     )
 
     /**

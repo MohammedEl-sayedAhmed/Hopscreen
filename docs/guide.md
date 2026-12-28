@@ -288,9 +288,9 @@ The settings in **Advanced**:
 
 | Screen | Setting | What it does |
 |--------|---------|--------------|
-| **Car picture** | **Picture size** | **Auto**, **720p** or **1080p**. Auto uses 1080p on wide car screens and 720p on small ones. |
+| **Car picture** | **Size on the car screen** | **Small**, **Medium**, **Large** or **Number**. It sets how large Android Auto draws text, buttons and cards. **Small** is the setting at first and leaves the most room for the map. Choose **Medium** or **Large** when the text is too small. With **Number** you type the DPI: a higher number draws everything larger. This needs Hopscreen 1.2.0 or later. |
+| | **Picture quality** | **Auto**, **720p** or **1080p**. Auto uses 1080p on wide car screens and 720p on small ones. |
 | | **Fit to screen** | **Best fit** draws to the shape of the car screen. **Whole picture** shows everything, with black bars. **Fill the screen** cuts off the edges. |
-| | **Text size** | **Auto**, or a DPI number. A higher number makes text smaller. |
 | | **Car screen shape** | **Auto**, **Wide** or **Tall**. Change it only if it is wrong. |
 | | **Car profiles** | Saves these settings and loads them again, for each car. |
 | **Sound and mic** | **Mic and speaker** | **Phone's own Bluetooth** is the setting at first. **Bluetooth if connected** uses a connected Bluetooth device. **Phone speaker and mic** always uses the phone. |
@@ -339,6 +339,16 @@ Tap **Open Android Auto** on the car screen.
 1. Check the USB cable. It must be a data cable.
 2. Open Android Auto on the phone.
 3. Tap **⋮**, then **Start head unit server**.
+
+### Everything on the car screen is too small or too large
+
+Open **Settings**, then **Advanced**, then **Car picture**, and look at **Size on the car screen**.
+
+- **Too small:** choose **Medium** or **Large**.
+- **Too large:** choose **Small**.
+- **Still too large:** choose **Number** and type a lower number.
+
+This needs Hopscreen 1.2.0 or later.
 
 ### You plugged in while the phone was locked
 
@@ -458,4 +468,4 @@ Hopscreen has no account and no ads. The app from GitHub Releases sends a few an
 | Developer mode | Hidden settings of Android Auto. They hold the head unit server. |
 | Wi-Fi Direct | A Wi-Fi connection from the phone straight to the car, with no network. |
 | APK | The file that installs an Android app. |
-| DPI | A number for how large the car screen draws text and buttons. |
+| DPI | A number for how large Android Auto draws text and buttons. A higher number draws everything larger. |

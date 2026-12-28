@@ -2,6 +2,7 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import android.content.Context
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import kotlin.math.roundToInt
 
 /**
  * Builds the head unit's `SERVICE_DISCOVERY_RESPONSE` — the message that tells
@@ -108,11 +109,9 @@ object AaServiceDiscovery {
         val touchWidth: Int = 1920,
         val touchHeight: Int = 720,
         /**
-         * Pixels of the rendered video that are cropped/masked per axis.
-         * AA uses these to fit a 16:9 render onto a differently-shaped panel.
-         * Semantics taken from openauto's usage only (it exposes them as user
-         * settings); exact AA behaviour is NOT confirmed here, so both default
-         * to 0 and the car letterboxes instead.
+         * Pixels of the rendered video that are cropped/masked per axis: the
+         * total of both sides, see [autoMargin]. AA uses these to fit a 16:9
+         * render onto a differently-shaped panel. 0 means the whole frame shows.
          */
         val widthMargin: Int = 0,
         val heightMargin: Int = 0,
@@ -120,7 +119,13 @@ object AaServiceDiscovery {
         val driverPosition: Int = DRIVER_POSITION_LEFT,
         /** Declare only the required system sink, so AA plays media and guidance on the phone itself. */
         val phoneMediaAudio: Boolean = false,
-    )
+    ) {
+        /** The size in dp of the area that Android Auto draws in. It lays its screens out for this size. */
+        val uiWidthDp: Int get() = dp(touchWidth)
+        val uiHeightDp: Int get() = dp(touchHeight)
+
+        private fun dp(px: Int): Int = (px * 160f / density.coerceAtLeast(1)).roundToInt()
+    }
 
     /**
      * Builds [Config] from Settings > Video. AA only ever offers the 9 fixed
@@ -138,9 +143,9 @@ object AaServiceDiscovery {
      */
     /**
      * [preview] is true only for the on-phone Car Preview test screen, never
-     * for a real car. The auto-DPI formula below keeps AA's logical UI width
-     * constant (~541dp) regardless of which resolution is picked, which is
-     * the right calibration for a real car panel -- but Car Preview then
+     * for a real car. The density of a chosen size gives the short side
+     * the same dp (AppSettings.UiSize) regardless of which resolution is
+     * picked, which is right for a real car panel -- but Car Preview then
      * scales that same buffer up to fill the *phone's* much bigger screen,
      * so UI drawn for a small car panel's dp-width ends up looking tiny
      * relative to the phone. Declaring the phone's own real density instead
@@ -192,14 +197,6 @@ object AaServiceDiscovery {
             defaultRes
         }
         val frameRate = if (AppSettings.frameRate(context) >= 60) FPS_60 else FPS_30
-        // Same principle as Custom resolution above: a manually-set DPI is
-        // still the owner's explicit choice, honoured in preview too --
-        // only the *auto* case gets overridden with the phone's own density.
-        val density = if (preview && AppSettings.videoDpiAuto(context)) {
-            context.resources.displayMetrics.densityDpi
-        } else {
-            AppSettings.videoDpi(context, resolution.width, resolution.height)
-        }
         // Advertise the touchscreen at the CONTENT size, not the full video
         // frame -- confirmed from mrmees/open-android-auto's own docs
         // (docs/video-resolution.md, GPL-3.0, facts only): "Touches in the
@@ -219,13 +216,24 @@ object AaServiceDiscovery {
         // combination double-crops ("fill made it worse"). They're mutually
         // exclusive: FIT relies on the margin for a clean no-letterbox fit;
         // FILL needs the full uncropped frame to crop from itself.
-        val (widthMargin, heightMargin) = if (AppSettings.aaAutoCrop(context) && AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FIT) {
+        // The preview shows and touches the whole frame on the phone, so it asks for no margin.
+        val (widthMargin, heightMargin) = if (!preview && AppSettings.aaAutoCrop(context) && AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FIT) {
             autoMargin(resolution, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height)
         } else 0 to 0
+        val visibleWidth = (resolution.width - widthMargin).coerceAtLeast(1)
+        val visibleHeight = (resolution.height - heightMargin).coerceAtLeast(1)
+        // Same principle as Custom resolution above: a manually-set DPI is
+        // still the owner's explicit choice, honoured in preview too --
+        // only the *auto* case gets overridden with the phone's own density.
+        val density = if (preview && AppSettings.videoDpiAuto(context)) {
+            context.resources.displayMetrics.densityDpi
+        } else {
+            AppSettings.videoDpi(context, visibleWidth, visibleHeight)
+        }
         return Config(
             resolution = resolution, frameRate = frameRate, density = density,
-            touchWidth = (resolution.width - widthMargin).coerceAtLeast(1),
-            touchHeight = (resolution.height - heightMargin).coerceAtLeast(1),
+            touchWidth = visibleWidth,
+            touchHeight = visibleHeight,
             widthMargin = widthMargin, heightMargin = heightMargin,
             phoneMediaAudio = AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.PHONE_DIRECT,
         )
@@ -253,37 +261,42 @@ object AaServiceDiscovery {
     }
 
     /**
-     * Crops [resolution]'s content area down to the car's real aspect ratio,
-     * so AA letterboxes/pillarboxes to the *exact* shape the car wants
-     * instead of a generic 16:9. Which axis gets cropped follows directly
-     * from comparing aspect ratios -- that part is just geometry. What's
-     * NOT confirmed (claude/roadmap.md) is whether AA's `width_margin`/
-     * `height_margin` wire fields mean "total pixels to remove" (this
-     * function's assumption) or "pixels to remove per side" (which would
-     * make the real crop twice as deep as computed here). Wrong in the
-     * worst case means an imperfect crop, never a crash -- this replaces
-     * the old manual "Test height_margin" debug probe now that the
-     * direction/magnitude is at least derived from real numbers instead of
-     * a hand-typed guess, but the per-side-vs-total question is still open.
+     * The margins (width, height) that cut [resolution] down to the car screen.
+     *
+     * When the car screen fits inside the video in both directions, the visible area is exactly the car
+     * screen: one video pixel is one screen pixel. When it does not fit, only the shape is matched: one axis
+     * is cropped, and the picture is then scaled up to the car screen.
+     *
+     * `width_margin` and `height_margin` are total pixels, not pixels per side. A drive proved it for the
+     * height: with height_margin 295 on 1920x1080, a 1760x720 car screen showed 1920x785 with no bars.
+     * The width works the same way: with margins of 160 and 360, Android Auto 18.1 drew exactly 1760x720 in
+     * the middle of the video (a test phone with Google's desktop head unit).
+     * Android Auto centers the visible area, so half of a margin is on each side. The margins are even for that.
      */
     fun autoMargin(resolution: AaResolution, carWidth: Int, carHeight: Int): Pair<Int, Int> {
         if (carWidth <= 0 || carHeight <= 0) return 0 to 0
+        if (carWidth <= resolution.width && carHeight <= resolution.height) {
+            return even(resolution.width - carWidth) to even(resolution.height - carHeight)
+        }
         val carAspect = carWidth.toFloat() / carHeight
         val resAspect = resolution.width.toFloat() / resolution.height
         return when {
             resAspect > carAspect + ASPECT_EPSILON -> {
                 // Video is wider than the car's panel -- crop width.
                 val desiredWidth = (resolution.height * carAspect).toInt()
-                (resolution.width - desiredWidth).coerceAtLeast(0) to 0
+                even((resolution.width - desiredWidth).coerceAtLeast(0)) to 0
             }
             resAspect < carAspect - ASPECT_EPSILON -> {
                 // Video is taller/narrower than the car's panel -- crop height.
                 val desiredHeight = (resolution.width / carAspect).toInt()
-                0 to (resolution.height - desiredHeight).coerceAtLeast(0)
+                0 to even((resolution.height - desiredHeight).coerceAtLeast(0))
             }
             else -> 0 to 0 // already a near-exact aspect match, nothing to crop
         }
     }
+
+    /** [margin] rounded down to an even number. */
+    private fun even(margin: Int): Int = margin and 1.inv()
 
     private const val ASPECT_EPSILON = 0.01f
 

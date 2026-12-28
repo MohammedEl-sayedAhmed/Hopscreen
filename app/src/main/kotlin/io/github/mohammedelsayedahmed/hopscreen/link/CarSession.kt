@@ -433,6 +433,7 @@ class CarSession(
         logger.log(
             "Android Auto config: resolution=${config.resolution.width}x${config.resolution.height} " +
                 "fps=${config.frameRate} density=${config.density} " +
+                "size=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sizeName(context)} ui=${config.uiWidthDp}x${config.uiHeightDp}dp " +
                 "widthMargin=${config.widthMargin} heightMargin=${config.heightMargin} " +
                 "autoCrop=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaAutoCrop(context)} fillMode=$fillMode " +
                 "carScreen=${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width}x${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height}",

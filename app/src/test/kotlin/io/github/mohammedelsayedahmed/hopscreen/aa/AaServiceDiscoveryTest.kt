@@ -4,12 +4,7 @@ import io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.AaResoluti
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Headless coverage for the margin-autodetect geometry (claude/roadmap.md's
- * open per-side-vs-total question): this only tests the aspect-ratio math,
- * not which semantics AA actually gives `width_margin`/`height_margin` on
- * the wire -- that part still needs a live car (see AppSettings.aaAutoCrop).
- */
+/** The margins and the service discovery message. What a car shows for them needs a live car. */
 class AaServiceDiscoveryTest {
 
     @Test
@@ -17,19 +12,38 @@ class AaServiceDiscoveryTest {
         val (widthMargin, heightMargin) = AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, carWidth = 1920, carHeight = 720)
 
         assertEquals(0, widthMargin)
-        // desiredHeight = 1920 / (1920/720) = 720 -> margin = 1080 - 720 = 360
         assertEquals(360, heightMargin)
     }
 
     @Test
-    fun `a resolution wider than the car crops width instead`() {
-        // Contrived: a car taller for its width than any real AA resolution (aspect 1.0),
-        // so a 16:9 resolution is the one that's "too wide" and needs a width crop.
+    fun `a square car crops only the width`() {
         val (widthMargin, heightMargin) = AaServiceDiscovery.autoMargin(AaResolution.R1280X720, carWidth = 720, carHeight = 720)
 
         assertEquals(0, heightMargin)
-        // desiredWidth = 720 * (720/720) = 720 -> margin = 1280 - 720 = 560
         assertEquals(560, widthMargin)
+    }
+
+    @Test
+    fun `a car screen that fits inside the video gets exactly its own size`() {
+        assertEquals(160 to 360, AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, 1760, 720))
+        assertEquals(256 to 120, AaServiceDiscovery.autoMargin(AaResolution.R1280X720, 1024, 600))
+        assertEquals(640 to 360, AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, 1280, 720))
+    }
+
+    @Test
+    fun `a car screen larger than the video is matched by shape only`() {
+        assertEquals(0 to 540, AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, 2560, 720))
+        assertEquals(0 to 196, AaServiceDiscovery.autoMargin(AaResolution.R1280X720, 1760, 720))
+        // A tall screen with a landscape video, when "Car screen shape" says Wide.
+        assertEquals(1312 to 0, AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, 1080, 1920))
+    }
+
+    @Test
+    fun `every margin is even, because half of it is on each side`() {
+        for (w in 600..2600 step 7) for (h in 400..1200 step 7) {
+            val (wm, hm) = AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, w, h)
+            assertEquals("${w}x$h", 0 to 0, wm % 2 to hm % 2)
+        }
     }
 
     @Test

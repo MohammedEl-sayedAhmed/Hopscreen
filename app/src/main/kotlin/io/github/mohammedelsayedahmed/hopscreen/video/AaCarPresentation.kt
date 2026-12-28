@@ -47,6 +47,7 @@ class AaCarPresentation(
     private val onTouch: (pointers: List<Triple<Int, Int, Int>>, actionIndex: Int, action: Int) -> Unit,
 ) : Presentation(context, display) {
 
+    private val picture = AaPictureGeometry(videoWidth, videoHeight, widthMargin, heightMargin)
     private val touchLogger = io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger(context, "aa-touch")
 
     @SuppressLint("ClickableViewAccessibility")
@@ -120,13 +121,8 @@ class AaCarPresentation(
             // exactly half the margin on whichever axis has one, which is
             // exactly the "touch registers lower" symptom (half of a 360px
             // heightMargin = 180px low).
-            val contentWidth = (videoWidth - widthMargin).coerceAtLeast(1)
-            val contentHeight = (videoHeight - heightMargin).coerceAtLeast(1)
             val pointers = (0 until ev.pointerCount).map { i ->
-                val fullX = (ev.getX(i) / v.width * videoWidth).toInt()
-                val fullY = (ev.getY(i) / v.height * videoHeight).toInt()
-                val x = (fullX - widthMargin / 2).coerceIn(0, contentWidth - 1)
-                val y = (fullY - heightMargin / 2).coerceIn(0, contentHeight - 1)
+                val (x, y) = picture.contentPixel(ev.getX(i), ev.getY(i), v.width, v.height)
                 Triple(x, y, ev.getPointerId(i))
             }
             // Owner reports touch registering lower than where they press,
@@ -164,15 +160,8 @@ class AaCarPresentation(
             // space; the margin portion then extends past the screen edge
             // and gets clipped by area.clipChildren, cropping the black out
             // exactly as the protocol doc describes.
-            val contentWidth = (videoWidth - widthMargin).coerceAtLeast(1)
-            val contentHeight = (videoHeight - heightMargin).coerceAtLeast(1)
-            val scale = if (io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context) == io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaFillMode.FILL) {
-                maxOf(aw.toFloat() / contentWidth, ah.toFloat() / contentHeight)
-            } else {
-                minOf(aw.toFloat() / contentWidth, ah.toFloat() / contentHeight)
-            }
-            val w = (videoWidth * scale).toInt()
-            val h = (videoHeight * scale).toInt()
+            val fill = io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context) == io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaFillMode.FILL
+            val (w, h) = picture.viewSize(aw, ah, fill)
             val lp = video.layoutParams as FrameLayout.LayoutParams
             if (lp.width != w || lp.height != h) {
                 lp.width = w

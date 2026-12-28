@@ -47,6 +47,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaAudioRout
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.AaSize
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.CarOrientation
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.FitChoice
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.UiSize
 import io.github.mohammedelsayedahmed.hopscreen.settings.CarProfiles
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.Dash
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
@@ -81,6 +82,32 @@ fun CarPictureScreen(onBack: () -> Unit) {
         settingsTick().intValue // redraw when a setting changes, for example when a profile loads
         val auto = stringResource(R.string.adv_auto)
 
+        SettingBlock(stringResource(R.string.adv_ui_size), stringResource(R.string.adv_ui_size_body)) {
+            val sizes = UiSize.values()
+            val labels = listOf(stringResource(R.string.adv_ui_size_small), stringResource(R.string.adv_ui_size_medium), stringResource(R.string.adv_ui_size_large))
+            val bySize = AppSettings.videoDpiAuto(context)
+            SegmentedBar(
+                sizes.mapIndexed { i, s -> Opt(s.stored, labels[i]) } + Opt("number", stringResource(R.string.adv_ui_size_number)),
+                if (bySize) AppSettings.uiSize(context).ordinal else sizes.size,
+                "advanced.ui_size",
+            ) { if (it < sizes.size) AppSettings.setUiSize(context, sizes[it]) else AppSettings.useDpiNumber(context, AaServiceDiscovery.configFromSettings(context).density) }
+            if (!bySize) {
+                NumberField(
+                    value = AppSettings.manualVideoDpi(context).toString(),
+                    label = stringResource(R.string.adv_dpi_label),
+                    range = AppSettings.DPI_RANGE,
+                    log = "advanced.ui_size_dpi",
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) { AppSettings.putString(context, "video_dpi_manual", it) }
+            }
+            Text(
+                if (bySize) stringResource(R.string.adv_dpi_now, AaServiceDiscovery.configFromSettings(context).density) else stringResource(R.string.adv_dpi_help),
+                color = Dash.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
         SettingBlock(stringResource(R.string.adv_picture_size), stringResource(R.string.adv_picture_size_body)) {
             val sizes = AaSize.values()
             val labels = listOf(auto, stringResource(R.string.adv_720p), stringResource(R.string.adv_1080p))
@@ -97,32 +124,6 @@ fun CarPictureScreen(onBack: () -> Unit) {
                 ChoiceItem("fill", stringResource(R.string.adv_fit_fill), stringResource(R.string.adv_fit_fill_body)) { FitPicture(FitChoice.FILL) },
             )
             ChoiceCard(items, AppSettings.fitChoice(context).ordinal, "advanced.fit") { AppSettings.setFitChoice(context, fits[it]) }
-        }
-
-        SettingBlock(stringResource(R.string.adv_text_size), stringResource(R.string.adv_text_size_body)) {
-            val textAuto = AppSettings.videoDpiAuto(context)
-            SegmentedBar(
-                listOf(Opt("auto", auto), Opt("number", stringResource(R.string.adv_text_number))),
-                if (textAuto) 0 else 1,
-                "advanced.text_size",
-            ) { AppSettings.putBoolean(context, "video_dpi_auto", it == 0) }
-            if (textAuto) {
-                val picture = AaServiceDiscovery.configFromSettings(context).resolution
-                Text(
-                    stringResource(R.string.adv_text_auto_now, AppSettings.autoVideoDpi(picture.width, picture.height)),
-                    color = Dash.Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            } else {
-                NumberField(
-                    value = AppSettings.manualVideoDpi(context).toString(),
-                    label = stringResource(R.string.adv_dpi_label),
-                    range = DPI_RANGE,
-                    log = "advanced.text_size_dpi",
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                ) { AppSettings.putString(context, "video_dpi_manual", it) }
-            }
         }
 
         SettingBlock(stringResource(R.string.adv_shape), stringResource(R.string.adv_shape_body)) {
@@ -164,9 +165,6 @@ fun SoundMicScreen(onBack: () -> Unit) {
         }
     }
 }
-
-/** The stored text size, in DPI, that a typed number may take. */
-private val DPI_RANGE = 80..640
 
 private val FitFrameWidth = 84.dp
 private val FitFrameHeight = 32.dp
