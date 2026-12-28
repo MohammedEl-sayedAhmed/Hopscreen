@@ -200,8 +200,9 @@ The phone calculates the times itself and sends nothing ([AgDR-0032](agdr/AgDR-0
 | Hidden | The driver has it off, the phone knows no place, or the sun does not rise or set on that day. Then the clock stays where it is |
 | Friday | The name stays "Dhuhr" |
 
-The place is the phone's last known one, so it can be old.
+The place is the phone's last known one, so it can be old. Android can refuse it while the phone is locked, and then the card uses the last one that it read.
 
+### The widget box
 
 | Case | Rule |
 |---|---|
