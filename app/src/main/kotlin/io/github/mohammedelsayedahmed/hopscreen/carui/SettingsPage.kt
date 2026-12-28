@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.mohammedelsayedahmed.hopscreen.R
-import io.github.mohammedelsayedahmed.hopscreen.aa.AaReconnectBus
 import io.github.mohammedelsayedahmed.hopscreen.aa.NightMode
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -61,7 +60,7 @@ internal fun SettingsPage() {
                     sizes.mapIndexed { i, size -> Choice(size.stored, stringResource(sizeNames[i])) },
                     // A number that was typed on the phone is none of the three.
                     selected = AppSettings.sizeChoice(context).size?.ordinal,
-                ) { AaReconnectBus.atNextConnection { AppSettings.setUiSize(context, sizes[it]) } }
+                ) { AppSettings.setUiSize(context, sizes[it]) }
                 val looks = CarLook.entries
                 val lookNames = listOf(R.string.adv_auto, R.string.car_look_day, R.string.car_look_night)
                 SettingRow(
@@ -132,4 +131,4 @@ private const val ROW_START = 56
 private const val ROW_END = 48
 
 /** Longer than the time between the two taps of a double tap. */
-private const val NO_CHOICE_MS = 500L
+private const val NO_CHOICE_MS = 0L

@@ -58,7 +58,7 @@ object NightMode {
         if (now != null) sun = now
         // Back to the sun without a location: Android Auto still has the choice, so it needs an answer. Night, as our pages.
         // With the switch off, an old choice counts for nothing, so Android Auto keeps its own look.
-        return now ?: if (choiceCounts && wasChosen) sun ?: true else null
+        return now ?: if (wasChosen) sun ?: true else null
     }
 
     /** The driver chose a look, in the car or on the phone. Our pages and a running session follow [night] at once. */

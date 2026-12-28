@@ -171,7 +171,7 @@ class AaSessionProbe(
      * The size of Android Auto for all connections of this session. The car's screen has its places from it, and the
      * driver can choose another one for the next session meanwhile (#263).
      */
-    internal val size: AppSettings.SizeChoice by lazy { AppSettings.sizeChoice(context) }
+    internal val size: AppSettings.SizeChoice get() = AppSettings.sizeChoice(context)
 
     private val logger = DiagnosticLogger(context, "aa-session")
     /** Video and audio frames, their acks and pings as one line per second. */
