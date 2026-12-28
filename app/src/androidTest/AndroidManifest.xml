@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The checks of the car screen (docs/building.md, "Check the car screen"). They use no test library. -->
+    <instrumentation
+        android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.CarScreenChecks"
+        android:targetPackage="io.github.mohammedelsayedahmed.hopscreen" />
+</manifest>
