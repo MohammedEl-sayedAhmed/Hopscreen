@@ -26,7 +26,7 @@ internal object AaKeys {
     /** `KEYCODE_VOICE_ASSIST`: not declared to the phone; only the debug trigger sends it, to compare. */
     const val KEYCODE_VOICE_ASSIST = 231
 
-    // The keys of the test buttons (#239): Android Auto's own pages, and a call. From aasdk's `KeyCode.proto`.
+    // Android Auto's own pages (#253), and a call. From aasdk's `KeyCode.proto`. The test buttons of #239 have them all.
     const val KEYCODE_HOME = 3
     const val KEYCODE_CALL = 5
     const val KEYCODE_ENDCALL = 6
@@ -37,10 +37,23 @@ internal object AaKeys {
     /** The key codes in the service discovery reply. */
     val SUPPORTED = listOf(KEYCODE_SEARCH)
 
+    /** The key codes in the reply while the new car screen is on: the voice key and one for each [AaPage]. */
+    val SUPPORTED_WITH_NEW_SCREEN = listOf(KEYCODE_HOME, KEYCODE_SEARCH, KEYCODE_MEDIA, KEYCODE_NAVIGATION, KEYCODE_TEL)
+
     /** The key codes in the reply while the test buttons are on. */
     val SUPPORTED_WITH_TEST_BUTTONS = listOf(
         KEYCODE_HOME, KEYCODE_CALL, KEYCODE_ENDCALL, KEYCODE_SEARCH, KEYCODE_MEDIA, KEYCODE_NAVIGATION, KEYCODE_TEL,
     )
+
+    /**
+     * Sends one press and one release of [keycode], and says what became of them. [send] sends one key event and returns
+     * true when it went out. It is null when no session that takes the key runs.
+     */
+    fun press(keycode: Int, send: ((keycode: Int, down: Boolean) -> Boolean)?): KeyResult = when {
+        send == null -> KeyResult.NO_SESSION
+        send(keycode, true) && send(keycode, false) -> KeyResult.SENT
+        else -> KeyResult.FAILED
+    }
 
     /** The `InputReport` of one key event; metastate is always 0 and longpress always false. */
     fun keyReport(keycode: Int, down: Boolean, timestampUs: Long): ByteArray {
@@ -96,6 +109,25 @@ internal object AaKeys {
         }
         return (listOf("RX MICROPHONE_REQUEST open=$open") + extras).joinToString(" ")
     }
+}
+
+/** What became of one press of a key, with the words for the log. */
+internal enum class KeyResult(val log: String) {
+    SENT("down+up sent"),
+    NO_SESSION("not sent, no Android Auto session that takes it"),
+    FAILED("send failed"),
+}
+
+/**
+ * The pages of Android Auto that the new car screen opens (#253). A key was tested for each of them with the real
+ * Android Auto (#239). [log] goes into the log, so it never changes.
+ */
+internal enum class AaPage(val log: String, val keycode: Int) {
+    MAPS("maps", AaKeys.KEYCODE_NAVIGATION),
+    MUSIC("music", AaKeys.KEYCODE_MEDIA),
+    PHONE("phone", AaKeys.KEYCODE_TEL),
+    /** The list of all apps. */
+    APPS("all apps", AaKeys.KEYCODE_HOME),
 }
 
 /** What became of one assistant request. */

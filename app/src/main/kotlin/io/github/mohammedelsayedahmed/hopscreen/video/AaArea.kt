@@ -7,7 +7,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** A rectangle in whole pixels of the car's screen. [right] and [bottom] are the first pixels outside. */
-internal data class PixelBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+data class PixelBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width get() = right - left
     val height get() = bottom - top
 
@@ -21,7 +21,7 @@ internal data class PixelBox(val left: Int, val top: Int, val right: Int, val bo
  * wider than the part that shows, and this bar lies behind ours. The margins of the video cut the area out: one pixel
  * of the video stays one pixel of the screen, and only a video that is too small for the screen is scaled up.
  */
-internal data class AaArea(
+data class AaArea(
     val screenWidth: Int,
     val screenHeight: Int,
     val videoWidth: Int,

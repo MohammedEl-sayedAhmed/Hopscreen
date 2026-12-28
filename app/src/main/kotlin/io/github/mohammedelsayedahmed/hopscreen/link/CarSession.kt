@@ -46,6 +46,8 @@ class CarSession(
         features::stop,
     )
     private val display = CarDisplay(context, onOpenAa = { openAndroidAuto() })
+    /** This link shows the new car screen. Its session must ask Android Auto for the area and the keys of that screen (#253). */
+    private val newScreen = display.living != null
     private val pictureSignal = CarPictureSignal()
 
     /** The driver left Android Auto on purpose; stay on Closed until they tap to reopen. */
@@ -216,7 +218,11 @@ class CarSession(
     private fun openAndroidAuto() {
         if (released) return
         val running = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active
-        if (running != null) {
+        if (running != null && running.forNewScreen != newScreen) {
+            // The switch changed between two links. A running session cannot change its area or its keys, so a new one starts.
+            logger.log("openAndroidAuto: the running session is for the other car screen -- starting a new one")
+            running.stop()
+        } else if (running != null) {
             // A wireless reconnect keeps Android Auto, so this link takes over its session.
             running.onEstablished = ::onAaEstablished
             if (running.isConnectionActive) onAaEstablished()
@@ -252,7 +258,9 @@ class CarSession(
                 return@Thread
             }
             logger.log("openAndroidAuto: starting the Android Auto session probe")
-            val probe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe(context)
+            val probe = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe(
+                context, io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.Config(newScreen = newScreen),
+            )
             probe.onEstablished = ::onAaEstablished
             probe.onGaveUp = { main.post { onAaNotResponding() } }
             probe.start()
@@ -427,7 +435,7 @@ class CarSession(
             // A warm restart needs a moment for gearhead to tear down the old session.
             aaWatchdog.postDelayed({ if (mayAutoOpenAa(released, display.screen)) openAndroidAuto() }, 1500)
         }
-        val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context)
+        val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context, newScreen = newScreen)
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaPicture(config.resolution.width, config.resolution.height)
         val fillMode = io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context)
         logger.log(
@@ -436,7 +444,8 @@ class CarSession(
                 "size=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sizeName(context)} ui=${config.uiWidthDp}x${config.uiHeightDp}dp " +
                 "widthMargin=${config.widthMargin} heightMargin=${config.heightMargin} " +
                 "autoCrop=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaAutoCrop(context)} fillMode=$fillMode " +
-                "carScreen=${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width}x${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height}",
+                "carScreen=${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width}x${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height}" +
+                (config.area?.let { " besideOurBar=${it.visible.width}x${it.visible.height} ownBar=${it.ownBar} scale=${it.scale}" } ?: ""),
         )
         // A restart dismisses the old presentation while staying in AA; only a real exit
         // (showStatus sets mode away from AA first) should stop the probe in onSurface(null).
@@ -450,6 +459,7 @@ class CarSession(
             videoHeight = config.resolution.height,
             widthMargin = config.widthMargin,
             heightMargin = config.heightMargin,
+            area = config.area,
             onSurface = { surface ->
                 if (surface != null) {
                     val dec = io.github.mohammedelsayedahmed.hopscreen.aa.AaVideoDecoder(config.resolution.width, config.resolution.height)
@@ -478,7 +488,7 @@ class CarSession(
     override fun onCaptureConfig(config: CaptureConfig) {
         val previous = this.config
         this.config = config
-        CarScreenInfo.update(config.width, config.height)
+        CarScreenInfo.update(config.width, config.height, config.encodeWidth, config.encodeHeight)
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.carScreen(config.width, config.height)
         val fps = if (config.wantFps > 0) config.wantFps else 30
         // The car's own request, as CarbitLink sends it; the setting only covers a car that asks for none.

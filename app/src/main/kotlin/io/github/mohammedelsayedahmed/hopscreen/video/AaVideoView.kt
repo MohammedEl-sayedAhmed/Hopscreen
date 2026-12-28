@@ -24,6 +24,8 @@ internal class AaVideo(
     val height: Int,
     val widthMargin: Int,
     val heightMargin: Int,
+    /** Where the picture stands beside our own bar (#253), or null when it has the whole screen. */
+    val area: AaArea?,
     val onSurface: (Surface?) -> Unit,
     val onTouch: (pointers: List<Triple<Int, Int, Int>>, actionIndex: Int, action: Int) -> Unit,
 )

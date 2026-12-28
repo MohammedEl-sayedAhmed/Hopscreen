@@ -1,7 +1,9 @@
 package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import android.content.Context
+import io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.video.AaArea
 import kotlin.math.roundToInt
 
 /**
@@ -121,9 +123,17 @@ object AaServiceDiscovery {
         val phoneMediaAudio: Boolean = false,
         /** Declare the keys of the test buttons too (#239). */
         val testButtons: Boolean = false,
+        /** Declare the keys of the new car screen too (#253). */
+        val newScreen: Boolean = false,
+        /** Where Android Auto draws beside our own bar (#253). Null when it has the whole screen. The margins and the density above come from it. */
+        val area: AaArea? = null,
     ) {
         /** The key codes that Android Auto takes in this session. It drops every other key. */
-        val keycodes: List<Int> get() = if (testButtons) AaKeys.SUPPORTED_WITH_TEST_BUTTONS else AaKeys.SUPPORTED
+        val keycodes: List<Int> get() = when {
+            testButtons -> AaKeys.SUPPORTED_WITH_TEST_BUTTONS
+            newScreen -> AaKeys.SUPPORTED_WITH_NEW_SCREEN
+            else -> AaKeys.SUPPORTED
+        }
 
         /** The size in dp of the area that Android Auto draws in. It lays its screens out for this size. */
         val uiWidthDp: Int get() = dp(touchWidth)
@@ -155,8 +165,13 @@ object AaServiceDiscovery {
      * so UI drawn for a small car panel's dp-width ends up looking tiny
      * relative to the phone. Declaring the phone's own real density instead
      * makes the preview look like a normal-sized app on it.
+     *
+     * [newScreen] is true for a car link that shows the new car screen (#253). A link reads that switch once, so a
+     * session gets the value of its link.
      */
-    fun configFromSettings(context: Context, preview: Boolean = false): Config {
+    fun configFromSettings(
+        context: Context, preview: Boolean = false, newScreen: Boolean = !preview && AppSettings.newCarScreen(context),
+    ): Config {
         // Car orientation/resolution settings (and CarScreenInfo, which only
         // ever reflects the last REAL car connected) describe the car's own
         // panel, not whatever phone happens to be running the preview --
@@ -181,7 +196,7 @@ object AaServiceDiscovery {
                 // AUTO: go by what the car itself reported; unknown (no car
                 // connected yet) falls back to landscape, the overwhelmingly
                 // common case.
-                AppSettings.CarOrientation.AUTO -> io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.isPortrait ?: false
+                AppSettings.CarOrientation.AUTO -> CarScreenInfo.isPortrait ?: false
             }
         }
         val candidates = AaResolution.values().filter { (it.height > it.width) == portrait }
@@ -189,7 +204,7 @@ object AaServiceDiscovery {
         val defaultRes = defaultResolution(
             portrait,
             AppSettings.aaSize(context),
-            carLongSide = maxOf(io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height),
+            carLongSide = maxOf(CarScreenInfo.width, CarScreenInfo.height),
         )
         val resolution = if (customWh != null) {
             val (w, h) = customWh
@@ -222,8 +237,12 @@ object AaServiceDiscovery {
         // exclusive: FIT relies on the margin for a clean no-letterbox fit;
         // FILL needs the full uncropped frame to crop from itself.
         // The preview shows and touches the whole frame on the phone, so it asks for no margin.
-        val (widthMargin, heightMargin) = if (!preview && AppSettings.aaAutoCrop(context) && AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FIT) {
-            autoMargin(resolution, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width, io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height)
+        // Beside our own bar, the area decides alone: Fill and "no crop" would show Android Auto's own bar.
+        val area = if (newScreen && !AppSettings.aaOwnBar(context)) areaBesideBar(context, resolution) else null
+        val (widthMargin, heightMargin) = if (area != null) {
+            area.widthMargin to area.heightMargin
+        } else if (!preview && AppSettings.aaAutoCrop(context) && AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FIT) {
+            autoMargin(resolution, CarScreenInfo.width, CarScreenInfo.height)
         } else 0 to 0
         val visibleWidth = (resolution.width - widthMargin).coerceAtLeast(1)
         val visibleHeight = (resolution.height - heightMargin).coerceAtLeast(1)
@@ -233,7 +252,7 @@ object AaServiceDiscovery {
         val density = if (preview && AppSettings.videoDpiAuto(context)) {
             context.resources.displayMetrics.densityDpi
         } else {
-            AppSettings.videoDpi(context, visibleWidth, visibleHeight)
+            area?.density ?: AppSettings.videoDpi(context, visibleWidth, visibleHeight)
         }
         return Config(
             resolution = resolution, frameRate = frameRate, density = density,
@@ -242,7 +261,14 @@ object AaServiceDiscovery {
             widthMargin = widthMargin, heightMargin = heightMargin,
             phoneMediaAudio = AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.PHONE_DIRECT,
             testButtons = AppSettings.aaTestButtons(context),
+            newScreen = newScreen, area = area,
         )
+    }
+
+    /** Null when no car is known yet, and on a screen that our own pages have no layout for. */
+    private fun areaBesideBar(context: Context, video: AaResolution): AaArea? {
+        val (width, height) = CarScreenInfo.pictureWidth to CarScreenInfo.pictureHeight
+        return AaArea.beside(width, height, video.width, video.height, AppSettings.videoDpi(context, width, height))
     }
 
     /** Widest car screen that 720p covers without stretching. */
@@ -492,5 +518,5 @@ object AaServiceDiscovery {
             "@${if (config.frameRate == FPS_60) 60 else 30}fps h264bp density=${config.density}, " +
             "touch=${config.touchWidth}x${config.touchHeight}, name='${config.displayName}', " +
             "audio=${if (config.phoneMediaAudio) "phone" else "aa-media"}" +
-            if (config.testButtons) ", keys=${config.keycodes.joinToString()}" else ""
+            if (config.keycodes != AaKeys.SUPPORTED) ", keys=${config.keycodes.joinToString()}" else ""
 }
