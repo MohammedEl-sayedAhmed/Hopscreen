@@ -153,7 +153,7 @@ object AaServiceDiscovery {
      * picked, which is right for a real car panel -- but Car Preview then
      * scales that same buffer up to fill the *phone's* much bigger screen,
      * so UI drawn for a small car panel's dp-width ends up looking tiny
-     * relative to the phone. Declaring the phone's own real density instead
+     * relative to the phone. The phone's own density, divided by that scale,
      * makes the preview look like a normal-sized app on it.
      */
     fun configFromSettings(context: Context, preview: Boolean = false): Config {
@@ -184,7 +184,7 @@ object AaServiceDiscovery {
                 AppSettings.CarOrientation.AUTO -> io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.isPortrait ?: false
             }
         }
-        val candidates = AaResolution.values().filter { (it.height > it.width) == portrait }
+        val candidates = AaResolution.values().filter { (it.height > it.width) == portrait && maxOf(it.width, it.height) <= H264_LONG_SIDE }
         // Custom resolution still wins outright below when it's set.
         val defaultRes = defaultResolution(
             portrait,
@@ -231,7 +231,9 @@ object AaServiceDiscovery {
         // still the owner's explicit choice, honoured in preview too --
         // only the *auto* case gets overridden with the phone's own density.
         val density = if (preview && AppSettings.videoDpiAuto(context)) {
-            context.resources.displayMetrics.densityDpi
+            // As AaPreviewActivity scales the picture: until it fills the phone's screen.
+            val scale = maxOf(metrics.widthPixels.toFloat() / resolution.width, metrics.heightPixels.toFloat() / resolution.height)
+            (metrics.densityDpi / scale).roundToInt().coerceIn(AppSettings.DPI_RANGE)
         } else {
             AppSettings.videoDpi(context, visibleWidth, visibleHeight)
         }
@@ -247,6 +249,12 @@ object AaServiceDiscovery {
 
     /** Widest car screen that 720p covers without stretching. */
     private const val P720_LONG_SIDE = 1280
+
+    /**
+     * The long side of the largest video to ask for. Android Auto wants H.265 for 1440p and larger, and Hopscreen offers
+     * only H.264. It accepts such a session, but it never starts the video and ends the session after 3 seconds (#248).
+     */
+    private const val H264_LONG_SIDE = 1920
 
     /**
      * The resolution to ask Android Auto for when no Custom resolution is set.

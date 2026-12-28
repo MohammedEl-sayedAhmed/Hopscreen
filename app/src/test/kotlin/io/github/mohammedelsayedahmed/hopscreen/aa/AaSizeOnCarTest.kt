@@ -31,14 +31,18 @@ class AaSizeOnCarTest {
         }
     }
 
-    private fun context(vararg stored: Pair<String, Any>): Context {
+    private fun context(vararg stored: Pair<String, Any>, phone: DisplayMetrics = screen(1080, 2400, 420)): Context {
         val context = FakeSharedPreferences(mapOf(*stored)).context()
         val resources = Mockito.mock(Resources::class.java)
-        val phone = DisplayMetrics().apply { widthPixels = 1080; heightPixels = 2400; densityDpi = 420 }
         Mockito.`when`(resources.displayMetrics).thenReturn(phone)
         Mockito.`when`(context.resources).thenReturn(resources)
         return context
     }
+
+    private fun screen(width: Int, height: Int, dpi: Int) = DisplayMetrics().apply { widthPixels = width; heightPixels = height; densityDpi = dpi }
+
+    private fun preview(width: Int, height: Int, dpi: Int, vararg stored: Pair<String, Any>) =
+        AaServiceDiscovery.configFromSettings(context(*stored, phone = screen(width, height, dpi)), preview = true)
 
     private fun config(width: Int, height: Int, vararg stored: Pair<String, Any>): AaServiceDiscovery.Config {
         car(width, height, if (width == 0) null else height > width)
@@ -150,7 +154,36 @@ class AaSizeOnCarTest {
     fun `the preview on the phone gets no margin of the last car`() {
         car(1760, 720, false)
         val c = AaServiceDiscovery.configFromSettings(context(), preview = true)
-        assertEquals(0 to 0, c.widthMargin to c.heightMargin)
-        assertEquals(420, c.density)
+        assertEquals("1080x1920 1080x1920 336 514x914", describe(c))
+    }
+
+    @Test
+    fun `no phone screen makes the preview ask for more than 1080p`() {
+        // The nearest offered size of these screens is 2560x1440, and Android Auto starts no video for it (#248).
+        assertEquals("1920x1080 1920x1080 360 853x480", describe(preview(2772, 1280, 520)))
+        assertEquals("1080x1920 1080x1920 360 480x853", describe(preview(1280, 2772, 520)))
+        assertEquals("1920x1080 1920x1080 336 914x514", describe(preview(3200, 1440, 560)))
+        // A small phone keeps the smaller size.
+        assertEquals("1280x720 1280x720 256 800x450", describe(preview(1600, 720, 320)))
+    }
+
+    @Test
+    fun `texts in the preview are as large as in the other apps of the phone`() {
+        for ((width, height, dpi) in listOf(Triple(2772, 1280, 520), Triple(1280, 2772, 520), Triple(2400, 1080, 440), Triple(1600, 720, 320))) {
+            val c = preview(width, height, dpi)
+            val scale = maxOf(width.toFloat() / c.resolution.width, height.toFloat() / c.resolution.height)
+            assertEquals("on ${width}x$height", dpi.toFloat(), c.density * scale, 1f)
+        }
+    }
+
+    @Test
+    fun `a custom size above 1080p becomes 1080p, in the car and in the preview`() {
+        fun custom(width: Int, height: Int) = arrayOf<Pair<String, Any>>(
+            "video_resolution_mode" to "custom", "video_resolution_custom_width" to "$width", "video_resolution_custom_height" to "$height",
+        )
+        assertEquals("1920x1080 1760x720 177 1591x651", describe(config(1760, 720, *custom(2560, 1440))))
+        assertEquals("1080x1920 1080x1920 265 652x1159", describe(config(1080, 1920, *custom(2160, 3840))))
+        assertEquals(1920, preview(2772, 1280, 520, *custom(3840, 2160)).resolution.width)
+        assertEquals(1280, config(1760, 720, *custom(1280, 720)).resolution.width)
     }
 }
