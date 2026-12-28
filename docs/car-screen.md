@@ -28,7 +28,7 @@ Where the code differs from the sheet:
 - **Three states of the guide have no drawing.** "Starting": the title and a moving line of 360 x 8 (narrow 280). "Closed": the title and one ink button, 120 high (narrow 104). "Not responding": two marked rows, at y 140 and y 236 in the phone drawing.
 - **The date** has the form of the phone's language, for example "Monday, December 28".
 - **Fonts** are the phone's own ones.
-- **Day or night** is the value that Android Auto gets. Without a location, it is night.
+- **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
 
 ## Units and other screen sizes
@@ -44,7 +44,15 @@ All numbers are **units** on a screen of 1760 x 720. On that screen, 1 unit is 1
 | Not designed | W below 1200, and portrait screens. |
 
 - The left part keeps its size. The right part takes the rest of the width.
-- On 1024 x 600, the smallest text is 23 px. The smallest touch target is 85 px.
+- The smallest text is 28 units and the smallest touch target is 100 units (previous and next before Android Auto). In px:
+
+  | Screen | Text | Touch target |
+  |---|---|---|
+  | 1280 x 720 | 28 | 100 |
+  | 1024 x 600 | 23 | 83 |
+  | 800 x 480 | 19 | 67 |
+
+- A text that does not fit in its place gets smaller, down to 70% of its size.
 - The narrow layout was drawn at 1024 x 600. Home was also drawn at 1280 x 720.
 
 ## Shared rules

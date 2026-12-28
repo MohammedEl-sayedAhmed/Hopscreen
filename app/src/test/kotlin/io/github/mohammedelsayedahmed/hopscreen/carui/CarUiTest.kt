@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,6 +15,12 @@ class CarUiTest {
         val units = CarUnits(1760, 720)
         assertEquals(1f, units.scale, 0f)
         assertEquals(1760f, units.width, 0f)
+    }
+
+    @Test
+    fun `units of the same screen are equal`() {
+        assertEquals(CarUnits(1024, 600), CarUnits(1024, 600))
+        assertNotEquals(CarUnits(1024, 600), CarUnits(1280, 720))
     }
 
     @Test
