@@ -12,6 +12,9 @@ import android.content.pm.ServiceInfo
  * app screen is in front. This class allows exactly one such call for each refused start, and only
  * when an app screen is really in front, so the call is not wasted behind the lock screen: the phone is
  * unlocked, or the screen shows over the lock screen.
+ *
+ * The location type (#267) goes the same way: the start asks for it together with the microphone, and this one call
+ * adds what the start did not get. Only a driver whose service wants the location has [State.locationWanted].
  */
 internal class MicTypeRetry {
 
@@ -29,6 +32,8 @@ internal class MicTypeRetry {
          * is only "top sleeping"; an activity that shows over the lock screen is on top.
          */
         val appOnTop: Boolean,
+        /** The service wants the location type ([LinkServiceTypes.wantsLocation]). */
+        val locationWanted: Boolean = false,
     )
 
     private var armed = false
@@ -60,14 +65,33 @@ internal class MicTypeRetry {
         private const val MIC_TYPE_SDK = 30
 
         /** The service must still be in the foreground for the car link: a service that stopped is never put back. */
-        // The microphone constant is a plain int; it is only compared, and sdkInt is checked first.
-        @SuppressLint("InlinedApi")
         internal fun canAsk(state: State): Boolean =
             state.sdkInt >= MIC_TYPE_SDK &&
-                state.micGranted &&
+                missing(state) != 0 &&
                 (state.currentTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) != 0 &&
-                (state.currentTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) == 0 &&
                 state.activityInFront &&
                 (!state.keyguardLocked || state.appOnTop)
+
+        /** The types that the service may have and does not hold: the microphone, and the location. */
+        // The microphone constant is a plain int; it is only compared, and sdkInt is checked first.
+        @SuppressLint("InlinedApi")
+        internal fun missing(state: State): Int {
+            val mic = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE.takeIf { state.micGranted && state.currentTypes and it == 0 } ?: 0
+            val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.takeIf { state.locationWanted && state.currentTypes and it == 0 } ?: 0
+            return mic or location
+        }
+
+        /**
+         * The calls that add the missing types, as [LinkServiceTypes.start] makes them. Without the location type,
+         * it is the one call of before. With it, a second call follows a refusal, without the location: it adds
+         * the microphone alone, or it holds the types that the service has.
+         */
+        @SuppressLint("InlinedApi")
+        internal fun plan(state: State): LinkServiceTypes.Plan {
+            val missing = missing(state)
+            val location = missing and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            val steps = listOfNotNull(state.currentTypes or missing, (state.currentTypes or (missing xor location)).takeIf { location != 0 })
+            return LinkServiceTypes.Plan(steps, added = location)
+        }
     }
 }
