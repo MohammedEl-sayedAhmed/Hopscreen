@@ -39,7 +39,10 @@ class AaMessageAssembler(
         val messageType: Int,
         val payload: ByteArray,
         val frames: Int,
-    )
+    ) {
+        /** Without the payload: a data class prints its bytes, and they can be a song or a caller (#242). */
+        override fun toString() = "Message(${AaFraming.channelName(channelId)}, ${payload.size}B)"
+    }
 
     enum class DropReason(val text: String) {
         /** A MIDDLE or LAST frame came with no FIRST frame before it on its channel. */

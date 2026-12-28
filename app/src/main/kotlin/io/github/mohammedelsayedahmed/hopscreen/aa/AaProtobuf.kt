@@ -63,7 +63,10 @@ object AaProtobuf {
         }
     }
 
-    data class Field(val number: Int, val wireType: Int, val varint: Long, val bytes: ByteArray?)
+    data class Field(val number: Int, val wireType: Int, val varint: Long, val bytes: ByteArray?) {
+        /** Without the value: a data class prints its bytes, and they can be a song or a caller (#242). */
+        override fun toString() = "Field($number, wire type $wireType, ${bytes?.size ?: 0}B)"
+    }
 
     /** Walks [data] and returns every field in order. Throws on malformed input. */
     fun parse(data: ByteArray): List<Field> {
@@ -95,6 +98,41 @@ object AaProtobuf {
         }
         return fields
     }
+
+    /**
+     * Visits each field of [data] from [from] to [to] without copying: the field number, the wire
+     * type, the value of a varint, and the range of a length-delimited value. [visit] returns false
+     * to stop. Throws on malformed input, as [parse] does.
+     */
+    internal inline fun walk(data: ByteArray, from: Int, to: Int, visit: (Int, Int, Long, Int, Int) -> Boolean) {
+        var i = from
+        while (i < to) {
+            val (tag, afterTag) = varintBefore(data, i, to)
+            i = afterTag
+            val number = (tag ushr 3).toInt()
+            val wireType = (tag and 0x7).toInt()
+            var value = 0L
+            var start = i
+            when (wireType) {
+                WIRE_VARINT -> varintBefore(data, i, to).let { (v, next) -> value = v; i = next }
+                WIRE_LENGTH -> {
+                    val (length, next) = varintBefore(data, i, to)
+                    require(length in 0..(to - next).toLong()) { "length $length overruns the field at $next" }
+                    start = next
+                    i = next + length.toInt()
+                }
+                WIRE_FIXED64 -> i += 8
+                WIRE_FIXED32 -> i += 4
+                else -> throw IllegalArgumentException("unsupported wire type $wireType (field $number)")
+            }
+            require(i <= to) { "field $number overruns the message" }
+            if (!visit(number, wireType, value, start, i)) return
+        }
+    }
+
+    /** [readVarint] that must end before [to]. */
+    internal fun varintBefore(data: ByteArray, offset: Int, to: Int): Pair<Long, Int> =
+        readVarint(data, offset).also { (_, next) -> require(next <= to) { "varint overruns the field at $offset" } }
 
     fun readVarint(data: ByteArray, offset: Int): Pair<Long, Int> {
         var result = 0L
