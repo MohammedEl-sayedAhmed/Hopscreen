@@ -161,6 +161,46 @@ class AaCarDataTest {
     }
 
     @Test
+    fun `a cover that takes longer than its session never shows the old song`() {
+        val release = CountDownLatch(1)
+        val decoding = CountDownLatch(1)
+        val data = carData(decode = AaCarDataMessages.Decoder { decoding.countDown(); release.await(20, TimeUnit.SECONDS) })
+        val old = data.start()
+        old.song(metadata())
+        val seen = CopyOnWriteArrayList<CarSong?>()
+        data.song.watch(seen)
+        assertTrue(decoding.await(10, TimeUnit.SECONDS))
+
+        old.end()
+        data.start().status(2, 7)
+        release.countDown()
+        waitFor("the state of the new session") { data.song.value?.state == AaStatusLog.Music.PLAYING }
+        Thread.sleep(100)
+
+        assertNull(data.song.value?.title)
+        assertNull(data.song.value?.cover)
+        assertTrue("$seen", seen.all { it?.title == null })
+    }
+
+    @Test
+    fun `a cover that takes longer than the last session shows nothing`() {
+        val release = CountDownLatch(1)
+        val decoding = CountDownLatch(1)
+        val data = carData(decode = AaCarDataMessages.Decoder { decoding.countDown(); release.await(20, TimeUnit.SECONDS) })
+        val session = data.start()
+        session.song(metadata())
+        val seen = CopyOnWriteArrayList<CarSong?>()
+        data.song.watch(seen)
+        assertTrue(decoding.await(10, TimeUnit.SECONDS))
+
+        session.end()
+        release.countDown()
+        Thread.sleep(300)
+
+        assertTrue("$seen", seen.all { it == null })
+    }
+
+    @Test
     fun `messages of other channels and ids are not kept`() {
         val data = carData()
         val session = data.start()

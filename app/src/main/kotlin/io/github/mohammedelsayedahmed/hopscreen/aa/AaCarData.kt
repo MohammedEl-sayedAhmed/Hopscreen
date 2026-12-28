@@ -48,7 +48,7 @@ data class CarCall(
     /** When the call began to run, a time of [AaCarData.nowMs]; null before that. */
     val startedAtMs: Long?,
 ) {
-    /** [MUTED] is a running call with the microphone off. [UNKNOWN] is a state that the sources do not name. */
+    /** [MUTED] is a running call with the microphone off. [UNKNOWN] is state 0, or one that the sources do not name. */
     enum class State { RINGING, ACTIVE, ON_HOLD, CONFERENCE, MUTED, UNKNOWN }
 
     /** Only the state: the caller must not reach a log. */
@@ -82,11 +82,13 @@ class AaCarData internal constructor(
 
     private fun readSongs(): Flow<CarSong?> = flow {
         val reader = SongReader()
-        emit(reader.read(rawSong.value))
         rawSong.collect { raw ->
             // A song change is a burst of messages. Wait for its end, but not after the end of the session.
             if (raw != null && reader.mayBeSongChange(raw)) withTimeoutOrNull(settleMs) { rawSong.first { it == null } }
-            emit(reader.read(rawSong.value))
+            val now = rawSong.value
+            val song = reader.read(now)
+            // The decoding of a cover can take longer than its session.
+            emit(song.takeIf { rawSong.value?.covers === now?.covers })
         }
     }
 

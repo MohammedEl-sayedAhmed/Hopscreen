@@ -6,7 +6,7 @@ import kotlin.math.abs
 /** A message as it came, and when. Not a data class: that would print the bytes. */
 internal class RawMessage(val body: ByteArray, val atMs: Long)
 
-/** The last song data and the last playback state of one session. */
+/** The last song data and the last playback state of one session. Each session has its own [covers]. */
 internal class RawSong(val covers: CoverCache, val metadata: RawMessage? = null, val status: RawMessage? = null)
 
 /** The last cover of one session, so the same picture is decoded once, also when it cannot be decoded. */
@@ -39,14 +39,16 @@ internal class CoverCache(private val decode: (data: ByteArray, offset: Int, len
  * `MediaPlaybackMetadata` (channel 13, message 0x8003), from aasdk's
  * `aap_protobuf/service/mediaplayback/message/MediaPlaybackMetadata.proto`: song = 1, artist = 2, album = 3,
  * album_art = 4, playlist = 5, duration_seconds = 6, rating = 7. The notes of open-android-auto
- * (`oaa/media/MediaPlaybackMetadataMessage.proto`) have the same fields 1 to 4, and a uint32 6 that "could be duration".
- * [AaStatusLog] names the source of the playback state.
+ * (`oaa/media/MediaPlaybackMetadataMessage.proto`) have the same fields 1 to 4, and a uint32 6 that
+ * "could be duration, track number, etc.". [AaStatusLog] names the source of the playback state.
  *
  * One thread at a time.
  */
 internal class SongReader {
     private class Song(val title: String?, val artist: String?, val album: String?, val cover: ImageBitmap?, val durationMs: Long?)
 
+    /** Names the session of the values below. */
+    private var covers: CoverCache? = null
     private var readMetadata: RawMessage? = null
     private var song: Song? = null
     private var last: CarSong? = null
@@ -54,6 +56,7 @@ internal class SongReader {
     /** True when [raw] can be the start of a song change: new song data, a stop, or a jump of the position. */
     fun mayBeSongChange(raw: RawSong): Boolean {
         val last = last ?: return false
+        if (raw.covers !== covers) return false
         if (raw.metadata !== readMetadata) return true
         val status = raw.status ?: return false
         val now = AaStatusLog.mediaStatus(status.body) ?: return false
@@ -63,12 +66,14 @@ internal class SongReader {
 
     /** The song in [raw]. A message that cannot be read changes nothing. Never throws. */
     fun read(raw: RawSong?): CarSong? {
-        if (raw == null || raw.metadata == null && raw.status == null) {
+        // A slow reader can miss the end of a session, so it also looks for a new one.
+        if (raw == null || raw.covers !== covers) {
+            covers = raw?.covers
             readMetadata = null
             song = null
             last = null
-            return null
         }
+        if (raw == null || raw.metadata == null && raw.status == null) return null
         if (raw.metadata != null && raw.metadata !== readMetadata) {
             song = runCatching { metadata(raw.metadata.body, raw.covers) }.getOrNull() ?: song
             readMetadata = raw.metadata
