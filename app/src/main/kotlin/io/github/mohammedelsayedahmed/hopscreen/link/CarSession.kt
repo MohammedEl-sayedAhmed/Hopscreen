@@ -437,15 +437,9 @@ class CarSession(
         }
         val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context, newScreen = newScreen)
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaPicture(config.resolution.width, config.resolution.height)
-        val fillMode = io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaFillMode(context)
         logger.log(
-            "Android Auto config: resolution=${config.resolution.width}x${config.resolution.height} " +
-                "fps=${config.frameRate} density=${config.density} " +
-                "size=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sizeName(context)} ui=${config.uiWidthDp}x${config.uiHeightDp}dp " +
-                "widthMargin=${config.widthMargin} heightMargin=${config.heightMargin} " +
-                "autoCrop=${io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.aaAutoCrop(context)} fillMode=$fillMode " +
-                "carScreen=${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.width}x${io.github.mohammedelsayedahmed.hopscreen.link.CarScreenInfo.height}" +
-                (config.area?.let { " besideOurBar=${it.visible.width}x${it.visible.height} ownBar=${it.ownBar} scale=${it.scale}" } ?: ""),
+            "Android Auto config: " +
+                io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.settingsLine(context, config, CarScreenInfo.width, CarScreenInfo.height),
         )
         // A restart dismisses the old presentation while staying in AA; only a real exit
         // (showStatus sets mode away from AA first) should stop the probe in onSurface(null).
