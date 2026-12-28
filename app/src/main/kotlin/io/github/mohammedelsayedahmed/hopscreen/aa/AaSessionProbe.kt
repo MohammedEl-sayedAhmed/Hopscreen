@@ -126,6 +126,12 @@ class AaSessionProbe(
             val logger = probe?.logger ?: DiagnosticLogger(context.applicationContext, "aa-session")
             return assistantKey.request(source, keycode, send, logger::log)
         }
+
+        /** Sends the key of the test button [button] (#239) and returns the log line of the tap. Any thread. */
+        internal fun pressTestButton(button: AaTestButton): String {
+            val probe = keySession()?.takeIf { it.testConfig != null }
+            return button.press(probe?.let { p -> { code, down -> p.sendKey(code, down) } })
+        }
     }
 
     private val logger = DiagnosticLogger(context, "aa-session")
@@ -245,6 +251,14 @@ class AaSessionProbe(
     /** True once this connection opened the input channel, so a key can reach Android Auto. */
     @Volatile
     private var inputChannelOpen = false
+
+    /** What this connection asked for, when that includes the keys of the test buttons (#239); else null. */
+    @Volatile
+    private var testConfig: AaServiceDiscovery.Config? = null
+
+    /** True once the width of Android Auto's bar was measured on this connection. */
+    @Volatile
+    private var barMeasured = false
 
     // Set by stop() before `running` clears, so the read loop keeps going until the phone answers the ShutdownRequest.
     @Volatile
@@ -447,7 +461,7 @@ class AaSessionProbe(
     /**
      * Sends one key event on the INPUT_SOURCE channel ([AaKeys.keyReport]), on the touch thread, so
      * it is encrypted and ordered with the touch events. Returns false when no channel is established.
-     * Android Auto drops a key that is not in [AaKeys.SUPPORTED].
+     * Android Auto drops a key that is not in [AaServiceDiscovery.Config.keycodes].
      */
     fun sendKey(keycode: Int, down: Boolean): Boolean {
         val channel = activeChannel ?: return false
@@ -460,6 +474,10 @@ class AaSessionProbe(
             }
         }.isSuccess // Rejected once stop() ran.
     }
+
+    /** What this session asked for, when the width of Android Auto's bar is still to be measured (#239). Only the first call gets it. */
+    internal fun takeBarMeasure(): AaServiceDiscovery.Config? =
+        testConfig?.takeIf { !barMeasured }?.also { barMeasured = true }
 
     /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */
     fun sendTouch(x: Int, y: Int, action: Int, pointerId: Int = 0) {
@@ -991,6 +1009,8 @@ class AaSessionProbe(
                         runCatching { onEstablished?.invoke() }
                         val discoveryConfig = AaServiceDiscovery.configFromSettings(context, preview = config.preview)
                         phoneMediaAudio = discoveryConfig.phoneMediaAudio
+                        barMeasured = false
+                        testConfig = discoveryConfig.takeIf { it.testButtons }
                         val response = AaServiceDiscovery.build(discoveryConfig)
                         logger.log("TX SERVICE_DISCOVERY_RESPONSE ${response.size}B (${AaServiceDiscovery.describe(discoveryConfig)})")
                         logger.logBytes("TXBODY", response, response.size)
@@ -1046,6 +1066,7 @@ class AaSessionProbe(
             false
         } finally {
             meter.flush()
+            testConfig = null
             isConnectionActive = false
             inputChannelOpen = false
             stopKeyframeRecovery()

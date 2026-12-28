@@ -215,6 +215,14 @@
     <string name="dev_logs_cleared">Logs cleared</string>
     <string name="dev_car_preview">Car Preview</string>
     <string name="dev_car_preview_body">Runs a real Android&#160;Auto session on this phone, with touch. No car needed.</string>
+    <string name="dev_test_buttons">Test buttons over Android&#160;Auto</string>
+    <string name="dev_test_buttons_body">Shows six buttons in Car Preview and on the car screen. If Android&#160;Auto is open in the car, it starts again.</string>
+    <string name="aa_test_home">Home</string>
+    <string name="aa_test_maps">Maps</string>
+    <string name="aa_test_music">Music</string>
+    <string name="aa_test_phone">Phone</string>
+    <string name="aa_test_answer">Answer</string>
+    <string name="aa_test_hang_up">Hang up</string>
     <string name="dev_diagnostics">Connection diagnostics</string>
     <string name="dev_cartest">Car test</string>
     <string name="dev_cartest_body">What to try in a parked car</string>

@@ -206,6 +206,14 @@
     <string name="dev_logs_cleared">تم مسح السجلات</string>
     <string name="dev_car_preview">معاينة السيارة</string>
     <string name="dev_car_preview_body">يشغّل جلسة &#8296;Android&#160;Auto&#8297; حقيقية على هذا الهاتف مع اللمس، دون الحاجة إلى سيارة.</string>
+    <string name="dev_test_buttons">أزرار اختبار فوق &#8296;Android&#160;Auto&#8297;</string>
+    <string name="dev_test_buttons_body">تعرض ستة أزرار في معاينة السيارة وعلى شاشة السيارة. إذا كان &#8296;Android&#160;Auto&#8297; مفتوحًا في السيارة، فسيبدأ من جديد.</string>
+    <string name="aa_test_home">الرئيسية</string>
+    <string name="aa_test_maps">الخرائط</string>
+    <string name="aa_test_music">الموسيقى</string>
+    <string name="aa_test_phone">الهاتف</string>
+    <string name="aa_test_answer">رد</string>
+    <string name="aa_test_hang_up">إنهاء</string>
     <string name="dev_diagnostics">تشخيص الاتصال</string>
     <string name="dev_cartest">اختبار السيارة</string>
     <string name="dev_cartest_body">ما تجرّبه في سيارة متوقفة</string>

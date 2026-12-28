@@ -119,7 +119,12 @@ object AaServiceDiscovery {
         val driverPosition: Int = DRIVER_POSITION_LEFT,
         /** Declare only the required system sink, so AA plays media and guidance on the phone itself. */
         val phoneMediaAudio: Boolean = false,
+        /** Declare the keys of the test buttons too (#239). */
+        val testButtons: Boolean = false,
     ) {
+        /** The key codes that Android Auto takes in this session. It drops every other key. */
+        val keycodes: List<Int> get() = if (testButtons) AaKeys.SUPPORTED_WITH_TEST_BUTTONS else AaKeys.SUPPORTED
+
         /** The size in dp of the area that Android Auto draws in. It lays its screens out for this size. */
         val uiWidthDp: Int get() = dp(touchWidth)
         val uiHeightDp: Int get() = dp(touchHeight)
@@ -236,6 +241,7 @@ object AaServiceDiscovery {
             touchHeight = visibleHeight,
             widthMargin = widthMargin, heightMargin = heightMargin,
             phoneMediaAudio = AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.PHONE_DIRECT,
+            testButtons = AppSettings.aaTestButtons(context),
         )
     }
 
@@ -331,9 +337,10 @@ object AaServiceDiscovery {
             .int(2, config.touchHeight)
             .build()
 
-        // keycodes_supported (packed): only the voice key (#141). The phone drops a key that is not listed.
+        // keycodes_supported (packed): the voice key (#141), and more keys while the test buttons are on (#239).
+        // The phone drops a key that is not listed.
         val inputSource = AaProtobuf.Writer()
-            .packed(1, AaKeys.SUPPORTED.map { it.toLong() }) // keycodes_supported
+            .packed(1, config.keycodes.map { it.toLong() }) // keycodes_supported
             .message(2, touchscreen)                 // touchscreen (repeated)
             .build()
 
@@ -484,5 +491,6 @@ object AaServiceDiscovery {
         "video=${config.resolution.width}x${config.resolution.height}" +
             "@${if (config.frameRate == FPS_60) 60 else 30}fps h264bp density=${config.density}, " +
             "touch=${config.touchWidth}x${config.touchHeight}, name='${config.displayName}', " +
-            "audio=${if (config.phoneMediaAudio) "phone" else "aa-media"}"
+            "audio=${if (config.phoneMediaAudio) "phone" else "aa-media"}" +
+            if (config.testButtons) ", keys=${config.keycodes.joinToString()}" else ""
 }
