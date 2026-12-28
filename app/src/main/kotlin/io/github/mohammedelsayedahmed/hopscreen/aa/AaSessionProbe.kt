@@ -994,7 +994,8 @@ class AaSessionProbe(
                     }
                     // Logs only: the status channels get no reply, as before. Never throws.
                     statusLog.onMessage(message.channelId, chId, chBody)
-                    // Keeps the message. Another thread reads it, and only while a screen asks (#242).
+                    // Keeps the message and reads only the call states. Another thread reads the rest, and only
+                    // while a screen asks (#242).
                     carData?.onMessage(message.channelId, chId, chBody)
                     continue
                 }

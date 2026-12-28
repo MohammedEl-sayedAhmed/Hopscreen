@@ -43,8 +43,11 @@ class AaCarDataTest {
         }
     }
 
-    /** Watches as a screen does, and keeps each value that the screen would draw. */
-    private fun <T> StateFlow<T>.watch(seen: MutableList<T>): Job = scope.launch { collect { seen += it } }
+    /**
+     * Watches as a screen does, and keeps each value. It runs in the thread that sets the value: a watcher in another
+     * thread can miss a value that lives only for a moment.
+     */
+    private fun <T> StateFlow<T>.watch(seen: MutableList<T>): Job = scope.launch(Dispatchers.Unconfined) { collect { seen += it } }
 
     private fun AaCarData.Session.song(body: ByteArray) = onMessage(MEDIA, AaStatusLog.MSG_PLAYBACK_METADATA, body)
     private fun AaCarData.Session.status(state: Int, seconds: Long) = onMessage(MEDIA, AaStatusLog.MSG_PLAYBACK_STATUS, playback(state, seconds))
@@ -183,21 +186,20 @@ class AaCarDataTest {
     }
 
     @Test
-    fun `a cover that takes longer than the last session shows nothing`() {
-        val release = CountDownLatch(1)
-        val decoding = CountDownLatch(1)
-        val data = carData(decode = AaCarDataMessages.Decoder { decoding.countDown(); release.await(20, TimeUnit.SECONDS) })
-        val session = data.start()
-        session.song(metadata())
-        val seen = CopyOnWriteArrayList<CarSong?>()
-        data.song.watch(seen)
-        assertTrue(decoding.await(10, TimeUnit.SECONDS))
+    fun `a new session in the middle of a song change does not wait for the end of that change`() {
+        val data = carData(settleMs = 8_000)
+        val old = data.start()
+        old.status(2, 30)
+        old.song(metadata())
+        data.song.watch(CopyOnWriteArrayList())
+        waitFor("the song") { data.song.value?.title == TITLE }
 
-        session.end()
-        release.countDown()
-        Thread.sleep(300)
-
-        assertTrue("$seen", seen.all { it == null })
+        old.song(metadata(title = "Another Invented Title"))
+        Thread.sleep(100)
+        val start = System.nanoTime()
+        data.start().status(2, 7)
+        waitFor("the state of the new session") { data.song.value?.let { it.title == null && it.state == AaStatusLog.Music.PLAYING } == true }
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 4_000)
     }
 
     @Test

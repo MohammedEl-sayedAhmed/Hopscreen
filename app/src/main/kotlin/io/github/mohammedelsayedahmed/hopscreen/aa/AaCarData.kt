@@ -61,7 +61,7 @@ data class CarCall(
  * A screen asks by collecting [song] or [calls] (`collectAsState()` in Compose) and stops asking when it stops
  * collecting. While nobody collects, nothing is decoded and both are empty. The session keeps only the last message of
  * each kind as it came, because Android Auto sends a song once: a screen that opens in the middle of a song needs it.
- * It also keeps the start times of the calls that a screen has shown, until the last call ends.
+ * It also keeps the calls that a screen has shown, with name, number and start time, until the last call ends.
  *
  * Personal data: this class and its readers have no logger, and no `toString()` here shows a text. Everything is in
  * memory only and is gone when the session ends.
@@ -84,8 +84,9 @@ class AaCarData internal constructor(
     private fun readSongs(): Flow<CarSong?> = flow {
         val reader = SongReader()
         rawSong.collect { raw ->
-            // A song change is a burst of messages. Wait for its end, but not after the end of the session.
-            if (raw != null && reader.mayBeSongChange(raw)) withTimeoutOrNull(settleMs) { rawSong.first { it == null } }
+            // A song change is a burst of messages. Wait for its end, but not after the end of the session. A new
+            // session can follow so fast that no empty value is seen between the two.
+            if (raw != null && reader.mayBeSongChange(raw)) withTimeoutOrNull(settleMs) { rawSong.first { it?.covers !== raw.covers } }
             val now = rawSong.value
             val song = reader.read(now)
             // The decoding of a cover can take longer than its session.
