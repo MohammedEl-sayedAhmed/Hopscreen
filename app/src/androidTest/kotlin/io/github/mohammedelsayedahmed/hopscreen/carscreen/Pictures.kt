@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import java.io.File
+import kotlin.math.abs
 
 /** Keeps pictures for a person to look at, in one folder for each screen size, with one contact sheet for each folder. */
 internal class Pictures(app: Context) {
@@ -67,3 +68,20 @@ internal fun differentPixels(a: Bitmap, b: Bitmap): Int {
     b.getPixels(inB, 0, b.width, 0, 0, b.width, b.height)
     return inA.indices.count { inA[it] != inB[it] }
 }
+
+/** The smallest box around all pixels that are not the same, or null when there is none. */
+internal fun changedBox(a: Bitmap, b: Bitmap): Rect? {
+    val rowA = IntArray(a.width)
+    val rowB = IntArray(a.width)
+    var box: Rect? = null
+    for (y in 0 until a.height) {
+        a.getPixels(rowA, 0, a.width, 0, y, a.width, 1)
+        b.getPixels(rowB, 0, a.width, 0, y, a.width, 1)
+        for (x in rowA.indices) if (rowA[x] != rowB[x]) box = (box ?: Rect(x, y, x + 1, y + 1)).apply { union(x, y); union(x + 1, y + 1) }
+    }
+    return box
+}
+
+/** The same colour, but for the rounding of the graphics. */
+internal fun near(a: Int, b: Int, most: Int = 6) =
+    abs(Color.red(a) - Color.red(b)) <= most && abs(Color.green(a) - Color.green(b)) <= most && abs(Color.blue(a) - Color.blue(b)) <= most

@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The sections run in two groups at the same time, each on its own machine.
+  # The sections run in three groups at the same time, each on its own machine.
   checks:
     name: Car screen checks (${{ matrix.group }})
     needs: build
@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         # A run by hand that names its sections needs one machine only.
-        group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "rest"]') }}
+        group: ${{ fromJSON(inputs.sections && '["chosen"]' || '["pages", "home", "rest"]') }}
     permissions:
       contents: read
     # The emulator needs /dev/kvm, and the runner's normal user cannot open it. The container gets this one device and
@@ -106,9 +106,10 @@ jobs:
       image: eclipse-temurin:17-jdk-noble@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4
       options: --device /dev/kvm
     env:
-      # The sections of the group "pages". The group "rest" runs every section that is not in this list, so a new
-      # section always runs. Move sections here when "rest" takes too long.
-      PAGES_GROUP: pages,cover,language,touch
+      # The sections of the groups "pages" and "home". The group "rest" runs every section that is in no list, so a new
+      # section always runs. Move sections to a list when "rest" takes too long.
+      PAGES_GROUP: pages,cover,language,touch,encoder
+      HOME_GROUP: home,song
       ANDROID_HOME: /opt/android
       ANDROID_AVD_HOME: /opt/avd
       # Plain Android without Google's apps: a small download, and nothing updates itself during the checks.
@@ -157,7 +158,11 @@ jobs:
 
       - name: Run the checks
         env:
-          SECTIONS: ${{ inputs.sections || (matrix.group == 'pages' && env.PAGES_GROUP) || format('except:{0}', env.PAGES_GROUP) }}
+          SECTIONS: >-
+            ${{ inputs.sections
+              || (matrix.group == 'pages' && env.PAGES_GROUP)
+              || (matrix.group == 'home' && env.HOME_GROUP)
+              || format('except:{0},{1}', env.PAGES_GROUP, env.HOME_GROUP) }}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           .github/scripts/car_screen_checks.sh result "$SECTIONS"

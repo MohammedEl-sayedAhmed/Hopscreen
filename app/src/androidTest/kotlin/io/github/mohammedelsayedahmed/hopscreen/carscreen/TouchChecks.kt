@@ -31,6 +31,8 @@ internal val touchChecks = Section("touch") {
     check("a hidden bar takes no touch", rig.touches.size == 2 && parts.barTaps.get() == taps, rig.touches)
     buttonOfClosed(rig)
     rig.end()
+    // Without a layout for Home, today's page shows.
+    buttonOfClosed(rig(true, 1080, 1920))
 }
 
 private fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -118,6 +120,16 @@ private fun Bench.lostEnd(rig: CarRig) {
 private fun Bench.buttonOfClosed(rig: CarRig) {
     rig.car.after { rig.display.showStatus(CarScreen.CLOSED) }
     rig.touches.clear()
+    if (rig.units.designed) tapOpenButton(rig) else tapTextButton(rig)
+    waitUntil(3000) { rig.openRequests == 1 }
+    val name = "the button of the Closed page works on ${rig.car.width} x ${rig.car.height}"
+    check(name, rig.openRequests == 1 && rig.touches.isEmpty(), "requests=${rig.openRequests} map=${rig.touches}")
+}
+
+/** The button of the start guide on Home. */
+private fun tapOpenButton(rig: CarRig) = rig.tapUnits(rig.home.music.let { it.x + it.width / 2 }, 420f)
+
+private fun tapTextButton(rig: CarRig) {
     var x = 0
     var y = 0
     rig.onMain {
@@ -127,11 +139,10 @@ private fun Bench.buttonOfClosed(rig: CarRig) {
         y = corner[1] + button.height / 2
     }
     rig.tap(x, y)
-    waitUntil(3000) { rig.openRequests == 1 }
-    check("the button of the Closed page works", rig.openRequests == 1 && rig.touches.isEmpty(), "requests=${rig.openRequests} map=${rig.touches}")
 }
 
-private fun find(view: View, what: (View) -> Boolean): View? {
+/** The first view for which [what] is true, from the bottom up. */
+internal fun find(view: View, what: (View) -> Boolean): View? {
     if (what(view)) return view
     if (view !is ViewGroup) return null
     return (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), what) }

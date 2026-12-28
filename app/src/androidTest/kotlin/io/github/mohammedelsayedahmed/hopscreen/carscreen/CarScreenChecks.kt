@@ -12,8 +12,12 @@
 //
 //  2. Add homeChecks to SECTIONS below. The name of a section has only small letters.
 //
-// At GitHub, the sections run in two groups at the same time. A new section runs in the group "rest" by itself.
-// car-screen.yml has the list of the other group, for when one group takes too long.
+// Shared parts for a page of ours: BarRig.kt opens a car screen with the bar and a still Android Auto, HomeOnCar.kt opens
+// and taps Home, Looks.kt has the sizes, day, night and Arabic for the pictures, and MadeUpSong.kt has the songs.
+// FakePhone.kt is the phone's side of a real session: use it for what the app sends to Android Auto and gets from it.
+//
+// At GitHub, the sections run in three groups at the same time. A new section runs in the group "rest" by itself.
+// car-screen.yml has the lists of the other two, for when one group takes too long.
 //
 // The block runs with a Bench (Bench.kt): rig(), phone, pictures, say() and check(). Only made-up songs, names and times
 // go into a picture, because everybody can download it. The machine is slow and its speed changes, so wait with
@@ -35,6 +39,9 @@ private val SECTIONS = listOf(
     languageChecks,
     touchChecks,
     rateChecks,
+    homeChecks,
+    songChecks,
+    barChecks,
 )
 
 /**

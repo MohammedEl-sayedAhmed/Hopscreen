@@ -69,7 +69,7 @@ private fun Bench.changeSize(rig: CarRig, video: String, what: String, width: In
 /** Compared with a page that was made for this size from the start. */
 private fun Bench.pageAfterNewSize() {
     phone.setClock()
-    val fresh = rig(false, 800, 480)
+    val fresh = rig(true, 800, 480)
     val right = fresh.car.after { fresh.display.showStatus(CarScreen.NOT_RESPONDING) }
     fresh.end()
     val rig = rig(true)

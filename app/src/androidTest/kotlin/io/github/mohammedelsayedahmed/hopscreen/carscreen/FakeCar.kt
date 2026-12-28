@@ -54,6 +54,9 @@ internal class FakeCar(val width: Int, val height: Int, thread: Handler) {
         return Color.rgb(part(0), part(1), part(2))
     }
 
+    /** The colour at a point of the picture that shows now. */
+    fun colour(x: Int, y: Int): Int = synchronized(this) { if (last == null) Color.TRANSPARENT else pixel(x.coerceIn(0, width - 1), y.coerceIn(0, height - 1)) }
+
     /** The colour at a point of Android Auto's 1760 x 720, wherever that is on this screen. */
     private fun content(x: Int, y: Int) = pixel(
         (width / 2f + (x - VideoPicture.WIDTH / 2) * scale).toInt().coerceIn(0, width - 1),

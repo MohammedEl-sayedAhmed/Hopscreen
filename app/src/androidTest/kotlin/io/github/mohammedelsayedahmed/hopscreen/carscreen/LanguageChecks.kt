@@ -15,7 +15,7 @@ import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
 internal val languageChecks = Section("language") {
     phone.setLanguage("ar-EG")
     phone.setClock()
-    val fresh = rig(false)
+    val fresh = rig(true)
     val arabic = fresh.car.after { fresh.display.showStatus(CarScreen.CLOSED) }
     fresh.end()
     pictures.save("closed-arabic", arabic)

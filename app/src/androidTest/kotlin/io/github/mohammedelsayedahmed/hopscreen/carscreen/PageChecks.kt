@@ -3,9 +3,12 @@ package io.github.mohammedelsayedahmed.hopscreen.carscreen
 import android.graphics.Bitmap
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
 
-/** Each page has the same pixels with the switch "New car screen" on and off. The pictures go into the contact sheets. */
+/**
+ * A screen that has no layout for Home keeps today's pages: they have the same pixels with the switch "New car screen" on
+ * and off. The section "home" has the other sizes.
+ */
 internal val pageChecks = Section("pages") {
-    for ((width, height) in listOf(1760 to 720, 800 to 480, 1080 to 1920)) {
+    for ((width, height) in listOf(1024 to 768, 1080 to 1920)) {
         val (off, on) = listOf(false, true).map { on -> pagesOf(rig(on, width, height)) }
         for ((name, picture) in on) {
             val different = differentPixels(off.getValue(name), picture)
