@@ -30,13 +30,13 @@ enum class PrayerMethod(
     val stored: String,
     internal val fajrAngle: Double,
     internal val ishaAngle: Double,
-    /** Maghrib goes up to the next full minute and not to the nearest one, as in the authority's own table. */
-    internal val maghribUp: Boolean = false,
+    /** Dhuhr, Asr and Maghrib go up to the next full minute and not to the nearest one, as in the authority's own table. */
+    internal val roundsUp: Boolean = false,
 ) {
     EGYPT("egypt", 19.5, 17.5),
 
     /** Isha is not an angle here: 90 minutes after Maghrib, and 120 in Ramadan. */
-    UMM_AL_QURA("umm_al_qura", 18.5, Double.NaN, maghribUp = true),
+    UMM_AL_QURA("umm_al_qura", 18.5, Double.NaN, roundsUp = true),
     MWL("mwl", 18.0, 17.0),
     ISNA("isna", 15.0, 15.0),
     KARACHI("karachi", 18.0, 18.0);
@@ -116,7 +116,8 @@ object PrayerTimes {
         val fajrLimit = method.fajrAngle / 60 * night
         if (fajr.isNaN() || sunrise - fajr > fajrLimit) fajr = sunrise - fajrLimit
 
-        val maghrib = if (method.maghribUp) ceil(sunset * 60) / 60 else sunset
+        fun rounded(hour: Double) = if (method.roundsUp) ceil(hour * 60) / 60 else hour
+        val maghrib = rounded(sunset)
         val isha = if (method.ishaAngle.isNaN()) {
             maghrib + (if (ramadan) 120 else 90) / 60.0
         } else {
@@ -127,7 +128,7 @@ object PrayerTimes {
 
         val afternoon = asrTime(utcDay, latitude, longitude, asr.shadow, guess + 3)
         if (afternoon.isNaN()) return null
-        return PrayerDay(listOf(fajr, noon, afternoon, maghrib, isha).map { instant(utcDay, it) }, instant(utcDay, sunrise))
+        return PrayerDay(listOf(fajr, rounded(noon), rounded(afternoon), maghrib, isha).map { instant(utcDay, it) }, instant(utcDay, sunrise))
     }
 
     /** The sun's declination and the equation of time, [hour] hours after the start of the UTC day. */

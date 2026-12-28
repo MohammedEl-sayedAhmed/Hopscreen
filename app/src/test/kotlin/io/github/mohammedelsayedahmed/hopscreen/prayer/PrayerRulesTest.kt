@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -131,9 +132,15 @@ class PrayerRulesTest {
     }
 
     @Test
-    fun `after Isha in Cairo, the next Fajr is less than nine hours away`() {
-        // A phone that kept the time zone of Honolulu once skipped this Fajr: there it was still the morning.
-        assertEquals(NextPrayer(Prayer.FAJR, Instant.parse("2026-03-31T02:18:00Z"), 518), next(Instant.parse("2026-03-30T17:40:00Z")))
+    fun `after Isha in Cairo, a phone on the time zone of Honolulu does not skip the next Fajr`() {
+        val phone = TimeZone.getDefault()
+        try {
+            // It is still the morning there.
+            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Honolulu"))
+            assertEquals(NextPrayer(Prayer.FAJR, Instant.parse("2026-03-31T02:18:00Z"), 518), next(Instant.parse("2026-03-30T17:40:00Z")))
+        } finally {
+            TimeZone.setDefault(phone)
+        }
     }
 
     @Test

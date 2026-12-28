@@ -49,6 +49,13 @@ class PublishedTimesTest {
     }
 
     @Test
+    fun `Maghrib in Cairo is on the nearest minute`() {
+        // Rounded up, it would be 17:04.
+        val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 12, 28), cairo.latitude, cairo.longitude, PrayerMethod.EGYPT, AsrRule.ONE))
+        assertEquals(LocalTime.of(17, 3), day[Prayer.MAGHRIB].atZone(cairo.zone).toLocalTime())
+    }
+
+    @Test
     fun `Cairo in spring`() {
         cairo(LocalDate.of(2026, 4, 15), "03:57 05:28 11:55 15:30 18:22 19:43")
     }
@@ -102,9 +109,11 @@ class PublishedTimesTest {
     }
 
     @Test
-    fun `Maghrib in Ramadan is not one minute early in Makkah`() {
-        // The nearest minute gave 18:31 on this day. A driver who fasts looks at this time, so 1 minute is too much here.
+    fun `Dhuhr, Asr and Maghrib are not one minute early in Makkah`() {
+        // The nearest minute is one minute before each of them on this day of Ramadan. A driver who fasts looks at Maghrib.
         val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 19), makkah.latitude, makkah.longitude, PrayerMethod.UMM_AL_QURA, AsrRule.ONE))
+        assertEquals(LocalTime.of(12, 29), day[Prayer.DHUHR].atZone(makkah.zone).toLocalTime())
+        assertEquals(LocalTime.of(15, 54), day[Prayer.ASR].atZone(makkah.zone).toLocalTime())
         assertEquals(LocalTime.of(18, 32), day[Prayer.MAGHRIB].atZone(makkah.zone).toLocalTime())
         assertEquals(LocalTime.of(20, 32), day[Prayer.ISHA].atZone(makkah.zone).toLocalTime())
     }
