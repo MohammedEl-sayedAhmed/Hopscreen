@@ -48,6 +48,8 @@ class CarSession(
     private val display = CarDisplay(context, onOpenAa = { openAndroidAuto() })
     /** This link shows the new car screen. Its session must ask Android Auto for the area and the keys of that screen (#253). */
     private val newScreen = display.living != null
+    /** The speed and the trip on Home (#261). Only the new car screen has them, so no other link reads the GPS for them. */
+    private val drive = if (newScreen) io.github.mohammedelsayedahmed.hopscreen.drive.Drive.of(context) else null
     private val pictureSignal = CarPictureSignal()
 
     /** The driver left Android Auto on purpose; stay on Closed until they tap to reopen. */
@@ -96,6 +98,7 @@ class CarSession(
                 carName = io.github.mohammedelsayedahmed.hopscreen.car.CarNameStore.last(context), carIdentity = null)
         }
         locationSetting.start()
+        drive?.linkStarted(this)
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
             QdTransport(conn, logger, this, onClosed = ::onTransportClosed).also {
                 lateBluetooth = LateBluetoothWatch(context, logger, it::repeatAppStatus, onMusicStopped).also(LateBluetoothWatch::start)
@@ -112,6 +115,7 @@ class CarSession(
         logBuild()
         pictureSignal.clear()
         locationSetting.start()
+        drive?.linkStarted(this)
         transport = SocketTransport(logger, channels(), ::onTransportClosed).also { it.start() }
     }
 
@@ -158,6 +162,7 @@ class CarSession(
         aaDecoder?.stop()
         aaDecoder = null
         locationSetting.end()
+        drive?.linkEnded(this)
         encoder?.release()
         encoder = null
         display.release()
