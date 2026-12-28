@@ -133,6 +133,8 @@ class AaSessionProbe(
     private val meter = io.github.mohammedelsayedahmed.hopscreen.diagnostics.TrafficMeter({ logger.log(it) })
     /** The playback state and the call state as one line per change (#131). Receive thread only. */
     private val statusLog = AaStatusLog(onMusic = { onMusic?.invoke(it) }) { logger.log(it) }
+    /** The song and the calls of this connection, for the car screen (#242). Receive thread only. */
+    private var carData: AaCarData.Session? = null
     private val running = AtomicBoolean(false)
     private val sessionEnd = AaSessionEnd({ logger.log(it) }) { e ->
         logger.error("failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -705,6 +707,7 @@ class AaSessionProbe(
             lastMessageAt = lastVideoFrameAt
             videoThisConnection = false
             statusLog.reset()
+            carData = AaCarData.shared.start()
             isConnectionActive = true
 
             var index = 0
@@ -973,6 +976,8 @@ class AaSessionProbe(
                     }
                     // Logs only: the status channels get no reply, as before. Never throws.
                     statusLog.onMessage(message.channelId, chId, chBody)
+                    // Keeps the message. Another thread reads it, and only while a screen asks (#242).
+                    carData?.onMessage(message.channelId, chId, chBody)
                     continue
                 }
                 val id = AaFraming.controlMessageId(message.payload)
@@ -1045,6 +1050,8 @@ class AaSessionProbe(
             sessionEnd.ended(e, stopped = !running.get())
             false
         } finally {
+            carData?.end()
+            carData = null
             meter.flush()
             isConnectionActive = false
             inputChannelOpen = false
