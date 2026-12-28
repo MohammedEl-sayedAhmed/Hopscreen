@@ -80,7 +80,7 @@ All numbers in this table come from the emulator (Android 16, no graphics card).
 | Android draws the window while the video plays | 0 times | 0 times with an empty layer |
 | Page and back | 10 times: 10 surfaces lost | 100 times: none lost, one window |
 | A page covers the video for 8 s | Not possible | The video goes on: 129 pictures drawn, against 138 without the cover |
-| The four car pages and the start of Android Auto, on three screen sizes | | 13 of 15 pairs have the same pixels as with the switch off. In one pair, the clock went to the next minute between the pictures. In the other one, the pixels around the clock differ too. The cause is probably the same, but we did not keep its picture. An earlier run had no difference in all 15 pairs. |
+| The four car pages and the start of Android Auto, on three screen sizes | | 13 of 15 pairs have the same pixels as with the switch off. In one pair, the clock went to the next minute between the pictures. In the other one, nearly the same number of pixels differs (13,888 against 13,470). The cause is probably the same, but we did not keep its picture. An earlier run had no difference in all 15 pairs. |
 | A script of 19 touches with a pinch | | The same messages to Android Auto |
 
 The emulator asked for 30 pictures per second and reached about 18, so it worked at its limit. An earlier run gave 17.2 with the switch off and 16.2 with it on. There, "off" always ran first and the emulator got slower during the run. This explains only a part of the difference: the first "on" run was also slower than the "off" run after it. So a difference of a few percent is not visible here.
