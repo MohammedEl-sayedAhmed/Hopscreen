@@ -67,6 +67,7 @@ The owner picked the layout on 2026-12-28.
 - The first drawing of a Compose part is slow: about 1.5 s on the slow emulator, against about 0.3 s later. The next steps should make their parts before the driver needs them.
 - `redraw()` gives a fresh picture for our own pages. It gives none for a still Android Auto video, with the switch on or off, because the window has a hole there. The encoder has a setting to repeat the last picture by itself.
 - With the switch on, the car pages follow the app's own language. With it off, they follow the phone's language on Android 16. Android's source code says the same for Android 12 and later.
+- A cancelled touch becomes one finger-up for each open finger, because Android Auto has no message for a cancel. Before, a finger could stay down for Android Auto after the car lost its end.
 - Each part costs the phone one more thing to draw, but only when the part changes. So there must be no blur and no endless motion over the map.
 
 ## Evidence
@@ -105,5 +106,5 @@ The checks for covering the video, for the phone's language and for touches pass
 ## Artifacts
 
 - Issues #241 and #240
-- `video/LivingCarScreen.kt`, `CarWindow.kt`, `CarLayer.kt`, `AaVideoView.kt`, `CarTouchRouter.kt` and `CarDisplay.kt`
-- `CarTouchRouterTest.kt` and `CarWindowShapeTest.kt`
+- `video/LivingCarScreen.kt`, `CarWindow.kt`, `CarLayer.kt`, `AaVideoView.kt`, `CarTouchRouter.kt`, `AaOpenFingers.kt` and `CarDisplay.kt`
+- `CarTouchRouterTest.kt`, `AaOpenFingersTest.kt` and `CarWindowShapeTest.kt`

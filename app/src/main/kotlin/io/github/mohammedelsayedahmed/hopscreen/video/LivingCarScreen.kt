@@ -94,7 +94,7 @@ internal class LivingCarScreen(
         pageScreen = screen
     }
 
-    /** Shows [part] above everything that is there. Android Auto's video goes on below it. */
+    /** Shows [part]. A new part comes above the others, and one that comes back keeps its place. Android Auto's video goes on below. */
     fun show(part: CarPart) {
         parts[part] = true
         window?.let { viewOf(part, it).visibility = View.VISIBLE }
@@ -151,7 +151,7 @@ internal class LivingCarScreen(
     /** Sends one car touch, in car-display pixels, to the layer and to the video, each with its own fingers. */
     fun touch(action: Int, points: List<TouchPoint>) {
         val window = window ?: return
-        for (part in router.route(action, points) { window.layer.covers(it.x, it.y) }) {
+        for (part in router.route(action, points.map(window.shape::inside)) { window.layer.covers(it.x, it.y) }) {
             val view = if (part.target == CarTouchRouter.Target.LAYER) window.layer else window.videoView
             val now = SystemClock.uptimeMillis()
             if (part.action == MotionEvent.ACTION_DOWN) downAt[part.target] = now

@@ -29,6 +29,14 @@ class CarTouchRouterTest {
     }
 
     @Test
+    fun `two complete taps in a row are two touches with no cancel between them`() {
+        repeat(2) {
+            assertEquals(listOf(Routed(VIDEO, MotionEvent.ACTION_DOWN, listOf(map(0)))), send(MotionEvent.ACTION_DOWN, map(0)))
+            assertEquals(listOf(Routed(VIDEO, MotionEvent.ACTION_UP, listOf(map(0)))), send(MotionEvent.ACTION_UP, map(0)))
+        }
+    }
+
+    @Test
     fun `one finger on the map stays with Android Auto, also when it slides over the bar`() {
         assertEquals(listOf(Routed(VIDEO, MotionEvent.ACTION_DOWN, listOf(map(0)))), send(MotionEvent.ACTION_DOWN, map(0)))
         assertEquals(listOf(Routed(VIDEO, MotionEvent.ACTION_MOVE, listOf(bar(0)))), send(MotionEvent.ACTION_MOVE, bar(0)))

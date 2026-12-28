@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -48,7 +49,7 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         gravity = Gravity.CENTER
     }
 
-    private val decodedBefore = PerfStats.aaDecodedTotal()
+    private var decodedBefore = 0L
 
     // A SurfaceView has no per-frame callback. Hide the text when the first new frame is decoded.
     private val watchFirstFrame = object : Runnable {
@@ -57,6 +58,7 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
         }
     }
     private var lastMoveAt = 0L
+    private val fingers = AaOpenFingers()
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -82,6 +84,8 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // Read only now: the view of the session before has left, so none of its frames can count as the first one.
+        decodedBefore = PerfStats.aaDecodedTotal()
         watchFirstFrame.run()
     }
 
@@ -104,7 +108,11 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
     }
 
     /** Every finger that is down goes in one message, in pixels of the content region: without this, a touch lands half a margin off. */
-    private fun onVideoTouch(view: View, ev: android.view.MotionEvent) {
+    private fun onVideoTouch(view: View, ev: MotionEvent) {
+        if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            fingers.liftAll().forEach(::send)
+            return
+        }
         val action = AaTouchAction.of(ev.actionMasked) ?: return
         if (action == AaTouchAction.MOVED) {
             val now = SystemClock.uptimeMillis()
@@ -115,11 +123,15 @@ internal class AaVideoView(context: Context, val video: AaVideo, private val log
             val (x, y) = picture.contentPixel(ev.getX(i), ev.getY(i), view.width, view.height)
             Triple(x, y, ev.getPointerId(i))
         }
-        if (action != AaTouchAction.MOVED) {
-            logger.log("video touch ${AaTouchAction.name(action)} index=${ev.actionIndex} on ${view.width}x${view.height} -> " +
-                pointers.joinToString(" ") { (x, y, id) -> "id=$id x=$x y=$y" })
+        send(AaTouch(pointers, ev.actionIndex, action).also(fingers::sent))
+    }
+
+    private fun send(touch: AaTouch) {
+        if (touch.action != AaTouchAction.MOVED) {
+            logger.log("video touch ${AaTouchAction.name(touch.action)} index=${touch.actionIndex} on ${surfaceView.width}x${surfaceView.height} -> " +
+                touch.pointers.joinToString(" ") { (x, y, id) -> "id=$id x=$x y=$y" })
         }
-        video.onTouch(pointers, ev.actionIndex, action)
+        video.onTouch(touch.pointers, touch.actionIndex, touch.action)
     }
 
     private companion object {

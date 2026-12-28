@@ -14,6 +14,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
 
 /** The size and the density that a window is laid out for. */
 internal data class CarWindowShape(val width: Int, val height: Int, val dpi: Int) {
@@ -26,6 +27,9 @@ internal data class CarWindowShape(val width: Int, val height: Int, val dpi: Int
 
     val widthDp get() = width * DisplayMetrics.DENSITY_DEFAULT / dpi
     val heightDp get() = height * DisplayMetrics.DENSITY_DEFAULT / dpi
+
+    /** The nearest point on the screen. Some touches come from just past the last pixel, where no view is. */
+    fun inside(point: TouchPoint) = point.copy(x = point.x.coerceIn(0f, width - 1f), y = point.y.coerceIn(0f, height - 1f))
 
     companion object {
         @Suppress("DEPRECATION") // The replacement needs Android 11, and a virtual display has no system bars.
@@ -94,7 +98,10 @@ internal class CarWindow(
         super.onStop()
     }
 
-    override fun onDisplayChanged() = onStale()
+    /** A window that Android refused keeps its display listener, so only a window that shows may ask for a new one. */
+    override fun onDisplayChanged() {
+        if (isShowing) onStale()
+    }
 
     /** Compose looks for a lifecycle and a saved state in the window's views. An activity brings both, a `Presentation` has none. */
     private class ComposeOwner : SavedStateRegistryOwner {

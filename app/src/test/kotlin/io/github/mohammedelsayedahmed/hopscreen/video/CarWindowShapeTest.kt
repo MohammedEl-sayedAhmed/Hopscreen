@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.video
 
+import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +26,13 @@ class CarWindowShapeTest {
     fun `the size in dp follows the density`() {
         assertEquals(1322 to 540, built.widthDp to built.heightDp)
         assertEquals(901 to 540, CarWindowShape(800, 480, 142).let { it.widthDp to it.heightDp })
+    }
+
+    @Test
+    fun `a touch past an edge lands on the last pixel`() {
+        assertEquals(TouchPoint(3, 1759f, 719f), built.inside(TouchPoint(3, 1760f, 720.5f)))
+        assertEquals(TouchPoint(0, 0f, 0f), built.inside(TouchPoint(0, -1f, -0.5f)))
+        assertEquals(TouchPoint(0, 880f, 360f), built.inside(TouchPoint(0, 880f, 360f)))
     }
 
     @Test
