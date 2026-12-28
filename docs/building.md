@@ -20,15 +20,55 @@ A debug build is signed with `app/debug.keystore`, which is in the repository. S
 [Android CI](../.github/workflows/android-ci.yml) runs on every pull request and on every push to `main`:
 
 ```bash
-./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest
+./gradlew assembleGithubDebug assemblePlayDebug testGithubDebugUnitTest testPlayDebugUnitTest compileGithubDebugAndroidTestKotlin
 ./gradlew processGithubReleaseManifest processPlayReleaseManifest
 ```
 
-The first command builds both flavors and runs their unit tests. The second command makes the release manifests of both flavors, and `.github/scripts/check_manifests.py` checks them. CI also checks that both APKs come from a clean checkout, and uploads the `github` debug APK.
+The first command builds both flavors, runs their unit tests, and compiles the check program of the car screen. The second command makes the release manifests of both flavors, and `.github/scripts/check_manifests.py` checks them. CI also checks that both APKs come from a clean checkout, and uploads the `github` debug APK.
 
 [CodeQL](../.github/workflows/codeql.yml) builds `assembleGithubDebug` and `assemblePlayDebug` to scan the code.
 
+[Car screen](../.github/workflows/car-screen.yml) runs on a pull request that changes the car screen. It builds `assembleGithubDebug` and `assembleGithubDebugAndroidTest`. See [Check the car screen](#check-the-car-screen).
+
 A release or a preview ([build-apk.yml](../.github/workflows/build-apk.yml)) runs `testGithubDebugUnitTest` and `assembleGithubRelease`.
+
+## Check the car screen
+
+The check program in `app/src/androidTest/` runs inside the app on an Android emulator. It takes the place of the car and of Android Auto, opens each page, sends touches, and looks at the pictures that the car would get. See [AgDR-0030](agdr/AgDR-0030-car-screen-checks-at-github.md).
+
+**At GitHub.** The check "Car screen" starts by itself on a pull request that changes the car screen. To start it by hand, open Actions, then "Car screen", then "Run workflow". The button is there when the workflow is on `main`. You can name some sections only, such as `pages,touch`.
+
+The checks run in five groups at the same time. The check "Car screen" is green only when all of them passed. A run with named sections uses one machine, and its group is called `chosen`.
+
+| Group | Sections |
+|---|---|
+| `pages` | `pages`, `cover`, `encoder`, `language` and `touch`: the car window, Android Auto's video and the touches |
+| `home` | `home`: our own start page, its way in and out of Android Auto, its music buttons, its clock, day and night |
+| `song` | `song`: the song card, and that a song never reaches a log or a file |
+| `bar` | `bar`: our bar beside Android Auto, and what each button does |
+| `rest` | Every other section. Today that is `rate`, the pictures per second |
+
+The results are at the bottom of the run's page, one download for each group, such as `car-screen-pages`. GitHub keeps them for 14 days:
+
+- `checks.log`: one line for each check, with PASS or FAIL. A line with WARN fails nothing, and it also stands as a warning on the run's page.
+- `car-screen/all-1760x720.png` and the others: all pictures of one screen size on one sheet. The folders next to them have the pictures in full size.
+- `logcat.txt` and `emulator.log`: for a crash, or an emulator that did not start.
+
+**On your computer.** The emulator needs about 4 GB of free memory, a processor with virtual machines turned on, and the Android 16 image. The script stops when the device is not an emulator, because the checks change the clock and the language, and remove Hopscreen first. For another Android version, use its image in the first two commands, such as `system-images;android-29;default;x86_64`.
+
+```bash
+sdkmanager emulator platform-tools "system-images;android-36;default;x86_64"
+avdmanager create avd --name car-screen --package "system-images;android-36;default;x86_64" --device pixel_6
+emulator -avd car-screen -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -memory 4096 &
+
+./gradlew assembleGithubDebug assembleGithubDebugAndroidTest
+.github/scripts/car_screen_checks.sh /tmp/car-screen              # all sections
+.github/scripts/car_screen_checks.sh /tmp/car-screen pages,touch  # some of them
+.github/scripts/car_screen_checks.sh /tmp/car-screen except:rate  # all but these
+adb -s emulator-5554 emu kill
+```
+
+**A new section.** The comment at the top of `CarScreenChecks.kt` says how to add one. At GitHub, it runs in the group `rest` by itself.
 
 ## Flavors
 
