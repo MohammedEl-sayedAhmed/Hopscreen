@@ -6,7 +6,7 @@ internal data class Place(val x: Float, val y: Float, val width: Float, val heig
     val bottom get() = y + height
 }
 
-/** Where the cards of Home stand. Arabic mirrors them. The strip for the bar stays at the left in every language. */
+/** Where the cards of Home stand. Arabic mirrors them. The bar stays at the left in every language. */
 internal class HomeLayout(units: CarUnits, private val rtl: Boolean) {
     private val end = units.width - EDGE
 
@@ -26,11 +26,15 @@ internal class HomeLayout(units: CarUnits, private val rtl: Boolean) {
     private fun place(x: Float, y: Float, width: Float, height: Float) =
         Place(if (rtl) BAR + EDGE + end - x - width else x, y, width, height)
 
-    private companion object {
+    companion object {
+        /** The width of our bar. */
         const val BAR = 120f
-        const val EDGE = 20f
-        const val GAP = 20f
-        const val TOP = 20f
-        const val LOWER = 400f
+        private const val EDGE = 20f
+        private const val GAP = 20f
+        private const val TOP = 20f
+        private const val LOWER = 400f
+
+        /** Android Auto's picture stands where the cards of Home stand. It never mirrors, because our bar covers its own bar. */
+        fun androidAuto(units: CarUnits) = Place(BAR + EDGE, TOP, units.width - BAR - 2 * EDGE, CarUnits.HEIGHT - 2 * TOP)
     }
 }
