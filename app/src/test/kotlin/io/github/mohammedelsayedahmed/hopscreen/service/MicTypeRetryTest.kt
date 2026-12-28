@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.service
 
 import android.content.pm.ServiceInfo
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,5 +105,54 @@ class MicTypeRetryTest {
         assertTrue(MicTypeRetry.canAsk(unlockedInFront.copy(sdkInt = 30)))
         // A service out of the foreground reports no type at all; it is never put back.
         assertFalse(MicTypeRetry.canAsk(unlockedInFront.copy(currentTypes = 0)))
+    }
+
+    // --- The location type (#267) ---
+
+    private val mic = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    private val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+    private val wantsLocation = unlockedInFront.copy(locationWanted = true)
+
+    @Test
+    fun aDriverWhoDoesNotSendTheLocationGetsTheOneCallOfBefore() {
+        assertEquals(mic, MicTypeRetry.missing(unlockedInFront))
+        assertEquals(LinkServiceTypes.Plan(listOf(connectedOnly or mic), added = 0), MicTypeRetry.plan(unlockedInFront))
+        // Also when the service has no location type: nobody wants it.
+        assertFalse(MicTypeRetry.canAsk(unlockedInFront.copy(currentTypes = connectedOnly or mic)))
+    }
+
+    @Test
+    fun theCallAddsTheLocationTogetherWithTheMicrophone() {
+        assertEquals(mic or location, MicTypeRetry.missing(wantsLocation))
+        // Both first. Then the microphone alone, so that it is not lost because of the location.
+        assertEquals(
+            LinkServiceTypes.Plan(listOf(connectedOnly or mic or location, connectedOnly or mic), added = location),
+            MicTypeRetry.plan(wantsLocation),
+        )
+    }
+
+    @Test
+    fun theCallAddsTheLocationAloneWhenTheMicrophoneIsThereOrNotAllowed() {
+        val hasMic = wantsLocation.copy(currentTypes = connectedOnly or mic)
+        assertTrue(MicTypeRetry.canAsk(hasMic))
+        // A refusal of the location is followed by a call that holds what the service has.
+        assertEquals(LinkServiceTypes.Plan(listOf(connectedOnly or mic or location, connectedOnly or mic), added = location), MicTypeRetry.plan(hasMic))
+        val noMic = wantsLocation.copy(micGranted = false)
+        assertTrue(MicTypeRetry.canAsk(noMic))
+        assertEquals(LinkServiceTypes.Plan(listOf(connectedOnly or location, connectedOnly), added = location), MicTypeRetry.plan(noMic))
+    }
+
+    @Test
+    fun nothingIsMissingWhenTheServiceHoldsBoth() {
+        assertFalse(MicTypeRetry.canAsk(wantsLocation.copy(currentTypes = connectedOnly or mic or location)))
+    }
+
+    @Test
+    fun theLocationWaitsForAnAppScreenInFrontLikeTheMicrophone() {
+        val retry = refused()
+        assertFalse(retry.take(lockedAtPlugIn.copy(locationWanted = true)))
+        assertFalse(retry.take(resumedBehindTheLockScreen.copy(locationWanted = true)))
+        assertTrue(retry.take(shownOverTheLockScreen.copy(locationWanted = true)))
+        assertFalse(retry.take(wantsLocation))
     }
 }
