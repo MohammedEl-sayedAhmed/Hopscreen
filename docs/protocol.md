@@ -468,10 +468,10 @@ Steps 2 to 5 came 0.0 to 0.34 s after the link came up (AgDR-0014). Step 6 came 
 
 ### Bluetooth after the link
 
-The numbers here come from the logs of one car, December 2026.
+The numbers here come from 73 links with one car, from 10 December 2026 on.
 
-- **`NeedAutoConnect` 0.** The car sent it in all 11 links in which its Bluetooth music link (A2DP) came up while the car link was open. It came at most 1.2 s before or after A2DP. In 70 other links it never came. The other value is 1. It comes with the QDLink page, and it can also come after a 0.
-- **The music.** In 10 of these 11 links, the car stopped the music by itself a few seconds after its start. In the other one, a call was on and no music played.
+- **`NeedAutoConnect` 0.** The phone's Bluetooth music output (A2DP) and hands-free output (SCO) both came up inside an open link 11 times. In all 11, the car sent 0, at most 1.2 s before or after A2DP. In 5 more links, only A2DP came up, 0.9 to 1.3 s after the link opened. The car sent 1, and the music was normal. So a late A2DP alone is not enough. The other 57 links have no 0. The other value is 1. It comes with the QDLink page, and it can also come after a 0.
+- **The music.** In 10 of the 11 links with a 0, the car stopped the music by itself a few seconds after its start. In the other one, a call was on and no music played.
 - **AppStatus again.** Two times, the app opened the accessory twice within 24 ms, so the car got two AppStatus blocks. It answered both with all its start messages, steps 2 to 5. No log shows an AppStatus in the middle of an open session.
 
 So the phone can send AppStatus one more time in the open session, 1 s after the later one of A2DP and `NeedAutoConnect` 0 (`link/LateBluetooth.kt`, AgDR-0026). The setting "Repair music after a late Bluetooth connection" controls it. It is on in preview builds and off in releases. **No car has shown yet that this repairs the music.**

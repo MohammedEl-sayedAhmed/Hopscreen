@@ -12,14 +12,16 @@
 
 ## Evidence
 
-The drive logs of December 2026 hold 81 QDLink links, all with one car.
+The drive logs from 10 December 2026 on hold 73 QDLink links, all with one car. Older logs do not have the line with the car's Bluetooth values, so they are not counted. 11 links have a `NeedAutoConnect` 0. Of the 62 others, 55 have only 1, and 7 have no `BT_ADDR`. The state of the music is in the log of 57 of the 62.
 
 | What | What the logs show |
 |---|---|
-| The sign | A2DP came up inside an open link 11 times. In all 11, the car sent `NeedAutoConnect` 0, at most 1.2 s before or after A2DP. In the 70 other links it never sent 0. |
+| The sign | A2DP and the hands-free output (SCO) both came up inside an open link 11 times. In all 11, the car sent `NeedAutoConnect` 0, at most 1.2 s before or after A2DP. In 5 more links, only A2DP came up, 0.9 to 1.3 s after the link opened. The car sent 1, and the music was normal. The other 57 links have no 0. |
 | The fault | In 10 of these 11 links, the car stopped the music by itself. The longest run after a 0 was 4.7 s. In the other link, a call was on and no music played. |
 | Two AppStatus blocks | Two times, the app opened the accessory twice within 24 ms. The car answered both AppStatus blocks with all its start messages. |
 | A stuck link | One time, the app opened the accessory again on a link that got no answers. The car sent nothing. Only a new plug-in helped. |
+
+So a late A2DP alone is not enough, and the code checks both signs: A2DP and the 0.
 
 No log shows an AppStatus in the middle of a healthy session.
 
@@ -40,26 +42,28 @@ No log shows an AppStatus in the middle of a healthy session.
 
 **The notice.** When the music still stops by itself, ask the driver to plug the cable in again, at most one time for each plug-in. It does not depend on the switch. It uses the channel, the group and the ID of the notice of #158, so the two can never show together.
 
-**What counts as a stop by itself.** The ticket has three conditions: the music stops at most 12 s after its start, with no new touch on the car's screen between, and with no call. The logs show that a healthy car does this too, in 46 of the 70 links without a late Bluetooth connection. After a repair that works, the link should look like these. So the notice would often be wrong. Four more conditions follow from the logs:
+**What counts as a stop by itself.** The first version of the ticket had three conditions: the music stops at most 12 s after its start, with no new touch on the car's screen between, and with no call. The logs show that a healthy car does this too, in 46 of the 62 links without a 0. After a repair that works, the link should look like these. So the notice would often be wrong. Four more conditions follow from the logs:
 
 | Condition | Why |
 |---|---|
-| The music stays stopped for 2 s | Between two songs, Android Auto reports STOPPED and then PLAYING at most 1.6 s later. |
-| The assistant does not talk | It pauses the music, as a call does. |
+| The music stays stopped for 2 s | Between two songs, Android Auto reports STOPPED and then PLAYING. After a run of 12 s or less, that took at most 1.6 s, with one exception at the start of a link. After longer runs, it took more than 2 s in 11 of 327 cases. Such a run is too long to count as a stop by the car. |
+| The assistant does not talk | It pauses the music, as a call does. The app sees the assistant only on Android 16 QPR2 and later. |
 | The car shows the picture | A healthy car also pauses the music before its QDLink page is open. |
-| The music started 5 s or more after the repair time | At a normal start, the car can pause the first run too, up to 4.7 s after the link opened. The second AppStatus can cause the same. |
+| The music started 5 s or more after the repair time | At a normal start, the car can pause the first run too. In 7 of the 62 links, it did so for 2 s or longer with the QDLink page open. These pauses came 4.3 to 4.7 s after the link opened. In one more link, the pause came at 5.3 s and lasted 0.9 s. The second AppStatus can cause the same. |
+
+A new song after STOPPED goes on with the same run when it starts in less than 2 s. So a driver who pauses just after a song change does not look like the car. After PAUSED, a new run starts.
 
 The repair time is the moment when AppStatus went out again. With the switch off, it is the moment when it would have.
 
 A replay of the logs through the real rule class shows this:
 
-- **The 70 healthy links**, as if the repair ran at their start: 3 would give a notice.
+- **The 62 links without a 0**, as if the repair ran at their start: 2 would give a notice.
 - **The 11 links with a 0:** AppStatus goes out one time in 10 of them. In the other one, a call was on until the end. 7 links give the notice, and all 7 have the fault.
 - **The 4 links with a 0 and no notice:** in one, the only stop came before the QDLink page was open. In one, the driver pulled the cable less than 2 s after the stop. In two, no music started after the repair time. One of these is the link with the call.
 
 The rules are in `LateBluetooth`, which has no clock and no Android types.
 
-**The log.** Each step gives one line that starts with `late bluetooth:`. It shows why AppStatus went out, whether the car repeated its start messages, and whether the music then played for 15 s or stopped by itself. A stop that does not count is logged with its reason.
+**The log.** Each step gives one line that starts with `late bluetooth:`. It shows why AppStatus went out, whether the car repeated its start messages, and whether the music then played for 15 s or stopped by itself. A stop that does not count is logged with its reason, when the music ran for less than 15 s.
 
 **Repeated start messages.** The app takes them in an open session:
 
@@ -75,6 +79,7 @@ One fault was fixed on the way: an encoder that failed to start was not released
 - **Nobody knows yet if the repair works.** Unit tests and the replay cover the rules and the app's side. Only a drive can show what the car does. Search the log for `late bluetooth:`.
 - **The worst case:** the car takes the second AppStatus badly and the picture stops. The watchdogs of the link then start it again, as after any other loss. The switch turns the repair off.
 - A driver who pauses the music on the phone or on the steering wheel in its first 12 s can get a wrong notice, at most one for each plug-in. The app cannot see who paused.
+- Before Android 16 QPR2, the app cannot see the assistant. When the assistant pauses the music in its first 12 s, the driver can get a wrong notice. The repair also does not wait for the end of the talk.
 - The driver learns of the fault only after the music stopped with the QDLink page open.
 - All numbers come from one car. Another car can send other values in `BT_ADDR`. Then nothing changes for it.
 - When a drive shows that the repair works, the switch can be on in releases too. When it does not, the repair goes away and the notice stays.
