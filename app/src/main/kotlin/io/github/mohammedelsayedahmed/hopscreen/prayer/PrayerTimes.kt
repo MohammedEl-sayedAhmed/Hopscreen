@@ -12,6 +12,7 @@ import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -25,11 +26,17 @@ enum class Prayer { FAJR, DHUHR, ASR, MAGHRIB, ISHA }
  * How deep the sun stands below the horizon at Fajr and at Isha, in degrees, as each authority sets it (AgDR-0032).
  * [stored] is the saved value of the setting: it never changes.
  */
-enum class PrayerMethod(val stored: String, internal val fajrAngle: Double, internal val ishaAngle: Double) {
+enum class PrayerMethod(
+    val stored: String,
+    internal val fajrAngle: Double,
+    internal val ishaAngle: Double,
+    /** Maghrib goes up to the next full minute and not to the nearest one, as in the authority's own table. */
+    internal val maghribUp: Boolean = false,
+) {
     EGYPT("egypt", 19.5, 17.5),
 
     /** Isha is not an angle here: 90 minutes after Maghrib, and 120 in Ramadan. */
-    UMM_AL_QURA("umm_al_qura", 18.5, Double.NaN),
+    UMM_AL_QURA("umm_al_qura", 18.5, Double.NaN, maghribUp = true),
     MWL("mwl", 18.0, 17.0),
     ISNA("isna", 15.0, 15.0),
     KARACHI("karachi", 18.0, 18.0);
@@ -109,8 +116,9 @@ object PrayerTimes {
         val fajrLimit = method.fajrAngle / 60 * night
         if (fajr.isNaN() || sunrise - fajr > fajrLimit) fajr = sunrise - fajrLimit
 
+        val maghrib = if (method.maghribUp) ceil(sunset * 60) / 60 else sunset
         val isha = if (method.ishaAngle.isNaN()) {
-            sunset + (if (ramadan) 120 else 90) / 60.0
+            maghrib + (if (ramadan) 120 else 90) / 60.0
         } else {
             val angle = altitudeTime(utcDay, latitude, longitude, -method.ishaAngle, guess + 7, before = false)
             val limit = method.ishaAngle / 60 * night
@@ -119,7 +127,7 @@ object PrayerTimes {
 
         val afternoon = asrTime(utcDay, latitude, longitude, asr.shadow, guess + 3)
         if (afternoon.isNaN()) return null
-        return PrayerDay(listOf(fajr, noon, afternoon, sunset, isha).map { instant(utcDay, it) }, instant(utcDay, sunrise))
+        return PrayerDay(listOf(fajr, noon, afternoon, maghrib, isha).map { instant(utcDay, it) }, instant(utcDay, sunrise))
     }
 
     /** The sun's declination and the equation of time, [hour] hours after the start of the UTC day. */

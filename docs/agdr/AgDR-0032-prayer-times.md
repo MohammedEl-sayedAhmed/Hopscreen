@@ -36,7 +36,7 @@
 5. **Off at first.** Not every driver prays, and a prayer on the screen tells every passenger the driver's faith.
 6. **The far north in summer.** There the sun does not reach the angle of Fajr or Isha. Then the night between sunset and sunrise has 60 parts, and Fajr and Isha are as many parts from sunrise and sunset as their angle has degrees (the "angle-based" rule). The same rule limits a time that the angle gives but that is further away than that.
 7. **No sunrise or sunset on a day** (the midnight sun and the polar night): no times, and the card shows no prayer.
-8. **Each time is on its nearest full minute.** In the minute of a prayer, the card says "now". One minute later it shows the following prayer. The days are counted by the sun at the place, so the phone's time zone does not change which prayer is next.
+8. **Each time is on its nearest full minute, except Maghrib of Umm al-Qura, which goes up to the next one.** Each method follows the table of its own authority. Isha of Umm al-Qura counts from that Maghrib. In the minute of a prayer, the card says "now". One minute later it shows the following prayer. The days are counted by the sun at the place, so the phone's time zone does not change which prayer is next.
 9. **Ramadan follows the Umm al-Qura calendar**, which is the Islamic calendar that Java has. Only the Umm al-Qura method needs it.
 10. **Nothing reaches a log.** The place and the times stay inside one function call. The settings log leaves out the method and the Asr rule, and their taps have one name for all choices. The switch itself is logged like every other switch: a log must show why a car had no prayer.
 
@@ -67,16 +67,16 @@ Unit tests compare the calculation with published times. Each time is at most 2 
 
 - The page of the Egyptian authority names no angles, no place and no rounding. The test uses the centre of Cairo.
 - The nearest minute fits that page: of the 66 values of Cairo in the test, 57 are the same and 9 are one minute away. Rounding down gives the same value for only 42.
-- **Maghrib is on the nearest minute too, and in Makkah it is often one minute early.** The table compares it with rounding up. Rounding up is better in Makkah and worse in Cairo, and it still leaves six early days, so it is not a promise that Maghrib is never early.
+- **The rounding of Maghrib belongs to the method.** Neither authority says how it rounds, but the numbers show that the two tables differ: Makkah's fits a sunset that goes up to the next full minute, and Cairo's fits the nearest one. A driver who fasts looks at Maghrib, so an early value matters most there. In Makkah six days of 2026 stay one minute early, none of them in Ramadan.
 
   | Published Maghrib | Rounding | Equal | Early | Late |
   |---|---|---|---|---|
-  | Cairo, the 11 days of the test | nearest | 9 | 0 | 2 |
+  | Cairo, the 11 days of the test | **nearest, used** | 9 | 0 | 2 |
   | Cairo, the 11 days of the test | up | 4 | 0 | 7 |
   | Makkah, all 365 days of 2026 | nearest | 184 | 181 | 0 |
-  | Makkah, all 365 days of 2026 | up | 352 | 6 | 7 |
+  | Makkah, all 365 days of 2026 | **up, used** | 352 | 6 | 7 |
   | Makkah, the 30 days of Ramadan 1447 | nearest | 15 | 15 | 0 |
-  | Makkah, the 30 days of Ramadan 1447 | up | 28 | 0 | 2 |
+  | Makkah, the 30 days of Ramadan 1447 | **up, used** | 28 | 0 | 2 |
 
   Each early or late value is one minute away, except 2026-10-15 in Makkah: on the nearest minute it is two minutes early.
 - **For the last three methods, no authority was found** that publishes a timetable and names the method. Their tests show that two calculations agree. They do not show that a mosque of that method agrees.

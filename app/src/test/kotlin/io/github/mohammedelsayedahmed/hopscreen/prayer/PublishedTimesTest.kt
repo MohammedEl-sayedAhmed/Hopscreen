@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,6 +99,14 @@ class PublishedTimesTest {
     @Test
     fun `Makkah in Ramadan has Isha two hours after Maghrib`() {
         makkah(LocalDate.of(2026, 3, 1), "05:25 06:41 12:33 15:55 18:25 20:25")
+    }
+
+    @Test
+    fun `Maghrib in Ramadan is not one minute early in Makkah`() {
+        // The nearest minute gave 18:31 on this day. A driver who fasts looks at this time, so 1 minute is too much here.
+        val day = requireNotNull(PrayerTimes.day(LocalDate.of(2026, 3, 19), makkah.latitude, makkah.longitude, PrayerMethod.UMM_AL_QURA, AsrRule.ONE))
+        assertEquals(LocalTime.of(18, 32), day[Prayer.MAGHRIB].atZone(makkah.zone).toLocalTime())
+        assertEquals(LocalTime.of(20, 32), day[Prayer.ISHA].atZone(makkah.zone).toLocalTime())
     }
 
     @Test
