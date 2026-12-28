@@ -53,6 +53,7 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   video/                   virtual display, car-screen presentations, H.264 encoder
   carui/                   our own car pages in Compose, behind the switch "New car screen" (docs/car-screen.md, AgDR-0029, AgDR-0031, AgDR-0034, AgDR-0036)
   prayer/                  prayer times from the sun's position, calculated on the phone, no Android code (AgDR-0032)
+  drive/                   speed and trip from the phone's GPS for the car's Home page; nothing of it reaches a log (AgDR-0033)
   service/                 foreground service that holds the link
   voice/                   the car's voice button: answers ACTION_VOICE_COMMAND in a car session, off by default (AgDR-0023)
   settings/  ui/           preferences and Compose screens
