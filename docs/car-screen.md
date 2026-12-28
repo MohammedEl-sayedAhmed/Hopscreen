@@ -14,7 +14,7 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
 | Home: the song with its cover and its colours (#251) | Built |
 | The bar, and Android Auto beside it (#253) | Built. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
-| A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call |
+| A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call. See [AgDR-0034](agdr/AgDR-0034-a-call-through-android-auto.md) |
 | Home: speed and trip, prayer, widget, Settings card | Not built. A card that is not built does not show |
 | Settings | Not built |
 
