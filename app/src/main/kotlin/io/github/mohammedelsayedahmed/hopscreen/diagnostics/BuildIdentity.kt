@@ -41,6 +41,9 @@ internal data class BuildIdentity(
         cleanLabel?.let { append(" label=\"$it\"") }
     }
 
+    /** A nightly preview, as the preview workflow names it: `X.Y.Z-preview.N` (AgDR-0009). */
+    val isPreview: Boolean get() = "-preview." in versionName
+
     /** `<version>-<commit>`, plus `-dirty`, safe in a file name: only letters, digits and `._+-`. */
     fun fileTag(): String = "$versionName-$commit${if (dirty) "-dirty" else ""}".replace(Regex("[^A-Za-z0-9._+-]"), "_")
 

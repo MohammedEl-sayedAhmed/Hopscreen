@@ -510,8 +510,12 @@ class QdTransport(
             }
             "LAND_MODE_REQ" -> sendCmd("LAND_MODE_RSP", JSONObject().put("Orientation", para.optInt("Orientation"))
                 .put("Authority", 1).put("StatusArg", 0))
-            // The car's Bluetooth state, as one readable line for #131. Logged only: the app does not answer it.
-            "BT_ADDR" -> logger.log(carBluetoothLine(para))
+            // The car's Bluetooth state, as one readable line for #131. The app does not answer it. A 0 can lead to
+            // another AppStatus (LateBluetooth, #233).
+            "BT_ADDR" -> {
+                logger.log(carBluetoothLine(para))
+                host.onCarBluetooth(numberField(para, "NeedAutoConnect").toIntOrNull())
+            }
         }
     }
 
@@ -678,6 +682,15 @@ class QdTransport(
         appStatusResends++
         appStatusAt = now
         logger.log("QD TX: AppStatus again ($appStatusResends/$APP_STATUS_RESENDS), the car sends heartbeats but no CAR_INFO")
+        send(QdFrames.appStatus(Build.VERSION.SDK_INT))
+    }
+
+    /**
+     * Sends AppStatus one more time in an open session (#233). A car that got it two times at the start of a session
+     * answered each one with all its start messages, so [onCommand] has to take them again.
+     */
+    fun repeatAppStatus() {
+        logger.log("QD TX: AppStatus again, in the open session")
         send(QdFrames.appStatus(Build.VERSION.SDK_INT))
     }
 

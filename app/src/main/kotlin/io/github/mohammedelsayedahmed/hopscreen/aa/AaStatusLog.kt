@@ -20,7 +20,11 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  *
  * Not thread-safe: call it from the session's receive thread only. [callInProgress] can be read from any thread.
  */
-class AaStatusLog(private val log: (String) -> Unit) {
+class AaStatusLog(
+    /** Called with each change of the playback state: true for PLAYING, false for any other state, null when it is not known. */
+    private val onMusic: (playing: Boolean?) -> Unit = {},
+    private val log: (String) -> Unit,
+) {
 
     internal data class MediaStatus(val state: Long, val app: String?, val seconds: Long?)
 
@@ -37,6 +41,7 @@ class AaStatusLog(private val log: (String) -> Unit) {
         lastMedia = null
         lastCalls = null
         callInProgress = false
+        onMusic(null)
     }
 
     /** Logs a line if [body] changes a state. Never throws: a log line must not end the session. */
@@ -58,6 +63,7 @@ class AaStatusLog(private val log: (String) -> Unit) {
         if (key == lastMedia) return
         lastMedia = key
         log(if (status == null) "media status: unreadable (${body.size}B)" else mediaLine(status))
+        onMusic(status?.let { it.state == MEDIA_PLAYING })
     }
 
     private fun onPhoneStatus(body: ByteArray) {
@@ -83,6 +89,7 @@ class AaStatusLog(private val log: (String) -> Unit) {
 
         private const val UNREADABLE = "unreadable"
         private const val CALL_INACTIVE = 3L
+        private const val MEDIA_PLAYING = 2L
         private const val MAX_APP_NAME = 40
 
         /** At most this many call states in one line; the rest as `+N more`. */

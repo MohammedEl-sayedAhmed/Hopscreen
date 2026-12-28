@@ -88,4 +88,10 @@ class BuildIdentityTest {
         assertTrue(line, line.startsWith("build="))
         assertFalse(line, line.contains('\n'))
     }
+
+    @Test
+    fun `only a nightly preview is a preview`() {
+        assertTrue(clean.copy(versionName = "1.3.1-preview.4").isPreview)
+        assertFalse(clean.isPreview)
+    }
 }
