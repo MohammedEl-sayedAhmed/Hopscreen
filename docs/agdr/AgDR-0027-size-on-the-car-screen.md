@@ -63,18 +63,18 @@ One dp is meant to be about 1/160 inch. The car does not report a physical size.
 4. The density stays from 80 to 640, the range of a typed number. The old range of 120 to 320 is too low for Large on 1080 lines (384), and too high for a very small screen.
 5. When the car screen fits inside the video, the margins leave exactly its size: 1760x720 gets a width margin of 160 and a height margin of 360. When it does not fit, only the shape is matched, as before.
 6. The margins are total pixels of both sides, and they are even numbers. A drive proved "total" for the height.
-7. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it. For a driver who never typed one, **Number** starts from the density in use.
-8. "Whole picture" and "Fill the screen" send no margin, so their visible part is the whole video. Medium keeps the old look there.
+7. The new key `aa_ui_size` applies while `video_dpi_auto` is true. A driver who typed a number keeps it. For a driver who never typed one, **Number** starts from the density in use. A stored 160 counts as never typed while a size is in use, because a car profile stores that default. So a driver who did type 160, and then chose a size, also starts from the density in use.
+8. "Whole picture" and "Fill the screen" send no margin, so the density comes from the whole video. "Fill the screen" then cuts the edges off, so it draws larger than the chosen size on a wide screen. With Small, a 1760x720 screen shows 474 dp of height and not 651. Medium keeps the old look for both.
 9. The preview on the phone sends no margin, because it shows and touches the whole video.
 
 ## Consequences
 
 - After the update, the look changes for every driver who never touched the setting: smaller text and more map.
 - To go back, choose Medium. On 1280x720 and 1920x1080 screens, Medium is exactly the old look. On wide screens, Large is the closest to it: 450 dp, against 394 dp before on 1760x720.
-- A driver who typed a number sees no change in the density.
+- A typed number keeps its value. But with "Best fit", the same number draws everything larger on a car screen that is smaller than the video in both directions. It is about 9% on 1760x720, 20% on 1024x600 and 50% on 800x480.
 - A 1024x600 screen now gets its own pixels, not a 720p picture that is scaled down.
 - "Picture quality" 1080p adds no sharpness on a screen that fits inside 720p, because the visible part is the same.
-- CarbitLink rounds the picture down to a multiple of 16. A screen of 600 lines gets 592, so its picture is still scaled a little (0.987).
+- On some CarbitLink screens, one video pixel is not exactly one screen pixel. CarbitLink rounds each side of the picture down to a multiple of 16, so 600 becomes 592 and 1080 becomes 1072. The picture is then scaled by 0.987 on 1024x600, and by 0.993 on 1920x1080 and 1080x1920. The old code was not better there: 0.822 on 1024x600 and 0.993 on the other two. QDLink has scale 1 on these screens. The owner accepted this exception on 2026-12-28.
 - With Large, a screen of 1920x1080 gets 800 dp of width, and a 4:3 screen gets 600 dp. We do not know if Android Auto changes the density there.
 - Unit tests cover the numbers and the touch positions.
 - On 2026-12-28, Android Auto 18.1 on a test phone got a 1920x1080 video with these two margins from Google's desktop head unit. It drew exactly 1760x720, in the middle of the video. So both margins are total pixels.
