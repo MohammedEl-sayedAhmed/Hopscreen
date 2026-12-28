@@ -41,7 +41,7 @@
 ## Decision
 
 1. **The area** is as wide as what shows plus the other bar, and as high as what shows. `AaArea` calculates it from the picture that Hopscreen draws, not from the size that the car reports.
-2. **The other bar is rounded up** to a full pixel, and the margins are rounded down to even numbers. So at most half a pixel of the map lies under our frame at the left, and one pixel at the right and at the bottom.
+2. **The other bar is rounded up** to a full pixel, and the margins are rounded down to even numbers. So at most half a pixel of the map lies under our frame at the left, and one pixel at the right and at the bottom. This is true for a video that is not scaled. With "720p" on 1760 x 720, up to 1.5 px at the left and 2.1 px at the bottom lie under our frame, and at Medium 0.3 px of black shows at the right.
 3. **The density** comes from the short side of the screen. It goes down where the area would get less than 450 dp of height. The rule is the same for every size and screen, and it changes only Large:
 
    | Screen | Large without our bar | Large beside our bar | Android Auto's own bar |
@@ -88,7 +88,7 @@ From the emulator (Android 16, no graphics card). A check program took the place
 
 **Not tested:** the real Android Auto, a car, a real phone.
 
-**A drive must show** that Android Auto keeps its layout and its density in the smaller area at all three sizes, that no black line shows at the left of the map, and that each button opens its page within one second.
+**A drive must show** that Android Auto keeps its layout and its density in the smaller area at all three sizes, that no black line shows at the left of the map, and that each button opens its page within one second. It must also show what a second tap on the selected button does, because the key goes out again, and what the bar shows after Android Auto reconnects by itself.
 
 ## Artifacts
 

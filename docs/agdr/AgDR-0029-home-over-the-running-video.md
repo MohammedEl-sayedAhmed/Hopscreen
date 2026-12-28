@@ -51,7 +51,7 @@ From the emulator (Android 16, no graphics card). A small test program took the 
 
 **Not tested:** the real Android Auto, a car, a real phone, heat and battery.
 
-**A drive must show** that Android Auto goes on after "projected", and that All apps brings back the page that was open before.
+**A drive must show** that Android Auto goes on after "projected", and that All apps opens Android Auto's list of apps. Since #253, it no longer brings back the page that was open before.
 
 ## Artifacts
 

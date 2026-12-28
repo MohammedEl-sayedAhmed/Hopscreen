@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.aa
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -12,7 +13,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 
 /** On-phone stand-in for the car screen: a live, interactive Android Auto session for testing without the car. */
 class AaPreviewActivity : ComponentActivity() {
@@ -28,7 +32,18 @@ class AaPreviewActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        showAaSession()
+        if (AppSettings.newCarScreen(this)) {
+            // The car's screen is wide.
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            // The phone's bars would take room from the picture. A swipe brings them back for a moment.
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+            setContentView(NewScreenPreview(this))
+        } else {
+            showAaSession()
+        }
         // Android 16 no longer calls onBackPressed for an app that targets it, so Back goes through the dispatcher.
         onBackPressedDispatcher.addCallback(this) {
             io.github.mohammedelsayedahmed.hopscreen.diagnostics.ActivityLog.tap("back", "from=car_preview")
