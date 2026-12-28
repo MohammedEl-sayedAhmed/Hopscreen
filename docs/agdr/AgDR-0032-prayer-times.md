@@ -62,6 +62,7 @@ Unit tests compare the calculation with published times. Each time is at most 2 
 | Karachi, with Asr at shadow 2 | Karachi | the same site | 2 days |
 
 - The page of the Egyptian authority names no angles, no place and no rounding. The test uses the centre of Cairo.
+- The nearest minute fits that page: of the 66 values of Cairo in the test, 57 are the same and 9 are one minute away. Rounding down gives the same value for only 42.
 - **For the last three methods, no authority was found** that publishes a timetable and names the method. Their tests show that two calculations agree. They do not show that a mosque of that method agrees.
 - Other unit tests cover: Fajr of the next day after Isha, midnight, both days of 2026 when Egypt's clock changes, a phone in another time zone, places near the date line, Stockholm at midsummer and in winter, and Tromso in the midnight sun and the polar night.
 
