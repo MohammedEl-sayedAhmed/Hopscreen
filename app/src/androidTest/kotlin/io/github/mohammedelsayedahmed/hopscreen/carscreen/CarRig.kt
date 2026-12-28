@@ -90,8 +90,10 @@ internal class CarRig(private val bench: Bench, private val on: Boolean, width: 
     )
 
     fun startVideo() {
+        // The car can still show the last picture of the session before, and that is not a start.
+        val before = drawn
         openAndroidAuto()
-        val ms = checkNotNull(waitForVideo()) { "no video on the car: surfaces=$surfaces drawn=$drawn pictures=${car.pictures}" }
+        val ms = checkNotNull(waitUntil { (car.number ?: 0) > before }) { "no video on the car: surfaces=$surfaces drawn=$drawn pictures=${car.pictures}" }
         if (ms > 3000) bench.say("INFO slow start of the video: $ms ms")
     }
 
