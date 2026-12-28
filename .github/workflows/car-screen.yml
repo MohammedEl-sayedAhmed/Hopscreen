@@ -159,8 +159,8 @@ jobs:
 
       - name: Run the checks
         env:
-          # The program starts up to 210 s after its job. It must stop before timeout-minutes ends the job, or the logs
-          # and the pictures of a hang are lost.
+          # So far, the program started 87 to 211 s after its job. It must stop before timeout-minutes ends the job, or
+          # the logs and the pictures of a hang are lost.
           RUN_SECONDS: 400
           SECTIONS: ${{ inputs.sections || (matrix.group == 'pages' && env.PAGES_GROUP) || format('except:{0}', env.PAGES_GROUP) }}
         run: |
@@ -181,7 +181,7 @@ jobs:
           retention-days: 14
 
   # One check with one clear answer for the pull request. It is green only when every group passed.
-  # It has no harden-runner: it runs one line of our own, has no rights and downloads nothing.
+  # It has no harden-runner: it runs one short step of our own, has no rights and downloads nothing.
   car-screen:
     name: Car screen
     if: always()
