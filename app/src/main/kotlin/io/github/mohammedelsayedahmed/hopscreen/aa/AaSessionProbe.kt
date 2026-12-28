@@ -5,6 +5,12 @@ import android.os.Process
 import android.util.Log
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.PerfStats
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import java.io.DataInputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -162,6 +168,12 @@ class AaSessionProbe(
     /** See [Config.newScreen]. */
     val forNewScreen get() = config.newScreen
 
+    /**
+     * The size of Android Auto for all connections of this session. The car's screen has its places from it, and the
+     * driver can choose another one for the next session meanwhile (#263).
+     */
+    internal val size: AppSettings.SizeChoice by lazy { AppSettings.sizeChoice(context) }
+
     private val logger = DiagnosticLogger(context, "aa-session")
     /** Video and audio frames, their acks and pings as one line per second. */
     private val meter = io.github.mohammedelsayedahmed.hopscreen.diagnostics.TrafficMeter({ logger.log(it) })
@@ -287,6 +299,9 @@ class AaSessionProbe(
     /** True once this connection opened the input channel, so a key can reach Android Auto. */
     @Volatile
     private var inputChannelOpen = false
+
+    /** Sends a new look at once (#263). Session thread only. */
+    private var nightWatch: Job? = null
 
     /** What this connection asked for, when that includes the keys of the test buttons (#239); else null. */
     @Volatile
@@ -791,11 +806,7 @@ class AaSessionProbe(
             // hanging indefinitely on a wedged handshake.
             var lastPingSentAt = System.currentTimeMillis()
             var nightSensorStarted = false
-            var nightSent: Boolean? = null
-            fun sendNightIfChanged() {
-                val night = NightMode.current(context) ?: return
-                if (night == nightSent) return
-                nightSent = night
+            val nightMessages = NightMessages(ask = { NightMode.current(context) }) { night ->
                 logger.log("TX SENSOR_EVENT night=$night")
                 val batch = AaProtobuf.Writer().message(10, AaProtobuf.Writer().bool(1, night).build()).build() // night_mode
                 runCatching { channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_SENSOR, AaFraming.MSG_SENSOR_EVENT, batch) }
@@ -806,7 +817,7 @@ class AaSessionProbe(
                 if (System.currentTimeMillis() - lastPingSentAt > 5_000) {
                     lastPingSentAt = System.currentTimeMillis()
                     sendPing(channel)
-                    if (nightSensorStarted) sendNightIfChanged()
+                    if (nightSensorStarted) nightMessages.update()
                 }
                 val message = channel.receiveMessage()
                 lastMessageAt = System.currentTimeMillis()
@@ -1024,7 +1035,10 @@ class AaSessionProbe(
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_SENSOR_RESPONSE, response)
                         if (sensorType == SENSOR_NIGHT_MODE) {
                             nightSensorStarted = true
-                            sendNightIfChanged()
+                            nightMessages.update()
+                            // The driver's own choice must not wait for the next ping. The first value is the one of now.
+                            nightWatch?.cancel()
+                            nightWatch = CoroutineScope(Dispatchers.IO).launch { NightMode.night.drop(1).collect { nightMessages.update() } }
                         }
                     }
                     // Logs only: the status channels get no reply, as before. Never throws.
@@ -1048,7 +1062,7 @@ class AaSessionProbe(
                         logger.log("the phone asked for service discovery")
                         everEstablished = true
                         runCatching { onEstablished?.invoke() }
-                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, config.preview, config.newScreen, config.previewScreen)
+                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, config.preview, config.newScreen, config.previewScreen, size)
                         phoneMediaAudio = discoveryConfig.phoneMediaAudio
                         barMeasured = false
                         testConfig = discoveryConfig.takeIf { it.testButtons }
@@ -1110,6 +1124,8 @@ class AaSessionProbe(
             carData = null
             meter.flush()
             testConfig = null
+            nightWatch?.cancel()
+            nightWatch = null
             isConnectionActive = false
             inputChannelOpen = false
             stopKeyframeRecovery()

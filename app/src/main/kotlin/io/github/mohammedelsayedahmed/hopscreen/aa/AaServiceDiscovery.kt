@@ -174,10 +174,12 @@ object AaServiceDiscovery {
      *
      * [previewScreen] is the car screen that Car Preview plays (#259). The settings then count as for a car of this
      * size, and the phone's own size does not. It is not in [CarScreenInfo], because the next car session reads that.
+     *
+     * [size] is [AaSessionProbe.size] for a running session: the driver can choose the next one meanwhile (#263).
      */
     fun configFromSettings(
         context: Context, preview: Boolean = false, newScreen: Boolean = !preview && AppSettings.newCarScreen(context),
-        previewScreen: PreviewScreen? = null,
+        previewScreen: PreviewScreen? = null, size: AppSettings.SizeChoice = AppSettings.sizeChoice(context),
     ): Config {
         val likePhone = preview && previewScreen == null
         val carWidth = previewScreen?.width ?: CarScreenInfo.width
@@ -252,7 +254,7 @@ object AaServiceDiscovery {
         // FILL needs the full uncropped frame to crop from itself.
         // The preview shows and touches the whole frame on the phone, so it asks for no margin.
         // Beside our own bar, the area decides alone: Fill and "no crop" would show Android Auto's own bar.
-        val area = if (newScreen && !AppSettings.aaOwnBar(context)) areaBesideBar(context, resolution, previewScreen) else null
+        val area = if (newScreen && !AppSettings.aaOwnBar(context)) areaBesideBar(size, resolution, previewScreen) else null
         val (widthMargin, heightMargin) = if (area != null) {
             area.widthMargin to area.heightMargin
         } else if (!likePhone && AppSettings.aaAutoCrop(context) && AppSettings.aaFillMode(context) == AppSettings.AaFillMode.FIT) {
@@ -263,10 +265,10 @@ object AaServiceDiscovery {
         // Same principle as Custom resolution above: a manually-set DPI is
         // still the owner's explicit choice, honoured in preview too --
         // only the *auto* case gets overridden with the phone's own density.
-        val density = if (likePhone && AppSettings.videoDpiAuto(context)) {
+        val density = if (likePhone && size.size != null) {
             context.resources.displayMetrics.densityDpi
         } else {
-            area?.density ?: AppSettings.videoDpi(context, visibleWidth, visibleHeight)
+            area?.density ?: size.density(visibleWidth, visibleHeight)
         }
         return Config(
             resolution = resolution, frameRate = frameRate, density = density,
@@ -280,12 +282,12 @@ object AaServiceDiscovery {
     }
 
     /** Null when no car is known yet, and on a screen that our own pages have no layout for. */
-    private fun areaBesideBar(context: Context, video: AaResolution, previewScreen: PreviewScreen?): AaArea? {
+    private fun areaBesideBar(size: AppSettings.SizeChoice, video: AaResolution, previewScreen: PreviewScreen?): AaArea? {
         val width = previewScreen?.width ?: CarScreenInfo.pictureWidth
         val height = previewScreen?.height ?: CarScreenInfo.pictureHeight
-        val chosen = AppSettings.videoDpi(context, width, height)
+        val chosen = size.density(width, height)
         // A typed number is the driver's own choice, so it has no limit, as without our bar.
-        val density = if (AppSettings.videoDpiAuto(context)) AaArea.tallEnough(chosen, width, height) else chosen
+        val density = if (size.size != null) AaArea.tallEnough(chosen, width, height) else chosen
         return AaArea.beside(width, height, video.width, video.height, density)
     }
 
@@ -531,10 +533,12 @@ object AaServiceDiscovery {
     }
 
     /** What a session asks for and why, for the log of the car session and of Car Preview. [carWidth] x [carHeight] is the car's screen. */
-    internal fun settingsLine(context: Context, config: Config, carWidth: Int, carHeight: Int): String =
+    internal fun settingsLine(
+        context: Context, config: Config, carWidth: Int, carHeight: Int, size: AppSettings.SizeChoice = AppSettings.sizeChoice(context),
+    ): String =
         "resolution=${config.resolution.width}x${config.resolution.height} " +
             "fps=${config.frameRate} density=${config.density} " +
-            "size=${AppSettings.sizeName(context)} ui=${config.uiWidthDp}x${config.uiHeightDp}dp " +
+            "size=${size.name} ui=${config.uiWidthDp}x${config.uiHeightDp}dp " +
             "widthMargin=${config.widthMargin} heightMargin=${config.heightMargin} " +
             "autoCrop=${AppSettings.aaAutoCrop(context)} fillMode=${AppSettings.aaFillMode(context)} " +
             "carScreen=${carWidth}x$carHeight" +

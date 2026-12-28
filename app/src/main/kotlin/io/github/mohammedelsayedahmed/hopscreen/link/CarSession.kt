@@ -435,11 +435,13 @@ class CarSession(
             // A warm restart needs a moment for gearhead to tear down the old session.
             aaWatchdog.postDelayed({ if (mayAutoOpenAa(released, display.screen)) openAndroidAuto() }, 1500)
         }
-        val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context, newScreen = newScreen)
+        // A session taken over from an earlier link keeps its size, also when the driver chose another one meanwhile (#263).
+        val size = io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe.active?.size ?: io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sizeChoice(context)
+        val config = io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.configFromSettings(context, newScreen = newScreen, size = size)
         io.github.mohammedelsayedahmed.hopscreen.usage.Usage.aaPicture(config.resolution.width, config.resolution.height)
         logger.log(
             "Android Auto config: " +
-                io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.settingsLine(context, config, CarScreenInfo.width, CarScreenInfo.height),
+                io.github.mohammedelsayedahmed.hopscreen.aa.AaServiceDiscovery.settingsLine(context, config, CarScreenInfo.width, CarScreenInfo.height, size),
         )
         // A restart dismisses the old presentation while staying in AA; only a real exit
         // (showStatus sets mode away from AA first) should stop the probe in onSurface(null).
