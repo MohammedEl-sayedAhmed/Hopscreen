@@ -67,6 +67,8 @@ class CarStatusView(
     private val button = label(medium, DarkHop.text.toArgb()).apply {
         setText(R.string.car_open_aa)
         gravity = Gravity.CENTER
+        // The Arabic font needs more room below the line, and with it the text would stand too high in the outline.
+        isFallbackLineSpacing = false
         setSingleLine()
         // A tap on the car screen, not on the phone.
         setOnClickListener { ActivityLog.tap("car.open_android_auto"); onOpenAa() }
