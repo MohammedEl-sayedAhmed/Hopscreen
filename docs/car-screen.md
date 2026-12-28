@@ -34,7 +34,7 @@ Where the code differs from the sheet:
 - **The bar:** Maps, Phone and Voice are off until Android Auto's first picture shows, also while "Starting" stands there. Music leads to Home until then.
 - **No button looks selected** after "All apps", at the start of Android Auto, and when a key did not go out.
 - **The Hopscreen mark** is 44 wide, and its picture has an empty edge around it.
-- **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame.
+- **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame. A video that is scaled up, for example "720p" on 1760 x 720, can lose up to about 2 pixels there.
 - **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
 
