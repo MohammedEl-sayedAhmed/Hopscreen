@@ -9,7 +9,7 @@ class HomeLayoutTest {
     private val screens = listOf(1760 to 720, 1920 to 720, 1280 to 720, 1024 to 600, 800 to 480, 1920 to 1080)
 
     private fun layout(w: Int, h: Int, rtl: Boolean = false) = HomeLayout(CarUnits(w, h), rtl)
-    private fun HomeLayout.cards() = listOf(music, clock, drive, allApps)
+    private fun HomeLayout.cards() = listOf(music, clock, drive, allApps, settings)
 
     @Test
     fun `1760 x 720 has the places of the build sheet`() {
@@ -18,6 +18,7 @@ class HomeLayoutTest {
         assertEquals(Place(860f, 20f, 880f, 360f), home.clock)
         assertEquals(Place(860f, 400f, 670f, 300f), home.drive)
         assertEquals(Place(1550f, 400f, 190f, 140f), home.allApps)
+        assertEquals(Place(1550f, 560f, 190f, 140f), home.settings)
     }
 
     @Test
@@ -29,6 +30,7 @@ class HomeLayoutTest {
             assertEquals(Place(600f, 20f, width - 620f, 360f), home.clock)
             assertEquals(Place(600f, 400f, width - 790f, 300f), home.drive)
             assertEquals(Place(width - 170f, 400f, 150f, 140f), home.allApps)
+            assertEquals(Place(width - 170f, 560f, 150f, 140f), home.settings)
         }
     }
 
@@ -53,6 +55,7 @@ class HomeLayoutTest {
         assertEquals(Place(140f, 20f, 880f, 360f), home.clock)
         assertEquals(Place(350f, 400f, 670f, 300f), home.drive)
         assertEquals(Place(140f, 400f, 190f, 140f), home.allApps)
+        assertEquals(Place(140f, 560f, 190f, 140f), home.settings)
     }
 
     @Test

@@ -21,6 +21,7 @@ internal class HomeLayout(units: CarUnits, private val rtl: Boolean) {
     /** For speed and trip. Before Android Auto runs, the music buttons stand here. */
     val drive = place(second, LOWER, end - small - GAP - second, 300f)
     val allApps = place(end - small, LOWER, small, 140f)
+    val settings = place(end - small, LOWER + 140f + GAP, small, 140f)
 
     /** [x] counts from the start edge of the space beside the bar. */
     private fun place(x: Float, y: Float, width: Float, height: Float) =

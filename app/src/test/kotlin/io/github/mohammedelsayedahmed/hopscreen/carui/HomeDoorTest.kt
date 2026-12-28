@@ -276,4 +276,93 @@ class HomeDoorTest {
         assertEquals(listOf("Home opens: home button"), lines)
         assertEquals(listOf("maps"), asked)
     }
+
+    // --- Settings (#263) ---
+
+    @Test
+    fun `the Settings card opens Settings in the place of Home, and the Home button goes back`() {
+        androidAutoRuns()
+        door.openSettings()
+        assertFalse("only from Home", door.open || door.settings)
+        door.press(BarButton.HOME)
+        lines.clear()
+        door.openSettings()
+        assertTrue(door.open && door.settings)
+        assertEquals(BarButton.HOME, door.bar.chosen)
+        door.press(BarButton.HOME)
+        assertTrue(door.open)
+        assertFalse(door.settings)
+        assertEquals(listOf("Settings opens: Settings card", "Settings closes: home button"), lines)
+    }
+
+    @Test
+    fun `Maps, Music and Phone leave Settings as they leave Home, and the next Home is Home`() {
+        androidAutoRuns()
+        for (button in listOf(BarButton.MAPS, BarButton.MUSIC, BarButton.PHONE)) {
+            door.press(BarButton.HOME)
+            door.openSettings()
+            door.press(button)
+            assertFalse(door.open || door.settings)
+            assertEquals(button, door.bar.chosen)
+            assertEquals("Settings closes: ${button.log} button", lines.last())
+        }
+        door.exitIcon()
+        assertTrue(door.open)
+        assertFalse(door.settings)
+    }
+
+    @Test
+    fun `Settings works before Android Auto runs and stays when its state changes`() {
+        door.withoutAndroidAuto(CarScreen.STARTING)
+        door.openSettings()
+        door.withoutAndroidAuto(CarScreen.WAITING)
+        assertTrue(door.settings)
+        door.press(BarButton.MUSIC)
+        assertFalse("the music buttons stand on Home", door.settings)
+        assertTrue(door.open)
+        door.openSettings()
+        door.withAndroidAuto(session)
+        assertFalse("a new session comes to the front", door.open || door.settings)
+    }
+
+    @Test
+    fun `a new picture size and a late exit icon leave Settings as it is`() {
+        androidAutoRuns()
+        door.press(BarButton.HOME)
+        door.openSettings()
+        door.withAndroidAuto(session)
+        door.exitIcon()
+        assertTrue(door.settings)
+    }
+
+    @Test
+    fun `without our bar, Settings does not open, and an open one goes back to Home`() {
+        door.withoutAndroidAuto(CarScreen.WAITING)
+        door.openSettings()
+        door.hasBar = false
+        assertTrue(door.open)
+        assertFalse(door.settings)
+        door.openSettings()
+        assertFalse(door.settings)
+        door.hasBar = true
+        door.openSettings()
+        assertTrue(door.settings)
+    }
+
+    @Test
+    fun `on Settings the bar shows the time, the cover and the time of a call`() {
+        androidAutoRuns()
+        door.press(BarButton.HOME)
+        door.openSettings()
+        door.calls = runs
+        assertTrue(door.bar.timeShows && door.bar.coverMayShow)
+        assertSame("no card and no strip shows the call here", runs.call, door.bar.timedCall)
+        assertNull(door.strip)
+        door.calls = rings
+        assertNull(door.bar.timedCall)
+        assertTrue("a call never changes the page", door.settings)
+        door.calls = runs
+        door.press(BarButton.HOME)
+        assertNull("Home has the call card", door.bar.timedCall)
+    }
 }

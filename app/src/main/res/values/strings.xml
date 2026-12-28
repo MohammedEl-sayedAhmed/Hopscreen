@@ -11,6 +11,13 @@
     <string name="menu_start_server" translatable="false">Start head unit server</string>
     <string name="menu_stop_server" translatable="false">Stop head unit server</string>
     <string name="car_all_apps">All apps</string>
+    <!-- The Settings page on the car screen (#263). The look is in the phone app too. -->
+    <string name="car_size">Android&#160;Auto size</string>
+    <string name="car_size_body">Counts at the next connection</string>
+    <string name="car_look">Look</string>
+    <string name="car_look_body">Auto follows day and night</string>
+    <string name="car_look_day">Day</string>
+    <string name="car_look_night">Night</string>
     <!-- For screen readers: the bar on the car screen shows only icons. -->
     <string name="car_bar_home">Home</string>
     <string name="car_bar_maps">Maps</string>
