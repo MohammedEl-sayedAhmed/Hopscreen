@@ -2,18 +2,23 @@ package io.github.mohammedelsayedahmed.hopscreen.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Resources
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mohammedelsayedahmed.hopscreen.R
 import io.github.mohammedelsayedahmed.hopscreen.aa.NightMode
 import io.github.mohammedelsayedahmed.hopscreen.carui.PrayerPlace
+import io.github.mohammedelsayedahmed.hopscreen.drive.TripCost
 import io.github.mohammedelsayedahmed.hopscreen.prayer.AsrRule
 import io.github.mohammedelsayedahmed.hopscreen.prayer.PrayerMethod
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
@@ -87,5 +92,47 @@ fun CarHomeScreen(onBack: () -> Unit) {
                 ChoiceCard(items, AppSettings.prayerAsrRule(context).ordinal, "car_home.prayer_asr") { AppSettings.setPrayerAsrRule(context, rules[it]) }
             }
         }
+        TripCostBlock()
     }
 }
+
+/**
+ * The two numbers for the cost of a trip, and the name of the currency (#261). The card with the speed has no
+ * switch: it is a part of Home. The numbers stay out of every log, so each field tells the activity log its name only.
+ */
+@Composable
+private fun TripCostBlock() {
+    val context = LocalContext.current
+    // Android takes the speed out of a rough location, so the card needs the precise one.
+    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        Text(
+            stringResource(R.string.car_home_no_precise_location),
+            color = Dash.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(start = 36.dp, end = 36.dp, top = 10.dp),
+        )
+    }
+    SettingBlock(stringResource(R.string.car_home_cost), stringResource(R.string.car_home_cost_body)) {
+        // An empty field takes the number away, and the card then shows no cost.
+        fun number(max: Double): (String) -> String? = { if (it.isBlank()) "" else TripCost.parse(it, max)?.let(TripCost::stored) }
+        val digits: (String) -> String = { it.filter { c -> c.isDigit() || c in DECIMAL_SIGNS }.take(9) }
+        TypedField(
+            AppSettings.fuelUse(context)?.let(TripCost::stored).orEmpty(), stringResource(R.string.car_home_fuel_use), "car_home.fuel_use",
+            Modifier.fillMaxWidth(), keyboard = KeyboardType.Decimal, typed = digits, read = number(TripCost.MAX_FUEL_USE),
+        ) { AppSettings.setFuelUse(context, it) }
+        TypedField(
+            AppSettings.fuelPrice(context)?.let(TripCost::stored).orEmpty(), stringResource(R.string.car_home_fuel_price), "car_home.fuel_price",
+            Modifier.fillMaxWidth().padding(top = 12.dp), keyboard = KeyboardType.Decimal, typed = digits, read = number(TripCost.MAX_PRICE),
+        ) { AppSettings.setFuelPrice(context, it) }
+        // The field shows the name in use: the driver's own, or else the currency of the phone's region.
+        val page = LocalConfiguration.current.locales[0]
+        val region = Resources.getSystem().configuration.locales[0]
+        val regional = TripCost.currencyName("", region, page)
+        TypedField(
+            TripCost.currencyName(AppSettings.tripCurrency(context), region, page), stringResource(R.string.car_home_currency), "car_home.currency",
+            Modifier.fillMaxWidth().padding(top = 12.dp), typed = { it.take(TripCost.MAX_CURRENCY_NAME) }, read = { it.trim() },
+        ) { AppSettings.setTripCurrency(context, if (it == regional) "" else it) }
+    }
+}
+
+/** The decimal signs of the Latin and the Arabic keyboard. */
+private const val DECIMAL_SIGNS = ".,\u066B\u060C"
