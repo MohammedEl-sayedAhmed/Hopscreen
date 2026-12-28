@@ -16,11 +16,19 @@ object CarScreenInfo {
     @Volatile var height: Int = 0
         private set
 
-    fun update(width: Int, height: Int) {
+    /** The size of the picture that Hopscreen draws for this screen. CarbitLink rounds each side down to a multiple of 16. */
+    @Volatile var pictureWidth: Int = 0
+        private set
+    @Volatile var pictureHeight: Int = 0
+        private set
+
+    fun update(width: Int, height: Int, pictureWidth: Int = width, pictureHeight: Int = height) {
         if (width > 0 && height > 0) {
             isPortrait = height > width
             this.width = width
             this.height = height
+            this.pictureWidth = pictureWidth
+            this.pictureHeight = pictureHeight
         }
     }
 }

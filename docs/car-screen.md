@@ -13,8 +13,11 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 |---|---|
 | Home: clock, All apps, start guide, music buttons, "nothing plays" (#250) | Built |
 | Home: the song with its cover and its colours (#251) | Built |
+| The bar, and Android Auto beside it (#253) | Built, without the states of a call. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
 | Home: speed and trip, prayer, widget, Settings card, call card | Not built. A card that is not built does not show |
-| The bar, the call strip, Settings | Not built. The strip of the bar stays empty |
+| The call strip, Settings | Not built |
+
+A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen.
 
 Where the code differs from the sheet:
 
@@ -28,6 +31,10 @@ Where the code differs from the sheet:
 - **Three states of the guide have no drawing.** "Starting": the title and a moving line of 360 x 8 (narrow 280). "Closed": the title and one ink button, 120 high (narrow 104). "Not responding": two marked rows, at y 140 and y 236 in the phone drawing.
 - **The date** has the form of the phone's language, for example "Monday, December 28".
 - **Fonts** are the phone's own ones.
+- **The bar:** Maps, Phone and Voice are off until Android Auto's first picture shows, also while "Starting" stands there. Music leads to Home until then.
+- **No button looks selected** after "All apps", at the start of Android Auto, and when a key did not go out.
+- **The Hopscreen mark** is 44 wide, and its picture has an empty edge around it.
+- **The size of the picture** is rounded to whole pixels. Beside it, one more pixel of Android Auto can lie under our frame.
 - **Day or night** is the value that Android Auto gets. Until the phone knows a location, it is night. When the location goes off later, the last look stays.
 - **A screen that is not designed** shows the page from before.
 
@@ -124,7 +131,7 @@ Narrow: each button is 102 x 102, at x 9 and 5 higher.
 | Android Auto has not started | Maps, Phone and Voice use off |
 
 **Android Auto's picture** lies at x 140, y 20, with the size W - 160 by 680 and corner 40.
-Android Auto's own bar is about 89 wide at the size "Small". So the picture starts at x 51, and that bar is hidden. This must be measured.
+Android Auto's own bar is 80 dp wide: 89 at the size "Small", 107 at "Medium" and 121 at "Large". So Android Auto's area starts at x 51, 33 or 19, and our bar hides that bar.
 
 ## 2. Home
 

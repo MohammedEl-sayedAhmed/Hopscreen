@@ -67,6 +67,8 @@ class AaSessionProbe(
         val retryDelayMs: Long = 2_000,
         /** True only for the on-phone Car Preview session -- see AaServiceDiscovery.configFromSettings(). */
         val preview: Boolean = false,
+        /** The car link shows the new car screen (#241). It decides the area and the keys that this session asks for (#253). */
+        val newScreen: Boolean = false,
     )
 
     companion object {
@@ -127,12 +129,28 @@ class AaSessionProbe(
             return assistantKey.request(source, keycode, send, logger::log)
         }
 
+        /**
+         * Opens a page of Android Auto from our own car screen (#253). True when the key went out. The tap itself is in
+         * the log already, so only a key that did not go out gets a line. Any thread.
+         */
+        internal fun openPage(context: Context, page: AaPage): Boolean {
+            val probe = keySession()
+            val result = AaKeys.press(page.keycode, probe?.let { p -> { code, down -> p.sendKey(code, down) } })
+            if (result == KeyResult.SENT) return true
+            val logger = probe?.logger ?: DiagnosticLogger(context.applicationContext, "aa-session")
+            logger.log("page ${page.log}: key ${page.keycode} ${result.log}")
+            return false
+        }
+
         /** Sends the key of the test button [button] (#239) and returns the log line of the tap. Any thread. */
         internal fun pressTestButton(button: AaTestButton): String {
             val probe = keySession()?.takeIf { it.testConfig != null }
             return button.press(probe?.let { p -> { code, down -> p.sendKey(code, down) } })
         }
     }
+
+    /** See [Config.newScreen]. */
+    val forNewScreen get() = config.newScreen
 
     private val logger = DiagnosticLogger(context, "aa-session")
     /** Video and audio frames, their acks and pings as one line per second. */
@@ -1020,7 +1038,7 @@ class AaSessionProbe(
                         logger.log("the phone asked for service discovery")
                         everEstablished = true
                         runCatching { onEstablished?.invoke() }
-                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, preview = config.preview)
+                        val discoveryConfig = AaServiceDiscovery.configFromSettings(context, preview = config.preview, newScreen = config.newScreen)
                         phoneMediaAudio = discoveryConfig.phoneMediaAudio
                         barMeasured = false
                         testConfig = discoveryConfig.takeIf { it.testButtons }

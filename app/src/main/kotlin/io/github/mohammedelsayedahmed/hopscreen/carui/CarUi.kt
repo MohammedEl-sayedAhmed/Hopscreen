@@ -96,6 +96,9 @@ internal class CarColors(
             off = Color(0xFF6F7077),
             track = Color(0xFF3A3B41),
         )
+
+        /** Nobody knows without a location. Night then: today's page is always dark, and a white page would dazzle at night. */
+        fun of(night: Boolean?) = if (night == false) Day else Night
     }
 }
 
@@ -115,10 +118,10 @@ internal object CarUi {
  * go into the code as they are, and the phone's density and font size change nothing.
  */
 @Composable
-internal fun CarUi(units: CarUnits, night: Boolean, content: @Composable () -> Unit) {
+internal fun CarUi(units: CarUnits, night: Boolean?, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalCarUnits provides units,
-        LocalCarColors provides if (night) CarColors.Night else CarColors.Day,
+        LocalCarColors provides CarColors.of(night),
         LocalDensity provides Density(units.scale, fontScale = 1f),
         content = content,
     )
@@ -150,6 +153,9 @@ internal object CarType {
 
     /** Large digits, such as the clock. Always Latin, so they are the same in Arabic. */
     fun digits(size: Float) = style(size, FontWeight.Medium, 1f, -0.035f)
+
+    /** The time in the bar. */
+    fun barTime(size: Float) = style(size, FontWeight.SemiBold, 1f)
 
     private fun style(size: Float, weight: FontWeight, line: Float, spacing: Float = 0f) = TextStyle(
         fontFamily = FontFamily.SansSerif,

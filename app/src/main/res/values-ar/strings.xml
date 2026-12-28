@@ -7,6 +7,11 @@
     <string name="car_open_aa">افتح &#8296;Android&#160;Auto&#8297;</string>
     <string name="car_lead">افتح &#8296;Android&#160;Auto&#8297;، ثم اضغط</string>
     <string name="car_all_apps">التطبيقات</string>
+    <string name="car_bar_home">الرئيسية</string>
+    <string name="car_bar_maps">الخرائط</string>
+    <string name="car_bar_music">الموسيقى</string>
+    <string name="car_bar_phone">الهاتف</string>
+    <string name="car_bar_voice">الأوامر الصوتية</string>
     <string name="music_nothing_plays">لا شيء قيد التشغيل</string>
     <string name="music_nothing_plays_hint">اضغط لتشغيل آخر ما سمعته</string>
     <string name="music_previous">السابق</string>
@@ -281,7 +286,9 @@
     <string name="dev_late_bluetooth">إصلاح الموسيقى بعد اتصال متأخر للبلوتوث</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
     <string name="dev_new_car_screen">شاشة السيارة الجديدة</string>
-    <string name="dev_new_car_screen_body">صفحة رئيسية بساعة كبيرة وأزرار للموسيقى. أثناء عمل &#8296;Android&#160;Auto&#8297;، تفتحها أيقونة الخروج فيه. تبدأ مع الاتصال التالي بالسيارة.</string>
+    <string name="dev_new_car_screen_body">صفحة رئيسية بساعة كبيرة والموسيقى، وشريط واحد بجانب &#8296;Android&#160;Auto&#8297;. تبدأ مع الاتصال التالي بالسيارة.</string>
+    <string name="dev_aa_own_bar">إظهار شريط &#8296;Android&#160;Auto&#8297; نفسه</string>
+    <string name="dev_aa_own_bar_body">لشاشة السيارة الجديدة. يختفي شريط &#8296;Hopscreen&#8297;، ويأخذ &#8296;Android&#160;Auto&#8297; الشاشة كلها. يعيد &#8296;Android&#160;Auto&#8297; الاتصال.</string>
     <string name="dev_custom_size">حجم مخصص</string>
     <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>
     <string name="dev_width">العرض (بكسل)</string>

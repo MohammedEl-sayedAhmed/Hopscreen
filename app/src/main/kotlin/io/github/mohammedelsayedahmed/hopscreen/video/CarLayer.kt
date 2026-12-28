@@ -23,12 +23,13 @@ internal class CarLayer(context: Context) : FrameLayout(context) {
     private val area = Rect()
 
     /**
-     * True when a part shows at this point. The whole rectangle of a part counts, also where the part is see-through.
-     * A part with alpha 0 is only drawn once for later and takes no touch.
+     * True when a part shows at this point. The whole rectangle of a part counts, also where the part is see-through,
+     * unless the part is a [TouchShape]. A part with alpha 0 is only drawn once for later and takes no touch.
      */
     fun covers(x: Float, y: Float): Boolean = (0 until childCount).any { i ->
         val part = getChildAt(i)
         part.getHitRect(area)
-        part.visibility == VISIBLE && part.alpha > 0f && area.contains(x.toInt(), y.toInt())
+        part.visibility == VISIBLE && part.alpha > 0f && area.contains(x.toInt(), y.toInt()) &&
+            (part !is TouchShape || part.takes(x - area.left, y - area.top))
     }
 }
