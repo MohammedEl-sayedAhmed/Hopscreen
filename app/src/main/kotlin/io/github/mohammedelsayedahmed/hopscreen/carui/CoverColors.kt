@@ -22,7 +22,7 @@ internal data class CoverColors(val tint: Int, val accent: Int, val onAccent: In
     companion object {
         // The lightness of each colour is fixed, and only the hue and the strength come from the cover. So the
         // contrast does not depend on the cover. The values are the ones of the sheet's example. From them:
-        // day: text 14.7, text2 6.6, accent 6.0, on-accent 7.8, line 4.1. Night: text 12.3, text2 7.4, accent 8.2,
+        // day: text 14.5, text2 6.5, accent 6.0, on-accent 7.8, line 4.1. Night: text 12.4, text2 7.4, accent 8.2,
         // on-accent 9.4, line 4.7.
         private val DAY_TINT = Tone(0.76, 0.30)
         private val DAY_ACCENT = Tone(0.085, 0.75)

@@ -65,7 +65,8 @@ class CarDisplay(
     /**
      * Shows a live Android Auto session at [videoWidth]x[videoHeight] (the
      * resolution actually negotiated with the phone -- see
-     * AaServiceDiscovery.configFromSettings()). [onSurface]/[onTouch] wire
+     * AaServiceDiscovery.configFromSettings()). [area] is for the new car
+     * screen only. [onSurface]/[onTouch] wire
      * the decoder and touch forwarding; the caller (CarSession) owns the
      * actual AaSessionProbe/AaVideoDecoder/AaAudioPlayer.
      */
@@ -74,6 +75,7 @@ class CarDisplay(
         videoHeight: Int,
         widthMargin: Int = 0,
         heightMargin: Int = 0,
+        area: AaArea? = null,
         onSurface: (Surface?) -> Unit,
         onTouch: (pointers: List<Triple<Int, Int, Int>>, actionIndex: Int, action: Int) -> Unit,
     ) = main.post {
@@ -81,7 +83,7 @@ class CarDisplay(
         aaMargin = widthMargin to heightMargin
         aaOnSurface = onSurface
         aaOnTouch = onTouch
-        living?.video = AaVideo(videoWidth, videoHeight, widthMargin, heightMargin, onSurface, onTouch)
+        living?.video = AaVideo(videoWidth, videoHeight, widthMargin, heightMargin, area, onSurface, onTouch)
         mode = Mode.AA
         showCurrent()
     }

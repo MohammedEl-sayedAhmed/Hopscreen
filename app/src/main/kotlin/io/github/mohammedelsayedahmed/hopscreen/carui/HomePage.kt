@@ -59,7 +59,7 @@ import java.util.Locale
  * Hopscreen's own first page on the car's screen (docs/car-screen.md). [guide] is the state that the start guide
  * explains before Android Auto runs. While Android Auto runs, it is null: then the music card shows, and "All apps" works.
  *
- * The strip for the bar at the left is empty, and a card whose step is not built yet does not show.
+ * The strip at the left is for the bar ([CarBar]), which is a part of its own. A card whose step is not built yet does not show.
  */
 @Composable
 internal fun HomePage(guide: CarScreen?, keys: MusicKeys, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier) {
@@ -116,7 +116,7 @@ private fun ClockCard(modifier: Modifier) {
 
 /** The time and the date, new with each minute and when the phone's clock or time zone changes. [dateParts] is a pattern skeleton. */
 @Composable
-private fun rememberCarClock(dateParts: String): CarClock {
+internal fun rememberCarClock(dateParts: String): CarClock {
     val context = LocalContext.current
     val phone = LocalConfiguration.current.locales[0]
     var clock by remember(dateParts, phone) { mutableStateOf(clockNow(context, phone, dateParts)) }

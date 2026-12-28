@@ -11,6 +11,12 @@
     <string name="menu_start_server" translatable="false">Start head unit server</string>
     <string name="menu_stop_server" translatable="false">Stop head unit server</string>
     <string name="car_all_apps">All apps</string>
+    <!-- For screen readers: the bar on the car screen shows only icons. -->
+    <string name="car_bar_home">Home</string>
+    <string name="car_bar_maps">Maps</string>
+    <string name="car_bar_music">Music</string>
+    <string name="car_bar_phone">Phone</string>
+    <string name="car_bar_voice">Voice</string>
     <!-- The next prayer on the car's Home page (#258). The numbers go in as text, so they stay Latin digits. -->
     <string name="prayer_fajr">Fajr</string>
     <string name="prayer_dhuhr">Dhuhr</string>
@@ -332,7 +338,9 @@
     <string name="dev_late_bluetooth">Repair music after a late Bluetooth connection</string>
     <string name="dev_group_picture">Picture tests</string>
     <string name="dev_new_car_screen">New car screen</string>
-    <string name="dev_new_car_screen_body">A Home page with a large clock and music buttons. While Android&#160;Auto runs, its exit icon opens this page. Starts with the next connection to the car.</string>
+    <string name="dev_new_car_screen_body">A Home page with a large clock and the music, and one bar beside Android&#160;Auto. Starts with the next connection to the car.</string>
+    <string name="dev_aa_own_bar">Show Android&#160;Auto’s own bar</string>
+    <string name="dev_aa_own_bar_body">For the new car screen. Hopscreen’s bar goes away, and Android&#160;Auto gets the whole screen. Android&#160;Auto reconnects.</string>
     <string name="dev_custom_size">Custom size</string>
     <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>
     <string name="dev_width">Width (px)</string>

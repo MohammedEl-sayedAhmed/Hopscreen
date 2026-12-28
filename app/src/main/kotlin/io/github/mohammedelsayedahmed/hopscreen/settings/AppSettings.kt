@@ -233,6 +233,14 @@ object AppSettings {
     /** The choices of the prayer times say something about the driver, so the settings log leaves them out. */
     val UNLOGGED_KEYS = setOf(KEY_PRAYER_METHOD, KEY_PRAYER_ASR)
 
+    /**
+     * "Show Android Auto's own bar" in Developer tools (#253). It counts only with [newCarScreen]: our bar and the smaller
+     * area of Android Auto are gone then. Off by default.
+     */
+    fun aaOwnBar(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_OWN_BAR, false)
+
+    const val KEY_AA_OWN_BAR = "aa_own_bar"
+
     /** "Test buttons over Android Auto" in Developer tools (#239). Off by default. */
     fun aaTestButtons(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_TEST_BUTTONS, false)
 
@@ -335,7 +343,7 @@ object AppSettings {
     val VIDEO_SETTING_KEYS = setOf(
         "car_orientation", "video_resolution_mode", "video_resolution_custom_width",
         "video_resolution_custom_height", "video_frame_rate", "video_dpi_auto", "video_dpi_manual",
-        KEY_UI_SIZE, "aa_auto_crop", "aa_fill_mode", "aa_picture_size", KEY_AA_TEST_BUTTONS,
+        KEY_UI_SIZE, "aa_auto_crop", "aa_fill_mode", "aa_picture_size", KEY_AA_TEST_BUTTONS, KEY_AA_OWN_BAR,
     )
 
     /**

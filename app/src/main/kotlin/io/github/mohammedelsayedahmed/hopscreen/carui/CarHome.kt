@@ -53,6 +53,5 @@ internal fun Home(
     units: CarUnits, guide: CarScreen?, keys: MusicKeys, onOpenAa: () -> Unit, onAllApps: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val night by NightMode.night.collectAsState()
-    // Nobody knows without a location. Night then: today's page is always dark, and a white page would dazzle at night.
-    CarUi(units, night = night ?: true) { HomePage(guide, keys, onOpenAa, onAllApps, modifier) }
+    CarUi(units, night) { HomePage(guide, keys, onOpenAa, onAllApps, modifier) }
 }

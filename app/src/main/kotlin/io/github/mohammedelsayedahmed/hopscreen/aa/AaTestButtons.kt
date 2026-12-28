@@ -22,14 +22,8 @@ internal enum class AaTestButton(val log: String, val keycode: Int, @param:Strin
      * Sends one press and one release of the key and returns the log line. [send] sends one key event and
      * returns true when it went out. It is null when no session that takes these keys runs.
      */
-    fun press(send: ((keycode: Int, down: Boolean) -> Boolean)?): String {
-        val result = when {
-            send == null -> "not sent, no Android Auto session that takes it"
-            send(keycode, true) && send(keycode, false) -> "down+up sent"
-            else -> "send failed"
-        }
-        return "test button $log: key $keycode $result"
-    }
+    fun press(send: ((keycode: Int, down: Boolean) -> Boolean)?): String =
+        "test button $log: key $keycode ${AaKeys.press(keycode, send).log}"
 }
 
 /**
