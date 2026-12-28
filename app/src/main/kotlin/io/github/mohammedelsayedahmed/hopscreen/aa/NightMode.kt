@@ -33,7 +33,8 @@ object NightMode {
         lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }
             ?.also { latest.value = it }
 
-    private fun lastLocation(context: Context): Location? {
+    /** The newest place that the phone already knows. It asks for no new one. The prayer times use it too. */
+    internal fun lastLocation(context: Context): Location? {
         if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return null
         }

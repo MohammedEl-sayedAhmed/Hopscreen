@@ -19,9 +19,14 @@ data class CarClock(val time: String, val date: String) {
          * the order of the date's parts, such as `EEEE, MMMM d`.
          */
         fun of(now: LocalDateTime, hour24: Boolean, locale: Locale, datePattern: String): CarClock {
-            val hour = if (hour24) twoDigits(now.hour) else ((now.hour + 11) % 12 + 1).toString()
             val date = DateTimeFormatter.ofPattern(datePattern, locale).withDecimalStyle(DecimalStyle.STANDARD).format(now)
-            return CarClock("$hour:${twoDigits(now.minute)}", date)
+            return CarClock(time(now.hour, now.minute, hour24), date)
+        }
+
+        /** A time of the day in the form of the clock, for a text beside it. */
+        fun time(hour: Int, minute: Int, hour24: Boolean): String {
+            val shown = if (hour24) twoDigits(hour) else ((hour + 11) % 12 + 1).toString()
+            return "$shown:${twoDigits(minute)}"
         }
 
         /** The language of the date. The app's texts are English on a phone that is not in Arabic, so the date is too. */
