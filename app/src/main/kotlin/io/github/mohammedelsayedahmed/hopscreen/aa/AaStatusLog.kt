@@ -16,7 +16,8 @@ package io.github.mohammedelsayedahmed.hopscreen.aa
  *   caller_thumbnail = 6.
  *
  * Only the state fields, the position and the app name are read. The song data (message 0x8003 on
- * channel 13) and the caller's number, name, number type and picture never reach a log line.
+ * channel 13) and the caller's number, name, number type and picture never reach a log line. The car
+ * screen gets them from [AaCarData], which has no log.
  *
  * Not thread-safe: call it from the session's receive thread only. [callInProgress] can be read from any thread.
  */
@@ -84,20 +85,21 @@ class AaStatusLog(
         /** `MediaPlaybackStatusMessageId.MEDIA_PLAYBACK_STATUS` on channel 13. */
         const val MSG_PLAYBACK_STATUS = 0x8001
 
-        /** `MediaPlaybackStatusMessageId.MEDIA_PLAYBACK_METADATA`: song, artist, album and art. Never decoded. */
+        /** `MediaPlaybackStatusMessageId.MEDIA_PLAYBACK_METADATA`: song, artist, album and art. Only [AaCarData] reads it. */
         const val MSG_PLAYBACK_METADATA = 0x8003
 
         /** `PhoneStatusMessageId.PHONE_STATUS` on channel 14. */
         const val MSG_PHONE_STATUS = 0x8001
 
         private const val UNREADABLE = "unreadable"
-        private const val CALL_INACTIVE = 3L
+        internal const val CALL_INACTIVE = 3L
         private const val MAX_APP_NAME = 40
 
         /** At most this many call states in one line; the rest as `+N more`. */
         internal const val MAX_CALLS_SHOWN = 8
 
-        private fun music(state: Long) = when (state) {
+        /** The playback state of the number [state] in a status. */
+        internal fun music(state: Long) = when (state) {
             1L -> Music.STOPPED
             2L -> Music.PLAYING
             else -> Music.PAUSED
@@ -121,7 +123,7 @@ class AaStatusLog(
          */
         internal fun callStates(body: ByteArray): List<Long>? = runCatching {
             val states = ArrayList<Long>()
-            walk(body, 0, body.size) { number, wireType, _, start, end ->
+            AaProtobuf.walk(body, 0, body.size) { number, wireType, _, start, end ->
                 if (number == 1 && wireType == AaProtobuf.WIRE_LENGTH) {
                     states += callState(body, start, end) ?: throw IllegalArgumentException("a call without a state")
                 }
@@ -133,47 +135,12 @@ class AaStatusLog(
         /** Field 1 of the call in [data] from [from] to [to], or null; stops reading once it is found. */
         private fun callState(data: ByteArray, from: Int, to: Int): Long? {
             var state: Long? = null
-            walk(data, from, to) { number, wireType, value, _, _ ->
+            AaProtobuf.walk(data, from, to) { number, wireType, value, _, _ ->
                 if (number == 1 && wireType == AaProtobuf.WIRE_VARINT) state = value
                 state == null
             }
             return state
         }
-
-        /**
-         * Visits each field of [data] from [from] to [to] without copying: the field number, the wire
-         * type, the value of a varint, and the range of a length-delimited value. [visit] returns false
-         * to stop. Throws on malformed input, as [AaProtobuf.parse] does.
-         */
-        private inline fun walk(data: ByteArray, from: Int, to: Int, visit: (Int, Int, Long, Int, Int) -> Boolean) {
-            var i = from
-            while (i < to) {
-                val (tag, afterTag) = varintBefore(data, i, to)
-                i = afterTag
-                val number = (tag ushr 3).toInt()
-                val wireType = (tag and 0x7).toInt()
-                var value = 0L
-                var start = i
-                when (wireType) {
-                    AaProtobuf.WIRE_VARINT -> varintBefore(data, i, to).let { (v, next) -> value = v; i = next }
-                    AaProtobuf.WIRE_LENGTH -> {
-                        val (length, next) = varintBefore(data, i, to)
-                        require(length in 0..(to - next).toLong()) { "length $length overruns the field at $next" }
-                        start = next
-                        i = next + length.toInt()
-                    }
-                    AaProtobuf.WIRE_FIXED64 -> i += 8
-                    AaProtobuf.WIRE_FIXED32 -> i += 4
-                    else -> throw IllegalArgumentException("unsupported wire type $wireType (field $number)")
-                }
-                require(i <= to) { "field $number overruns the message" }
-                if (!visit(number, wireType, value, start, i)) return
-            }
-        }
-
-        /** [AaProtobuf.readVarint] that must end before [to]. */
-        private fun varintBefore(data: ByteArray, offset: Int, to: Int): Pair<Long, Int> =
-            AaProtobuf.readVarint(data, offset).also { (_, next) -> require(next <= to) { "varint overruns the field at $offset" } }
 
         /**
          * The app name as one short line, at most [MAX_APP_NAME] characters. Drops control characters
