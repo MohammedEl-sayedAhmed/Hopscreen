@@ -87,12 +87,12 @@ class ProblemsTest(unittest.TestCase):
 
 
 class ScriptTest(unittest.TestCase):
-    """The parts of the script that end before it talks to a device. The made-up adb never answers."""
+    """The script with a made-up adb. Without another one, the adb never answers."""
 
-    def run_script(self, *arguments, **env):
+    def run_script(self, *arguments, adb_script="exit 1", **env):
         with tempfile.TemporaryDirectory() as folder:
             adb = Path(folder) / "adb"
-            adb.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            adb.write_text(f"#!/bin/sh\n{adb_script}\n", encoding="utf-8")
             adb.chmod(0o755)
             env = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}", **env}
             command = ["bash", str(SCRIPTS / "car_screen_checks.sh"), f"{folder}/out", *arguments]
@@ -114,6 +114,12 @@ class ScriptTest(unittest.TestCase):
         result = self.run_script(BOOT_SECONDS="0")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("the emulator did not start", result.stdout)
+
+    def test_a_program_that_hangs_is_stopped(self):
+        adb = 'case "$*" in *boot_completed) echo 1;; *loadavg) echo 0.5;; *instrument*) exec sleep 20;; esac'
+        result = self.run_script(adb_script=adb, RUN_SECONDS="1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAIL the program was stopped after 1 s", result.stdout)
 
 
 if __name__ == "__main__":
