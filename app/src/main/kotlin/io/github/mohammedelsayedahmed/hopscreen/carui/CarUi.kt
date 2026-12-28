@@ -153,6 +153,9 @@ internal object CarType {
     /** Large digits, such as the clock. Always Latin, so they are the same in Arabic. */
     fun digits(size: Float) = style(size, FontWeight.Medium, 1f, -0.035f)
 
+    /** The time in the bar. */
+    fun barTime(size: Float) = style(size, FontWeight.SemiBold, 1f)
+
     private fun style(size: Float, weight: FontWeight, line: Float, spacing: Float = 0f) = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontSize = size.sp,

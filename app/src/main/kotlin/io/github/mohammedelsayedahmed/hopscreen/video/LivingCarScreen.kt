@@ -9,18 +9,23 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
+import io.github.mohammedelsayedahmed.hopscreen.carui.BarButton
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarBar
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarHome
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.HomeDoor
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
 import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 
 /**
  * What [CarDisplay] shows while the switch "New car screen" is on (#241, AgDR-0028): one [CarWindow] that stays for the
  * whole car link. A page change only adds, shows or hides something in it, so Android Auto's video keeps its surface.
  * All work happens on the main thread. [onStale] asks the owner to call [show] again.
  *
- * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden.
+ * Home (#250) takes the place of today's page where it has a layout. While Android Auto runs, it waits hidden. The bar
+ * (#253) stands above both, unless the driver wants Android Auto's own bar.
  */
 internal class LivingCarScreen(
     private val context: Context,
@@ -55,7 +60,13 @@ internal class LivingCarScreen(
     private var units = CarUnits(0, 0)
 
     private val home = CarHome(context, onOpenAa, onAllApps = ::closeHome, onDrawn = ::homeDrawn)
-    private val door = HomeDoor { logger.log("new car screen: $it") }
+    private val bar = CarBar(::press)
+    private val door = HomeDoor(
+        openPage = { AaSessionProbe.openPage(context, it) },
+        // The end of the wheel's path (#141).
+        askAssistant = { AaSessionProbe.requestAssistant(context, "car bar") },
+        log = { logger.log("new car screen: $it") },
+    )
 
     /** The view that already drew the look that Home has over Android Auto. */
     private var drawnHome: View? = null
@@ -100,13 +111,18 @@ internal class LivingCarScreen(
             // The first parts, so that every other one stands above them. Home covers the frame.
             viewOf(frame, window).visibility = if (session?.area != null) View.VISIBLE else View.GONE
             placeHome(window)
+            bar.units = units
+            val ownBar = if (session != null) session.area == null else AppSettings.aaOwnBar(context)
+            viewOf(bar.part, window).visibility = if (ownBar) View.GONE else View.VISIBLE
         } else {
             door.noLayout()
         }
         for ((part, visible) in parts) viewOf(part, window).visibility = if (visible) View.VISIBLE else View.GONE
         if (mode == CarDisplay.Mode.AA) {
             val video = video ?: return
-            if (window.videoView?.video !== video) window.videoView = AaVideoView(viewContext(window), video, logger)
+            if (window.videoView?.video !== video) {
+                window.videoView = AaVideoView(viewContext(window), video, logger).apply { onPicture = { pictureShows(video) } }
+            }
             removePage(window)
         } else {
             if (hasHome) removePage(window) else showPage(window, screen)
@@ -119,7 +135,9 @@ internal class LivingCarScreen(
         page = null
     }
 
+    /** Home and the bar as the door says. */
     private fun placeHome(window: CarWindow) {
+        bar.look = door.bar
         val view = viewOf(home.part, window)
         val open = door.open
         // Android Auto comes to the front. Home still draws once, see-through, because the first drawing is slow and the
@@ -133,6 +151,17 @@ internal class LivingCarScreen(
         drawnHome = view
         // Not during the drawing that runs now.
         view.post { window?.let(::placeHome) }
+    }
+
+    private fun pictureShows(video: AaVideo) {
+        door.pictureShows(video)
+        bar.look = door.bar
+    }
+
+    /** A tap on our bar. */
+    private fun press(button: BarButton) {
+        door.press(button)
+        window?.takeIf { hasHome }?.let(::placeHome)
     }
 
     /** The driver tapped Android Auto's exit icon. The video keeps its surface and goes on below Home. */

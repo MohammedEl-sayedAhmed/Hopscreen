@@ -81,7 +81,7 @@ internal fun MusicCard(modifier: Modifier, keys: MusicKeys) {
 
 /** True while the view of this page shows. A part of the car layer that hides is GONE, and Android then lays out again. */
 @Composable
-private fun rememberShown(): State<Boolean> {
+internal fun rememberShown(): State<Boolean> {
     val view = LocalView.current
     val shown = remember(view) { mutableStateOf(view.isShown) }
     DisposableEffect(view) {
