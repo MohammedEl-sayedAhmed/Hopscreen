@@ -1,6 +1,6 @@
 # Hopscreen statistics
 
-Updated on 2026-12-30 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-11-28.
+Updated on 2026-12-31 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-11-28.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,9 +9,9 @@ Updated on 2026-12-30 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 189 |
-| Clones since 2026-11-28 | 5,723 (1,160 unique per day, added up) |
-| Page views since 2026-11-28 | 588 (129 unique per day, added up) |
+| Downloads of the app, all releases | 191 |
+| Clones since 2026-11-28 | 5,780 (1,179 unique per day, added up) |
+| Page views since 2026-11-28 | 592 (132 unique per day, added up) |
 | Stars, forks, watchers | 1, 1, 0 |
 
 ## Downloads by release
@@ -34,7 +34,7 @@ Updated on 2026-12-30 by the Repository stats workflow on main (`.github/workflo
 | v1.1.1-preview.12 | SHA256SUMS.txt | 2 |
 | v1.1.1-preview.6 | Hopscreen-1.1.1-preview.6.apk | 1 |
 | v1.1.1-preview.6 | SHA256SUMS.txt | 1 |
-| v1.1.0 | Hopscreen-1.1.0.apk | 78 |
+| v1.1.0 | Hopscreen-1.1.0.apk | 80 |
 | v1.1.0 | SHA256SUMS.txt | 4 |
 | v1.0.2 | Hopscreen-1.0.2.apk | 9 |
 | v1.0.2 | SHA256SUMS.txt | 2 |
@@ -48,6 +48,7 @@ Updated on 2026-12-30 by the Repository stats workflow on main (`.github/workflo
 
 | Day | Clones | Unique cloners | Views | Unique visitors |
 |---|---|---|---|---|
+| 2026-12-30 | 57 | 19 | 4 | 3 |
 | 2026-12-29 | 89 | 43 | 2 | 2 |
 | 2026-12-28 | 710 | 69 | 18 | 13 |
 | 2026-12-27 | 32 | 16 | 6 | 2 |
@@ -77,14 +78,13 @@ Updated on 2026-12-30 by the Repository stats workflow on main (`.github/workflo
 | 2026-12-03 | 0 | 0 | 0 | 0 |
 | 2026-12-02 | 0 | 0 | 0 | 0 |
 | 2026-12-01 | 0 | 0 | 0 | 0 |
-| 2026-11-30 | 0 | 0 | 0 | 0 |
 
-## Where visitors came from (the 14 days to 2026-12-30)
+## Where visitors came from (the 14 days to 2026-12-31)
 
 | Site | Views | Unique visitors |
 |---|---|---|
-| github.com | 18 | 10 |
-| mohammedel-sayedahmed.github.io | 6 | 6 |
+| github.com | 19 | 11 |
+| mohammedel-sayedahmed.github.io | 5 | 5 |
 
 ## Reading the numbers
 
