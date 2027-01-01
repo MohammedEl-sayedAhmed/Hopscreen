@@ -107,9 +107,10 @@ class BluetoothWaitTest {
 
     @Test
     fun `it does not wait when the switch is off, and it still learns that the phone has the outputs`() {
+        assertFalse(Link(switchOn = false).waits)
+        assertEquals(listOf("late bluetooth: the first message does not wait: the switch is off"), lines)
         memory.hadOutputs = false
         val link = Link(switchOn = false)
-        assertFalse(link.waits)
         link.outputsUp(5_000)
         assertEquals(emptyList<Long>(), link.sentAt)
 
