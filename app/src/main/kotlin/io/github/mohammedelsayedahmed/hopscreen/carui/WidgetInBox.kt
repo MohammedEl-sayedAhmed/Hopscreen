@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -45,29 +46,29 @@ internal fun WidgetInBox(
         if (!shows) delay(HomeWidget.SILENT_AFTER_MS)
         HomeWidget.showed(context, widget.id, shows)
     }
-    Box(
-        modifier.size(box.width.dp, box.height.dp).alpha(if (shows) 1f else 0f).clip(RoundedCornerShape(WIDGET_CORNER.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // A new view for a new size and for the other look: the widget's app draws for the size and the look that it hears.
-        key(widget.id, box, colors.night) {
-            AndroidView(
-                factory = { window ->
-                    val look = window.createConfigurationContext(Configuration().apply {
-                        uiMode = if (colors.night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-                    })
-                    val view = HomeWidget.view(look, widget) ?: return@AndroidView View(window)
-                    val (widthDp, heightDp) = box.widgetDp(unitsPerDp)
-                    HomeWidget.tellSize(look, widget.id, widthDp, heightDp)
-                    view.onShows = { tell(it) }
-                    tell(view.shows)
-                    view
-                },
-                modifier = Modifier.size(box.widgetWidth.dp, box.widgetHeight.dp),
-                onRelease = { (it as? WidgetView)?.onShows = null },
-            )
+    Box(modifier.size(box.width.dp, box.height.dp).alpha(if (shows) 1f else 0f), contentAlignment = Alignment.Center) {
+        // The round corners and the dark layer belong to the widget: it can be smaller than its box.
+        Box(Modifier.size(box.widgetWidth.dp, box.widgetHeight.dp).clip(RoundedCornerShape(WIDGET_CORNER.dp))) {
+            // A new view for a new size and for the other look: the widget's app draws for the size and the look that it hears.
+            key(widget.id, box, colors.night) {
+                AndroidView(
+                    factory = { window ->
+                        val look = window.createConfigurationContext(Configuration().apply {
+                            uiMode = if (colors.night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                        })
+                        val view = HomeWidget.view(look, widget) ?: return@AndroidView View(window)
+                        val (widthDp, heightDp) = box.widgetDp(unitsPerDp)
+                        HomeWidget.tellSize(look, widget.id, widthDp, heightDp)
+                        view.onShows = { tell(it) }
+                        tell(view.shows)
+                        view
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    onRelease = { (it as? WidgetView)?.onShows = null },
+                )
+            }
+            Box(Modifier.fillMaxSize().background(colors.widgetLayer))
         }
-        Box(Modifier.matchParentSize().background(colors.widgetLayer))
     }
 }
 
