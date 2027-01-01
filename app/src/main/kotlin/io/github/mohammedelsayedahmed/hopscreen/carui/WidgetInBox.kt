@@ -38,7 +38,9 @@ internal fun WidgetInBox(
     val colors = CarUi.colors
     val tell by rememberUpdatedState(onShows)
     // Home listens while its window lives, also while Android Auto covers it: the widget is then up to date when Home opens.
-    DisposableEffect(widget.id) {
+    // One listener for the life of the box, not for one widget: Compose makes the view of a new widget before it ends the old
+    // effect, and the end of the last listener makes the host forget every view. The new widget would then stand still.
+    DisposableEffect(Unit) {
         HomeWidget.listen(context)
         onDispose { HomeWidget.stopListening() }
     }

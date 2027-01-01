@@ -188,6 +188,7 @@ internal object HomeWidget {
         if (listeners++ == 0) runCatching { host(context).startListening() }
     }
 
+    /** No view may be in use when the last listener ends: the host forgets all of them, and they get no more drawings. */
     fun stopListening() {
         if (listeners == 0 || --listeners > 0) return
         host?.let {
