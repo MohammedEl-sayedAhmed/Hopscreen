@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ private class Choice(val log: String, val label: String)
 @Composable
 internal fun SettingsPage() {
     val context = LocalContext.current
+    val opened = remember { SystemClock.uptimeMillis() }
     settingsTick().intValue // redraw when a setting changes, also on the phone
     // The clock card of Home does this too, but it is gone now.
     FollowDayAndNight(rememberCarClock("d").time)
@@ -55,7 +57,7 @@ internal fun SettingsPage() {
                 val sizes = UiSize.entries
                 val sizeNames = listOf(R.string.adv_ui_size_small, R.string.adv_ui_size_medium, R.string.adv_ui_size_large)
                 SettingRow(
-                    stringResource(R.string.car_size), stringResource(R.string.car_size_body), "car.settings.size",
+                    stringResource(R.string.car_size), stringResource(R.string.car_size_body), "car.settings.size", opened,
                     sizes.mapIndexed { i, size -> Choice(size.stored, stringResource(sizeNames[i])) },
                     // A number that was typed on the phone is none of the three.
                     selected = AppSettings.sizeChoice(context).size?.ordinal,
@@ -63,7 +65,7 @@ internal fun SettingsPage() {
                 val looks = CarLook.entries
                 val lookNames = listOf(R.string.adv_auto, R.string.car_look_day, R.string.car_look_night)
                 SettingRow(
-                    stringResource(R.string.car_look), stringResource(R.string.car_look_body), "car.settings.look",
+                    stringResource(R.string.car_look), stringResource(R.string.car_look_body), "car.settings.look", opened,
                     looks.mapIndexed { i, look -> Choice(look.stored, stringResource(lookNames[i])) },
                     selected = AppSettings.carLook(context).ordinal,
                 ) { NightMode.choose(context, looks[it]) }
@@ -77,9 +79,14 @@ internal fun SettingsPage() {
     }
 }
 
-/** A row with its choices. For a screen reader, the row is the group of its radio buttons. */
+/**
+ * A row with its choices. For a screen reader, the row is the group of its radio buttons. Just after the page [opened],
+ * a choice does nothing: "Night" lies partly where the Settings card was, so a double tap on the card could reach it.
+ */
 @Composable
-private fun SettingRow(title: String, body: String, log: String, choices: List<Choice>, selected: Int?, onSelect: (Int) -> Unit) {
+private fun SettingRow(
+    title: String, body: String, log: String, opened: Long, choices: List<Choice>, selected: Int?, onSelect: (Int) -> Unit,
+) {
     val colors = CarUi.colors
     Row(
         Modifier.fillMaxWidth().height(340.dp).selectableGroup().padding(start = ROW_START.dp, end = ROW_END.dp),
@@ -93,8 +100,9 @@ private fun SettingRow(title: String, body: String, log: String, choices: List<C
         Row(Modifier.clip(RoundedCornerShape(36.dp)).background(colors.raised).padding(8.dp)) {
             choices.forEachIndexed { i, choice ->
                 ChoiceButton(choice.label, i == selected) {
-                    ActivityLog.tap("$log.${choice.log}")
-                    onSelect(i)
+                    val tooEarly = SystemClock.uptimeMillis() - opened < NO_CHOICE_MS
+                    ActivityLog.tap("$log.${choice.log}", if (tooEarly) "too early, does nothing" else "")
+                    if (!tooEarly) onSelect(i)
                 }
             }
         }
@@ -122,3 +130,6 @@ private fun ChoiceButton(label: String, on: Boolean, onTap: () -> Unit) {
 /** The space beside the texts and beside the choices. */
 private const val ROW_START = 56
 private const val ROW_END = 48
+
+/** Longer than the time between the two taps of a double tap. */
+private const val NO_CHOICE_MS = 500L
