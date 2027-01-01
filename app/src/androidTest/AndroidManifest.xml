@@ -4,4 +4,54 @@
     <instrumentation
         android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.CarScreenChecks"
         android:targetPackage="io.github.mohammedelsayedahmed.hopscreen" />
+
+    <!-- Made-up widgets for the section "widget" (#262). The check program is an app of its own for Android, so the
+         app under test sees them as the widgets of another app. The name of this app has no word for weather: each
+         widget decides by its own names in which list of the phone page it stands. -->
+    <application android:label="Made-up apps">
+        <receiver
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpWeatherWidget"
+            android:exported="true"
+            android:label="Made-up Weather">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/made_up_weather" />
+        </receiver>
+        <receiver
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpFlatWidget"
+            android:exported="true"
+            android:label="Made-up Forecast">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/made_up_flat" />
+        </receiver>
+        <receiver
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpSmallWidget"
+            android:exported="true"
+            android:label="Made-up Weather, small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/made_up_small" />
+        </receiver>
+        <receiver
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpQuietWidget"
+            android:exported="true"
+            android:label="Made-up Clock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/made_up_quiet" />
+        </receiver>
+    </application>
 </manifest>

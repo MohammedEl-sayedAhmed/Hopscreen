@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same numbers as MARK_DAY in MadeUpWeatherWidget, and as MARK_NIGHT in values-night. -->
+    <color name="made_up_mark">#FF00A040</color>
+</resources>

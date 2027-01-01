@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android refuses a text field in a widget, so it cannot build this drawing. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFF00FF">
+
+    <EditText
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>

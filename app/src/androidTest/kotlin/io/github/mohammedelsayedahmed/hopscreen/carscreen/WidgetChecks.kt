@@ -1,0 +1,460 @@
+package io.github.mohammedelsayedahmed.hopscreen.carscreen
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.toArgb
+import io.github.mohammedelsayedahmed.hopscreen.MainActivity
+import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.carui.BarButton
+import io.github.mohammedelsayedahmed.hopscreen.carui.CarColors
+import io.github.mohammedelsayedahmed.hopscreen.carui.GeoPlace
+import io.github.mohammedelsayedahmed.hopscreen.carui.HomeWidget
+import io.github.mohammedelsayedahmed.hopscreen.carui.PrayerPlace
+import io.github.mohammedelsayedahmed.hopscreen.carui.WeatherWidgets
+import io.github.mohammedelsayedahmed.hopscreen.carui.WidgetBox
+import io.github.mohammedelsayedahmed.hopscreen.carui.WidgetOffer
+import io.github.mohammedelsayedahmed.hopscreen.carui.WidgetState
+import io.github.mohammedelsayedahmed.hopscreen.carui.WidgetView
+import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
+import io.github.mohammedelsayedahmed.hopscreen.ui.CarHomeScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.CarWidgetScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
+import io.github.mohammedelsayedahmed.hopscreen.video.CarDisplay
+import kotlin.math.roundToInt
+
+/**
+ * The phone's widget on Home (#262): the box in each look, what the car shows when a widget does not work, that no tap
+ * reaches the widget, that nothing of its drawing gets into a log, and the page on the phone with Android's own question.
+ *
+ * The widgets are made up and live in the check program (MadeUpWeatherWidget.java), which Android sees as another app.
+ */
+internal val widgetChecks = Section("widget") {
+    val start = SystemClock.uptimeMillis()
+    prepare()
+    lists()
+    firstDrawing()
+    boxPictures()
+    neverStretched()
+    quietWidget()
+    goneWidget()
+    nothingInALog()
+    phonePage()
+    forget()
+    PrayerPlace.shared.forget()
+    say("INFO the section took ${(SystemClock.uptimeMillis() - start) / 1000} s")
+}
+
+private val WEATHER = MadeUpWeatherWidget::class.java
+private val FLAT = MadeUpFlatWidget::class.java
+private val SMALL = MadeUpSmallWidget::class.java
+private val QUIET = MadeUpQuietWidget::class.java
+
+/** The check program, as Android names it. */
+private val Bench.testApp: String get() = program.context.packageName
+
+private fun Bench.prepare() {
+    // The bench removes these after the section, also after an error.
+    for (key in listOf(HomeWidget.KEY, HomeWidget.KEY_ID, HomeWidget.KEY_SILENT)) setting(key, null)
+    setting(AppSettings.KEY_CAR_HOME_PRAYER, true)
+    // A made-up place, so that the prayer stands under the box. The phone has no location here, and the app keeps this one.
+    PrayerPlace.shared.read(on = { true }) { GeoPlace(10.0, 1.0) }
+    // Android's own question comes once, on the phone page. The checks of the car answer it here.
+    phone.shell("appwidget grantbind --package ${app.packageName} --user 0")
+}
+
+/** Sends a look to a made-up widget. A message from the shell also reaches an app that Android keeps stopped. */
+private fun Bench.draw(widget: Class<*>, look: String) {
+    phone.shell(
+        "am broadcast --include-stopped-packages -n $testApp/${widget.name} -a ${MadeUpWeatherWidget.DRAW} --es ${MadeUpWeatherWidget.LOOK} $look",
+    )
+}
+
+/** Makes [widget] the widget of Home, as the phone page does after Android's question. Gives its number. */
+private fun Bench.choose(widget: Class<*>): Int {
+    val provider = ComponentName(testApp, widget.name)
+    var id: Int? = null
+    program.runOnMainSync {
+        val new = HomeWidget.newId(app) ?: return@runOnMainSync
+        if (HomeWidget.bind(app, new, provider)) {
+            HomeWidget.choose(app, new, provider)
+            id = new
+        } else {
+            HomeWidget.drop(app, new)
+        }
+    }
+    return checkNotNull(id) { "Android did not give ${widget.simpleName} to the app" }
+}
+
+private fun Bench.forget() = program.runOnMainSync { HomeWidget.forget(app) }
+
+/** The size that the widget's app heard, in dp. */
+private fun Bench.toldSize(): Pair<Int, Int>? {
+    val id = HomeWidget.hosted(app)?.id ?: return null
+    val options = AppWidgetManager.getInstance(app).getAppWidgetOptions(id)
+    return options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) to options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+}
+
+/** Where the box of the chosen widget stands on a car screen, in units, and the colours of some of its points. */
+private class BoxOnCar(private val rig: CarRig, val box: WidgetBox, val dp: Pair<Int, Int>) {
+    private val clock = rig.home.clock
+    private val rtl = rig.window!!.layer.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    private val x = if (rtl) clock.x + EDGE else clock.right - EDGE - box.width
+    private val y = clock.y + EDGE
+    private val widgetX = x + (box.width - box.widgetWidth) / 2
+    private val widgetY = y + (box.height - box.widgetHeight) / 2
+    val middleX = x + box.width / 2
+    val middleY = y + box.height / 2
+
+    /** The ground of the made-up widget, above its text and beside its mark. With no box, the card shows here. */
+    fun ground() = rig.colourAt(widgetX + box.widgetWidth * 0.75f, widgetY + 3)
+
+    /** The small bar at the top of the made-up widget. */
+    fun mark() = rig.colourAt(widgetX + box.widgetWidth / 2, widgetY + 3)
+
+    /** In the box, beside a widget that is smaller than its box. */
+    fun beside() = rig.colourAt(x + 8, middleY)
+
+    private companion object {
+        const val EDGE = 20
+    }
+}
+
+private fun Bench.boxOn(rig: CarRig): BoxOnCar {
+    val hosted = checkNotNull(HomeWidget.hosted(app)) { "no widget is chosen" }
+    // The app reads this from the window. The checks count it from the size of the screen.
+    val unitsPerDp = CarDisplay.densityDpi(rig.car.width, rig.car.height) / 160f / rig.units.scale
+    val box = WidgetBox.of(rig.units, hosted.shape, unitsPerDp)
+    return BoxOnCar(rig, box, box.widgetDp(unitsPerDp))
+}
+
+/** The colour below the dark layer that the night puts over a widget. */
+private fun dimmed(colour: Int, night: Boolean): Int {
+    if (!night) return colour
+    fun part(value: Int) = (value * 0.7f).roundToInt()
+    return Color.rgb(part(Color.red(colour)), part(Color.green(colour)), part(Color.blue(colour)))
+}
+
+private fun card(night: Boolean) = CarColors.of(night).card.toArgb()
+
+/** A car screen with Home open over a still Android Auto, at the start of a minute. */
+private fun Bench.homeOn(width: Int, height: Int, night: Boolean): BarRig {
+    val screen = BarRig(this, width, height)
+    nightLook(night)
+    phone.setClock()
+    screen.startVideo()
+    screen.openHome()
+    return screen
+}
+
+private fun Bench.lists() {
+    val offers = HomeWidget.offers(app).map { it.offer }
+    val lists = WeatherWidgets.sort(offers, app.packageName)
+    fun ours(list: List<WidgetOffer>) = list.filter { it.packageName == testApp }.map { it.widget }
+    check(
+        "a word in one of its names puts a widget into the list of weather widgets",
+        ours(lists.weather) == listOf("Made-up Forecast", "Made-up Weather", "Made-up Weather, small"), ours(lists.weather),
+    )
+    check("a widget without such a word is among the other widgets", ours(lists.others) == listOf("Made-up Clock"), ours(lists.others))
+    say("INFO this Android offers ${offers.size} widgets, and the app takes ${lists.weather.size} of them for weather widgets")
+}
+
+/** One car screen with the light widget: its first drawing, its size, a tap, a new drawing behind Android Auto, a broken drawing. */
+private fun Bench.firstDrawing() {
+    val user = phone.shell("dumpsys package $testApp").lineSequence().firstOrNull { it.trim().startsWith("User 0:") }.orEmpty()
+    val stopped = "stopped=true" in user
+    choose(WEATHER)
+    val screen = homeOn(1760, 720, night = false)
+    val rig = screen.rig
+    val place = boxOn(rig)
+    if (stopped) {
+        // Android sends nothing to an app that the user never opened, so this widget cannot draw yet.
+        SystemClock.sleep(3000)
+        check("the widget of an app that was never opened shows no box", near(place.ground(), card(false)))
+    } else {
+        say("INFO Android did not keep the made-up app stopped, so the widget of a stopped app is not checked")
+    }
+    draw(WEATHER, MadeUpWeatherWidget.SUN)
+    val drew = waitUntil(20_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) }
+    pictures.save("widget-en-day-high", rig.car.still())
+    check("the box shows what the widget's app draws", drew != null, "after $drew ms")
+    check("by day, the widget gets the colours of the day", near(place.mark(), MadeUpWeatherWidget.MARK_DAY), "%08x".format(place.mark()))
+    check("its app hears the size of its place: 312 x 156 dp on this screen", toldSize() == place.dp && place.dp == (312 to 156), "${toldSize()}")
+
+    rig.touches.clear()
+    rig.tapUnits(place.middleX, place.middleY)
+    SystemClock.sleep(1500)
+    check("a tap on the box changes nothing", near(place.ground(), MadeUpWeatherWidget.LIGHT) && rig.homeShows() && rig.touches.isEmpty(), rig.touches)
+    // The same click inside the view turns the made-up widget red. So the tap before did not get that far.
+    rig.onMain { (find(rig.window!!.layer) { it is WidgetView } as? ViewGroup)?.getChildAt(0)?.performClick() }
+    val clicked = waitUntil(10_000) { near(place.ground(), MadeUpWeatherWidget.CLICKED) }
+    check("the made-up widget does answer a click that reaches it", clicked != null)
+    draw(WEATHER, MadeUpWeatherWidget.SUN)
+    waitUntil(10_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) }
+
+    screen.tap(BarButton.MAPS)
+    checkNotNull(waitUntil(5000) { !rig.door.open && !rig.homeShows() }) { "Android Auto did not come back" }
+    // Back to the start of the minute: the clock of the bar must not give a picture of its own meanwhile.
+    phone.setClock()
+    rig.car.still()
+    val before = rig.car.pictures
+    draw(WEATHER, MadeUpWeatherWidget.RAIN)
+    SystemClock.sleep(2500)
+    check(
+        "a new drawing of the widget gives the car no picture while Android Auto is in front, and the video keeps its surface",
+        rig.car.pictures == before && screen.surfaces == 1 && screen.lostSurfaces == 0, "${rig.car.pictures - before} pictures",
+    )
+    screen.openHome()
+    val fresh = waitUntil(10_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT_RAIN) }
+    check("Home has the new drawing when it opens again", fresh != null, "after $fresh ms")
+
+    draw(WEATHER, MadeUpWeatherWidget.BROKEN)
+    val hidden = waitUntil(10_000) { near(place.ground(), card(false)) }
+    pictures.save("widget-broken-drawing", rig.car.still())
+    check("a drawing that Android cannot build shows no box and no error text", hidden != null)
+    draw(WEATHER, MadeUpWeatherWidget.SUN)
+    check("the next good drawing shows again", waitUntil(10_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) } != null)
+    rig.end()
+}
+
+/** The picture of one look, and what a picture cannot say to a program: the layer of the night, the night of the widget, its size. */
+private fun Bench.boxPicture(look: Look, name: String, ground: Int) {
+    val screen = homeOn(look.width, look.height, look.night)
+    val rig = screen.rig
+    val place = boxOn(rig)
+    val shows = waitUntil(15_000) { near(place.ground(), dimmed(ground, look.night)) }
+    pictures.save("widget-${look.name}-$name", rig.car.still())
+    val mark = if (look.night) MadeUpWeatherWidget.MARK_NIGHT else MadeUpWeatherWidget.MARK_DAY
+    check(
+        "$look, $name: the widget shows, with the dark layer and its own night colours only by night",
+        shows != null && near(place.mark(), dimmed(mark, look.night)), "ground %08x, mark %08x".format(place.ground(), place.mark()),
+    )
+    check("$look, $name: its app hears ${place.dp.first} x ${place.dp.second} dp", toldSize() == place.dp, "${toldSize()}")
+    rig.end()
+}
+
+private fun Bench.boxPictures() {
+    // The first one is the picture of firstDrawing().
+    for ((width, height) in SCREENS.drop(1)) boxPicture(Look(width, height, ENGLISH, night = false), "high", MadeUpWeatherWidget.LIGHT)
+    for ((width, height) in listOf(1760 to 720, 1024 to 600)) boxPicture(Look(width, height, ENGLISH, night = true), "high", MadeUpWeatherWidget.LIGHT)
+    choose(FLAT)
+    for ((width, height) in listOf(1760 to 720, 1024 to 600, 800 to 480)) boxPicture(Look(width, height, ENGLISH, night = false), "flat", MadeUpWeatherWidget.DARK)
+    boxPicture(Look(1760, 720, ENGLISH, night = true), "flat", MadeUpWeatherWidget.DARK)
+    phone.setLanguage(ARABIC)
+    boxPicture(Look(1760, 720, ARABIC, night = false), "flat", MadeUpWeatherWidget.DARK)
+    choose(WEATHER)
+    boxPicture(Look(1760, 720, ARABIC, night = false), "high", MadeUpWeatherWidget.LIGHT)
+    boxPicture(Look(1760, 720, ARABIC, night = true), "high", MadeUpWeatherWidget.LIGHT)
+    phone.setLanguage(ENGLISH)
+}
+
+/** By night, so that the picture also shows where the dark layer ends. */
+private fun Bench.neverStretched() {
+    choose(SMALL)
+    val screen = homeOn(1760, 720, night = true)
+    val place = boxOn(screen.rig)
+    val shows = waitUntil(15_000) { near(place.ground(), dimmed(MadeUpWeatherWidget.LIGHT, night = true)) }
+    pictures.save("widget-smaller-than-its-box", screen.rig.car.still())
+    check(
+        "a widget that names a largest size is not stretched, and the card shows around it",
+        shows != null && place.box.widgetWidth < place.box.width && near(place.beside(), card(true)), "beside it %08x".format(place.beside()),
+    )
+    check("its app hears its own largest size, 190 x 95 dp", toldSize() == (190 to 95), "${toldSize()}")
+    screen.rig.end()
+}
+
+/** A widget that never draws, and Home without a widget: both must be the Home from before this step. */
+private fun Bench.quietWidget() {
+    choose(QUIET)
+    var screen = homeOn(1760, 720, night = false)
+    val place = boxOn(screen.rig)
+    SystemClock.sleep(2000)
+    val quiet = screen.rig.car.still()
+    check("a widget that draws nothing shows no box and no waiting picture", near(place.ground(), card(false)), "%08x".format(place.ground()))
+    val silent = waitUntil(25_000) { HomeWidget.state(app) == WidgetState.SILENT }
+    check("after some seconds, the phone knows that this widget shows nothing", silent != null, "after $silent ms more")
+    screen.rig.end()
+
+    forget()
+    screen = homeOn(1760, 720, night = false)
+    val none = screen.rig.car.still()
+    pictures.save("widget-none", none)
+    val different = differentPixels(quiet, none)
+    if (different != 0) pictures.save("widget-draws-nothing", quiet)
+    check("Home with such a widget is the same picture as Home without a widget", different == 0, "$different pixels differ")
+    screen.rig.end()
+}
+
+/**
+ * Android no longer has the widget for the app, as after its app was removed. The checks cannot remove an app, so they
+ * delete the widget on Android's side, behind the back of the app.
+ */
+private fun Bench.goneWidget() {
+    val id = choose(WEATHER)
+    val screen = homeOn(1760, 720, night = false)
+    val rig = screen.rig
+    val place = boxOn(rig)
+    checkNotNull(waitUntil(15_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) }) { "the widget does not show" }
+    rig.onMain { AppWidgetHost(app, HomeWidget.HOST_ID).deleteAppWidgetId(id) }
+    check("the phone knows that the widget is gone", HomeWidget.state(app) == WidgetState.GONE, HomeWidget.state(app))
+    phone.setClock(Phone.FULL_MINUTE + 55_000)
+    val away = waitUntil(40_000) { near(place.ground(), card(false)) }
+    pictures.save("widget-gone", rig.car.still())
+    check("the box goes away with the next minute", away != null, "after $away ms")
+    rig.end()
+    forget()
+}
+
+private fun Bench.nothingInALog() {
+    val secrets = listOf(Secret("the first town", MadeUpWeatherWidget.TOWN), Secret("the second town", MadeUpWeatherWidget.OTHER_TOWN))
+    // The name of the chosen widget is not private: the settings part of the app's log has it.
+    staysPrivate("what the widget shows", secrets, written = WEATHER.simpleName)
+}
+
+/** A page of the phone app in front, with the content that a check gives it. */
+private class PhonePage(private val bench: Bench) {
+    private val automation = bench.program.uiAutomation
+    private var page: ComponentActivity? = null
+    private var shown = 0
+
+    fun open() {
+        bench.phone.shell("svc power stayon true")
+        bench.phone.shell("input keyevent KEYCODE_WAKEUP")
+        bench.phone.shell("wm dismiss-keyguard")
+        // For the button of Android's question, which has no text that is the same on every Android.
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        page = bench.program.startActivitySync(Intent(bench.app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
+    }
+
+    /** A new number makes a new page each time: an open page reads the state of the widget only after a change of a setting. */
+    fun show(content: @Composable () -> Unit) {
+        val number = ++shown
+        bench.program.runOnMainSync { page!!.setContent { HopscreenTheme { key(number) { content() } } } }
+        settle()
+    }
+
+    fun settle() {
+        bench.program.waitForIdleSync()
+        SystemClock.sleep(800)
+    }
+
+    fun picture(name: String) {
+        settle()
+        automation.takeScreenshot()?.let { bench.pictures.save(name, it.copy(Bitmap.Config.ARGB_8888, false)) }
+    }
+
+    private fun all(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
+        yield(node)
+        for (i in 0 until node.childCount) node.getChild(i)?.let { yieldAll(all(it)) }
+    }
+
+    /** Every text of the window in front, with the name of its app first. */
+    fun texts(): List<String> {
+        val root = automation.rootInActiveWindow ?: return listOf("no window")
+        return listOf("${root.packageName}") + all(root).mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }.toList()
+    }
+
+    fun has(text: String) = texts().drop(1).any { text in it }
+
+    /** Clicks the row or the button with [text]. */
+    fun click(text: String): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        var node = all(root).firstOrNull { text in it.text?.toString().orEmpty() }
+        while (node != null && !node.isClickable) node = node.parent
+        return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    /** The button that says yes to Android's own question, when that question is in front. */
+    fun yesButton(): AccessibilityNodeInfo? {
+        val root = automation.rootInActiveWindow ?: return null
+        if (root.packageName?.toString() == bench.app.packageName) return null
+        return root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
+    }
+
+    fun close() {
+        val old = page ?: return
+        page = null
+        bench.program.runOnMainSync { old.finish() }
+        waitUntil(10_000) { old.isDestroyed }
+        SystemClock.sleep(500)
+    }
+}
+
+/** The row "Weather" and its list on the phone: each state of the row, a real choice with Android's question, and the pictures. */
+private fun Bench.phonePage() {
+    val page = PhonePage(this)
+    try {
+        // From here on, Android asks its question again.
+        phone.shell("appwidget revokebind --package ${app.packageName} --user 0")
+        page.open()
+        page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
+        page.picture("phone-none")
+        check("without a choice, the row says None and no sentence", page.has(app.getString(R.string.car_widget_none)) && !page.has(app.getString(R.string.car_widget_gone)), page.texts())
+
+        page.show { CarWidgetScreen(onBack = {}) }
+        val listed = waitUntil(20_000) { page.has("Made-up Forecast") }
+        page.picture("phone-list")
+        check(
+            "the list has the weather widgets, and the others wait behind their own row",
+            listed != null && page.has("Made-up Weather") && !page.has("Made-up Clock") && page.has(app.getString(R.string.car_widget_others)), page.texts(),
+        )
+        val tapped = page.click("Made-up Forecast")
+        val asked = waitUntil(15_000) { page.yesButton() != null }
+        page.picture("phone-android-asks")
+        check("after the choice of a widget, Android asks its own question", tapped && asked != null, page.texts())
+        page.yesButton()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val chosen = waitUntil(15_000) { HomeWidget.state(app) == WidgetState.CHOSEN }
+        val key = AppSettings.string(app, HomeWidget.KEY)
+        check("after the driver's yes, the widget is the widget of Home", chosen != null && key.endsWith(FLAT.simpleName), "${HomeWidget.state(app)}, $key")
+        phone.shell("appwidget grantbind --package ${app.packageName} --user 0")
+        if (chosen == null) choose(FLAT)
+
+        page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
+        page.picture("phone-chosen")
+        check("the row names the app and the widget", page.has("Made-up apps, Made-up Forecast"), page.texts())
+
+        val quiet = choose(QUIET)
+        program.runOnMainSync { HomeWidget.showed(app, quiet, something = false) }
+        page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
+        page.picture("phone-shows-nothing")
+        check("for a widget that shows nothing, one sentence says so", page.has(app.getString(R.string.car_widget_silent)), page.texts())
+
+        program.runOnMainSync { AppWidgetHost(app, HomeWidget.HOST_ID).deleteAppWidgetId(quiet) }
+        page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
+        page.picture("phone-gone")
+        check(
+            "for a widget that is gone, the row says None and one sentence says why",
+            page.has(app.getString(R.string.car_widget_none)) && page.has(app.getString(R.string.car_widget_gone)), page.texts(),
+        )
+        page.close()
+
+        // A new language makes a new page, so the Arabic pictures get a page of their own.
+        phone.setLanguage(ARABIC)
+        page.open()
+        page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
+        page.picture("phone-ar-gone")
+        val sentence = page.has(app.getString(R.string.car_widget_gone))
+        page.show { CarWidgetScreen(onBack = {}) }
+        val arabicList = waitUntil(20_000) { page.has("Made-up Forecast") }
+        page.picture("phone-ar-list")
+        check(
+            "in Arabic, the row has its sentence and the list has its last row",
+            sentence && arabicList != null && page.has(app.getString(R.string.car_widget_others)), page.texts(),
+        )
+    } finally {
+        page.close()
+        phone.setLanguage(ENGLISH)
+    }
+}
