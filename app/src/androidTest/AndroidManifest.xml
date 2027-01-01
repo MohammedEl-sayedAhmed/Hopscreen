@@ -43,6 +43,21 @@
                 android:resource="@xml/made_up_small" />
         </receiver>
         <receiver
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpSetupWidget"
+            android:exported="true"
+            android:label="Made-up Weather, setup">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/made_up_setup" />
+        </receiver>
+        <!-- Not exported: only Android's own way for widget hosts can open it. -->
+        <activity
+            android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpSetupPage"
+            android:exported="false" />
+        <receiver
             android:name="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpQuietWidget"
             android:exported="true"
             android:label="Made-up Clock">

@@ -48,6 +48,7 @@ internal val widgetChecks = Section("widget") {
     lists()
     firstDrawing()
     greyPicture()
+    changedWidget()
     boxPictures()
     neverStretched()
     quietWidget()
@@ -63,13 +64,14 @@ private val WEATHER = MadeUpWeatherWidget::class.java
 private val FLAT = MadeUpFlatWidget::class.java
 private val SMALL = MadeUpSmallWidget::class.java
 private val QUIET = MadeUpQuietWidget::class.java
+private val SETUP = MadeUpSetupWidget::class.java
 
 /** The check program, as Android names it. */
 private val Bench.testApp: String get() = program.context.packageName
 
 private fun Bench.prepare() {
     // The bench removes these after the section, also after an error.
-    for (key in listOf(HomeWidget.KEY, HomeWidget.KEY_ID, HomeWidget.KEY_SILENT)) setting(key, null)
+    for (key in listOf(HomeWidget.KEY, HomeWidget.KEY_ID, HomeWidget.KEY_SILENT, HomeWidget.KEY_SETUP_ID)) setting(key, null)
     setting(AppSettings.KEY_CAR_HOME_PRAYER, true)
     // A made-up place, so that the prayer stands under the box. The phone has no location here, and the app keeps this one.
     PrayerPlace.shared.read(on = { true }) { GeoPlace(10.0, 1.0) }
@@ -98,6 +100,13 @@ private fun Bench.choose(widget: Class<*>): Int {
         }
     }
     return checkNotNull(id) { "Android did not give ${widget.simpleName} to the app" }
+}
+
+/** The numbers of all widgets that Android keeps for the app. */
+private fun Bench.numbers(): List<Int> {
+    var all = emptyList<Int>()
+    program.runOnMainSync { all = AppWidgetHost(app, HomeWidget.HOST_ID).appWidgetIds.toList() }
+    return all
 }
 
 private fun Bench.forget() = program.runOnMainSync { HomeWidget.forget(app) }
@@ -167,7 +176,7 @@ private fun Bench.lists() {
     fun ours(list: List<WidgetOffer>) = list.filter { it.packageName == testApp }.map { it.widget }
     check(
         "a word in one of its names puts a widget into the list of weather widgets",
-        ours(lists.weather) == listOf("Made-up Forecast", "Made-up Weather", "Made-up Weather, small"), ours(lists.weather),
+        ours(lists.weather) == listOf("Made-up Forecast", "Made-up Weather", "Made-up Weather, setup", "Made-up Weather, small"), ours(lists.weather),
     )
     check("a widget without such a word is among the other widgets", ours(lists.others) == listOf("Made-up Clock"), ours(lists.others))
     say("INFO this Android offers ${offers.size} widgets, and the app takes ${lists.weather.size} of them for weather widgets")
@@ -253,6 +262,28 @@ private fun Bench.greyPicture() {
     }
     check("the widget shows again after the pause", waitUntil(15_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) } != null)
     screen.rig.end()
+}
+
+/** The driver tries one widget and then another one, and Home is open all the time. */
+private fun Bench.changedWidget() {
+    choose(WEATHER)
+    val screen = homeOn(1760, 720, night = false)
+    val rig = screen.rig
+    val first = boxOn(rig)
+    checkNotNull(waitUntil(15_000) { near(first.ground(), MadeUpWeatherWidget.LIGHT) }) { "the widget does not show" }
+    choose(FLAT)
+    val second = boxOn(rig)
+    phone.setClock(Phone.FULL_MINUTE + 55_000)
+    val came = waitUntil(40_000) { near(second.ground(), MadeUpWeatherWidget.DARK) }
+    check("another widget takes the place of the first one with the next minute", came != null, "after $came ms")
+    draw(FLAT, MadeUpWeatherWidget.RAIN)
+    val fresh = waitUntil(10_000) { near(second.ground(), MadeUpWeatherWidget.DARK_RAIN) }
+    pictures.save("widget-changed-while-open", rig.car.still())
+    check("the other widget keeps itself up to date", fresh != null, "after $fresh ms, %08x".format(second.ground()))
+    // The next pictures want the first drawing. No check here: this is the same way as above.
+    draw(FLAT, MadeUpWeatherWidget.SUN)
+    waitUntil(10_000) { near(second.ground(), MadeUpWeatherWidget.DARK) }
+    rig.end()
 }
 
 /** The name of the first id in a widget's drawing, with the app that it comes from. */
@@ -425,11 +456,15 @@ private class PhonePage(private val bench: Bench) {
         return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
-    /** The button that says yes to Android's own question, when that question is in front. */
-    fun yesButton(): AccessibilityNodeInfo? {
+    /** The buttons of Android's own question, when that question is in front. */
+    fun yesButton() = questionButton("android:id/button1")
+    fun noButton() = questionButton("android:id/button2")
+
+    private fun questionButton(id: String): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val root = automation.rootInActiveWindow ?: return null
         if (root.packageName?.toString() == bench.app.packageName) return null
-        return root.findAccessibilityNodeInfosByViewId("android:id/button1").firstOrNull()
+        return root.findAccessibilityNodeInfosByViewId(id).firstOrNull()
     }
 
     fun close() {
@@ -439,6 +474,46 @@ private class PhonePage(private val bench: Bench) {
         waitUntil(10_000) { old.isDestroyed }
         SystemClock.sleep(500)
     }
+}
+
+/** With the flat widget chosen: each way in which a new choice ends without a new widget, and a setup page that ends well. */
+private fun Bench.otherAnswers(page: PhonePage) {
+    val old = checkNotNull(HomeWidget.hosted(app)) { "no widget is chosen" }.id
+    fun stays() = HomeWidget.hosted(app)?.id == old && AppSettings.string(app, HomeWidget.KEY).endsWith(FLAT.simpleName) && numbers() == listOf(old)
+    fun openList() {
+        page.show { CarWidgetScreen(onBack = {}) }
+        checkNotNull(waitUntil(20_000) { page.has("Made-up Weather, small") }) { "the list does not show" }
+    }
+
+    openList()
+    page.click("Made-up Weather, small")
+    val asked = waitUntil(15_000) { page.noButton() != null }
+    val two = numbers().size == 2
+    page.noButton()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    val back = waitUntil(15_000) { page.has("Made-up Weather, small") && stays() }
+    check("after the driver's no, the old widget stays and the new number is gone", asked != null && two && back != null, "${numbers()}, old $old")
+    phone.shell("appwidget grantbind --package ${app.packageName} --user 0")
+
+    page.click("Made-up Weather, setup")
+    val opened = waitUntil(15_000) { page.has(MadeUpSetupPage.LEAVE) }
+    page.picture("phone-setup-page")
+    check("a widget with a setup page opens it, and the old widget stays meanwhile", opened != null && HomeWidget.hosted(app)?.id == old, page.texts())
+    page.click(MadeUpSetupPage.LEAVE)
+    val left = waitUntil(15_000) { page.has("Made-up Weather, setup") && stays() }
+    check("a setup page that the driver leaves changes nothing", left != null, "${numbers()}, old $old")
+
+    // As after a page that ended during Android's question.
+    program.runOnMainSync { HomeWidget.newId(app) }
+    val stray = numbers().size == 2
+    openList()
+    check("the page deletes a number that no choice uses", stray && waitUntil(10_000) { stays() } != null, "${numbers()}, old $old")
+
+    page.click("Made-up Weather, setup")
+    waitUntil(15_000) { page.has(MadeUpSetupPage.FINISH) }
+    page.click(MadeUpSetupPage.FINISH)
+    val taken = waitUntil(15_000) { AppSettings.string(app, HomeWidget.KEY).endsWith(SETUP.simpleName) && HomeWidget.state(app) == WidgetState.CHOSEN }
+    check("after the setup, the new widget is the widget of Home, and the old one is gone", taken != null && old !in numbers() && numbers().size == 1, "${numbers()}, old $old")
+    choose(FLAT)
 }
 
 /** What the phone page says about a widget that the car cannot show. */
@@ -470,8 +545,12 @@ private fun Bench.phonePage() {
         val chosen = waitUntil(15_000) { HomeWidget.state(app) == WidgetState.CHOSEN }
         val key = AppSettings.string(app, HomeWidget.KEY)
         check("after the driver's yes, the widget is the widget of Home", chosen != null && key.endsWith(FLAT.simpleName), "${HomeWidget.state(app)}, $key")
-        phone.shell("appwidget grantbind --package ${app.packageName} --user 0")
-        if (chosen == null) choose(FLAT)
+        if (chosen == null) {
+            phone.shell("appwidget grantbind --package ${app.packageName} --user 0")
+            choose(FLAT)
+            phone.shell("appwidget revokebind --package ${app.packageName} --user 0")
+        }
+        otherAnswers(page)
 
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-chosen")

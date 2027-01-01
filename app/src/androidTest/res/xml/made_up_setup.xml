@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A place of 2:1, and a setup page that Android opens before the first use. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="io.github.mohammedelsayedahmed.hopscreen.carscreen.MadeUpSetupPage"
+    android:initialLayout="@layout/made_up_waiting"
+    android:minWidth="180dp"
+    android:minHeight="90dp"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
