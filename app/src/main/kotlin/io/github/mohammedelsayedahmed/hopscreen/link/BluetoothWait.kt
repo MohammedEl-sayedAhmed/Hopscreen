@@ -7,7 +7,8 @@ package io.github.mohammedelsayedahmed.hopscreen.link
  * each start (#131). A new plug-in with Bluetooth already up helped each time. So the app holds AppStatus back until
  * both of the phone's Bluetooth sound outputs are there: A2DP for music and SCO for calls.
  * **No car has shown yet that this keeps the music.** A late first message can also make the car stop the whole link
- * (#158), so the wait has a limit, and one link that the car stopped ends it for good.
+ * (#158), so the wait has a limit, and one link that the car stopped ends the waits. Turning the switch on
+ * starts them again.
  *
  * One object for each opening of the car link. It has no clock and no Android types: each call gets the time in
  * milliseconds. After each call, the owner calls [tick] at the time that [nextDue] gives. All calls come from one thread.
@@ -26,7 +27,7 @@ internal class BluetoothWait(
         var hadOutputs: Boolean
         /** Waits in a row that ended with no Bluetooth. */
         var missedWaits: Int
-        /** The car stopped a link after a wait. Nothing sets it back. */
+        /** The car stopped a link after a wait. Only the switch sets it back. */
         var refused: Boolean
     }
 
@@ -106,10 +107,11 @@ internal class BluetoothWait(
 
     companion object {
         /**
-         * The latest time for the first message, from the plug-in on. A first message after 5.7 s was fine, and after
-         * 19.8 s the car stopped reading (#158). Nothing is known between the two, so this is a cap and no safe value.
+         * The latest time for the first message, from the plug-in on. In 11 of 12 links with the fault, both outputs were
+         * up within 10 s, and in the last one at 12.0 s. A first message after 5.7 s was fine, and after 19.8 s the car
+         * stopped reading (#158). Nothing is known between the two, so this is a cap and no safe value.
          */
-        const val LIMIT_MS = 10_000L
+        const val LIMIT_MS = 12_000L
 
         const val MAX_MISSED = 3
 

@@ -73,7 +73,7 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
             SwitchRow(
                 stringResource(R.string.dev_wait_bluetooth), stringResource(R.string.dev_wait_bluetooth_body),
                 AppSettings.waitForBluetooth(context), "devtools.wait_for_bluetooth",
-            ) { AppSettings.putBoolean(context, AppSettings.KEY_WAIT_FOR_BLUETOOTH, it) }
+            ) { AppSettings.setWaitForBluetooth(context, it) }
         }
 
         GroupLabel(stringResource(R.string.dev_group_picture))

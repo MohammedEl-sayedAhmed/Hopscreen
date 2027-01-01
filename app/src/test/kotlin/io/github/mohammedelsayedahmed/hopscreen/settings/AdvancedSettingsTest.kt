@@ -235,6 +235,22 @@ class AdvancedSettingsTest {
     }
 
     @Test
+    fun `turning the wait off and on again forgets the refusal and the missed waits, and keeps the outputs`() {
+        val context = FakeSharedPreferences().context()
+        val memory = AppSettings.bluetoothWaitMemory(context)
+        memory.hadOutputs = true
+        memory.missedWaits = 3
+        memory.refused = true
+
+        AppSettings.setWaitForBluetooth(context, false)
+        assertFalse(AppSettings.waitForBluetooth(context, default = true))
+        assertEquals("off alone forgets nothing", listOf(true, 3, true), listOf(memory.hadOutputs, memory.missedWaits, memory.refused))
+        AppSettings.setWaitForBluetooth(context, true)
+        assertTrue(AppSettings.waitForBluetooth(context, default = false))
+        assertEquals(listOf(true, 0, false), listOf(memory.hadOutputs, memory.missedWaits, memory.refused))
+    }
+
+    @Test
     fun `the phone keeps what the wait for Bluetooth learned`() {
         val context = FakeSharedPreferences().context()
         AppSettings.bluetoothWaitMemory(context).let {

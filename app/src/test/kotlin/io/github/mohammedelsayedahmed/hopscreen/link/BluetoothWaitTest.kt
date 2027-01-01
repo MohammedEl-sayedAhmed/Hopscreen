@@ -64,7 +64,7 @@ class BluetoothWaitTest {
         assertNull(link.nextDue())
         assertEquals(
             listOf(
-                "late bluetooth: the first message waits for Bluetooth, at most 9.8 s",
+                "late bluetooth: the first message waits for Bluetooth, at most 11.8 s",
                 "late bluetooth: the first message waited 5.0 s: both Bluetooth outputs are up",
             ),
             lines,
@@ -72,21 +72,21 @@ class BluetoothWaitTest {
     }
 
     @Test
-    fun `without Bluetooth the first message goes out 10 s after the plug-in`() {
-        val link = Link().at(9_999)
+    fun `without Bluetooth the first message goes out 12 s after the plug-in`() {
+        val link = Link().at(11_999)
         assertEquals(emptyList<Long>(), link.sentAt)
         link.at(60_000)
 
-        assertEquals(listOf(10_000L), link.sentAt)
-        assertEquals("late bluetooth: the first message waited 9.8 s: no Bluetooth 10.0 s after the plug-in", lines.last())
+        assertEquals(listOf(12_000L), link.sentAt)
+        assertEquals("late bluetooth: the first message waited 11.8 s: no Bluetooth 12.0 s after the plug-in", lines.last())
     }
 
     @Test
-    fun `a start that Android held back waits only for the rest of the 10 s, or not at all`() {
-        assertEquals(listOf(10_000L), Link(openedAt = 7_500).at(60_000).sentAt)
-        assertTrue(Link(openedAt = 9_999).waits)
-        assertFalse(Link(openedAt = 10_000).waits)
-        assertEquals("late bluetooth: the first message does not wait: the cable went in 10.0 s ago", lines.last())
+    fun `a start that Android held back waits only for the rest of the 12 s, or not at all`() {
+        assertEquals(listOf(12_000L), Link(openedAt = 7_500).at(60_000).sentAt)
+        assertTrue(Link(openedAt = 11_999).waits)
+        assertFalse(Link(openedAt = 12_000).waits)
+        assertEquals("late bluetooth: the first message does not wait: the cable went in 12.0 s ago", lines.last())
     }
 
     @Test
@@ -137,7 +137,7 @@ class BluetoothWaitTest {
         assertEquals("late bluetooth: the first message does not wait: the last 3 waits ended with no Bluetooth", lines.last())
         assertFalse("a link with no outputs changes nothing", Link().waits)
 
-        Link().outputsUp(12_000)
+        Link().outputsUp(14_000)
         assertTrue(Link().waits)
     }
 
@@ -158,7 +158,7 @@ class BluetoothWaitTest {
 
     @Test
     fun `outputs that come after a missed wait of the same link do not undo the miss`() {
-        repeat(3) { Link().outputsUp(12_000) }
+        repeat(3) { Link().outputsUp(14_000) }
         assertEquals(3, memory.missedWaits)
     }
 
@@ -174,7 +174,7 @@ class BluetoothWaitTest {
     }
 
     @Test
-    fun `a car that stops the link after a wait ends the waits for good`() {
+    fun `a car that stops the link after a wait ends the waits`() {
         Link().outputsUp(6_000).ends(18_000, byWatchdog = true)
         assertTrue(memory.refused)
         assertEquals("late bluetooth: the car stopped the link after the wait, so no later link waits", lines.last())
@@ -186,7 +186,7 @@ class BluetoothWaitTest {
 
     @Test
     fun `a wait to the limit that the car does not take counts too`() {
-        Link().at(10_000).ends(40_000, byWatchdog = true)
+        Link().at(12_000).ends(40_000, byWatchdog = true)
         assertTrue(memory.refused)
     }
 

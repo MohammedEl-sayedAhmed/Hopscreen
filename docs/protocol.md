@@ -475,7 +475,7 @@ The numbers in the first three points come from 73 links with one car, from 10 D
 - **Two AppStatus blocks at the start.** Two times, the app opened the accessory twice within 24 ms, so the car got two AppStatus blocks. It answered both with all its start messages, steps 2 to 5.
 - **AppStatus again in an open session.** Older previews sent it after a late Bluetooth connection, 4 times in the logs until 1 January 2027. It has no proven success, and the app does not send it any more (AgDR-0026).
 
-**The wait.** The phone can hold AppStatus back until A2DP and SCO are both up, at most until 10 s after the plug-in (`link/BluetoothWait.kt`, AgDR-0038). During the wait it reads the car's messages and sends nothing. The heartbeat and the watchdog start with AppStatus. The setting "Wait for Bluetooth before connecting to the car" controls the wait. It is on in preview builds and off in releases. **No car has shown yet that the wait keeps the music.**
+**The wait.** The phone can hold AppStatus back until A2DP and SCO are both up, at most until 12 s after the plug-in (`link/BluetoothWait.kt`, AgDR-0038). During the wait it reads the car's messages and sends nothing. The heartbeat and the watchdog start with AppStatus. The setting "Wait for Bluetooth before connecting to the car" controls the wait. It is on in preview builds and off in releases. **No car has shown yet that the wait keeps the music.**
 
 **How late AppStatus can come.** It was fine 5.7 s after the car opened the link. At 19.8 s, the car answered the first messages and then stopped reading (#158). Nothing is known between the two.
 
@@ -540,7 +540,7 @@ The watchdog ends the session in these cases:
 | The car sent bytes before, and then nothing | 15 s |
 | A write is stuck, and the car is silent for 5 s | 10 s |
 | A write is stuck, and the car still sends | 20 s |
-| No `CAR_INFO` (or `!BIN` Version) | 12 s after link-up |
+| No `CAR_INFO` (or `!BIN` Version) | 12 s after AppStatus |
 
 The car sends no close message. Every session end in the car log was a USB read error (EIO).
 
@@ -555,7 +555,7 @@ sequenceDiagram
     Car->>Phone: AOA strings Neusoft / QDriveLink
     Note over Phone: Android offers Hopscreen. The phone opens the accessory.
     opt Bluetooth is on, and an earlier link had both outputs
-        Note over Phone: Wait until A2DP and SCO are up, at most until 10 s after the plug-in.
+        Note over Phone: Wait until A2DP and SCO are up, at most until 12 s after the plug-in.
     end
     Phone->>Car: AppStatus (!BIN block)
     Car->>Phone: CAR_INFO (car size, codes, features)

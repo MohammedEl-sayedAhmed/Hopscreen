@@ -347,10 +347,10 @@ class LateBluetoothSessionTest {
     }
 
     @Test
-    fun `with no Bluetooth the first message goes out 10 s after the plug-in`() {
+    fun `with no Bluetooth the first message goes out 12 s after the plug-in`() {
         memory.hadOutputs = true
         val (_, qd) = startedSession()
-        pass(10_000 - OPENED_AFTER - 1)
+        pass(12_000 - OPENED_AFTER - 1)
         verify(qd, never()).sendFirst()
         pass(1)
 

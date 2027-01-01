@@ -208,6 +208,15 @@ object AppSettings {
     fun waitForBluetooth(context: Context, default: Boolean = BuildIdentity.current.isPreview): Boolean =
         prefs(context).getBoolean(KEY_WAIT_FOR_BLUETOOTH, default)
 
+    /** Turning it on also forgets why the app stopped waiting, so a tester can try again. */
+    fun setWaitForBluetooth(context: Context, on: Boolean) {
+        prefs(context).edit { putBoolean(KEY_WAIT_FOR_BLUETOOTH, on) }
+        if (on) bluetoothWaitMemory(context).let {
+            it.refused = false
+            it.missedWaits = 0
+        }
+    }
+
     const val KEY_WAIT_FOR_BLUETOOTH = "wait_for_bluetooth"
 
     /** What the wait keeps from link to link. It holds two yes or no values and a count, and nothing about a device. */
