@@ -56,11 +56,16 @@ internal data class PrayerSizes(val icon: Int, val name: Float, val arabicName: 
     companion object {
         /** Beside the clock, while no widget is chosen. */
         fun besideClock(units: CarUnits) = units.pick(PrayerSizes(66, 54f, 50f, 36f, 20), PrayerSizes(48, 36f, 36f, 28f, 12))
+
+        /** Under the widget box (#262). A [flat] box leaves more room. The sheet gives Arabic no size of its own here. */
+        fun underBox(units: CarUnits, flat: Boolean) =
+            if (flat) units.pick(PrayerSizes(68, 48f, 48f, 34f, 20), PrayerSizes(48, 34f, 34f, 28f, 12))
+            else units.pick(PrayerSizes(60, 44f, 44f, 32f, 20), PrayerSizes(44, 32f, 32f, 28f, 12))
     }
 }
 
-/** What the clock card shows in one minute. */
-internal class ClockFace(val clock: CarClock, val prayer: PrayerLine?)
+/** What the clock card shows in one minute. [widget] is the phone's widget that the driver chose (#262), while the phone has it. */
+internal class ClockFace(val clock: CarClock, val prayer: PrayerLine?, val widget: HomeWidget.Hosted? = null)
 
 /**
  * The next prayer for each new [clock]: it has no timer of its own. Both change together, so a new minute is one new
@@ -71,7 +76,7 @@ internal fun rememberClockFace(clock: CarClock): ClockFace {
     val context = LocalContext.current
     var face by remember { mutableStateOf(ClockFace(clock, null)) }
     // The settings are read again each minute, so a change on the phone shows without a new connection.
-    LaunchedEffect(clock) { face = ClockFace(clock, withContext(Dispatchers.Default) { lineNow(context) }) }
+    LaunchedEffect(clock) { face = withContext(Dispatchers.Default) { ClockFace(clock, lineNow(context), HomeWidget.hosted(context)) } }
     return face
 }
 

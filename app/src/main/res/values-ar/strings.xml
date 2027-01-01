@@ -189,6 +189,13 @@
     <string name="prayer_asr_one_body">عندما يصير ظل الشيء مثله</string>
     <string name="prayer_asr_two">الحنفي</string>
     <string name="prayer_asr_two_body">عندما يصير ظل الشيء مثليه</string>
+    <string name="car_home_widget">الطقس</string>
+    <string name="car_widget_none">لا شيء</string>
+    <string name="car_widget_body">تعرض الصفحة الرئيسية بجانب الساعة التطبيق المصغّر لأحد تطبيقات الطقس على هذا الهاتف. تطبيقه نفسه هو الذي يحدّثه. لا يقرأ &#8296;Hopscreen&#8297; منه شيئًا ولا يرسل شيئًا.</string>
+    <string name="car_widget_no_weather">لا يوجد على هذا الهاتف تطبيق طقس له تطبيق مصغّر.</string>
+    <string name="car_widget_others">تطبيقات مصغّرة أخرى</string>
+    <string name="car_widget_gone">لم يعد &#8296;Hopscreen&#8297; قادرًا على عرض التطبيق المصغّر الذي اخترته، فاختر واحدًا من جديد.</string>
+    <string name="car_widget_silent">هذا التطبيق المصغّر لا يعرض شيئًا في &#8296;Hopscreen&#8297;، فافتح تطبيقه مرة واحدة أو اختر تطبيقًا مصغّرًا آخر.</string>
     <string name="settings_send_location">إرسال الموقع إلى السيارة</string>
     <string name="settings_send_location_body">عندما تطلب السيارة ذلك، يرسل &#8296;Hopscreen&#8297; موقعك وسرعتك وارتفاعك واتجاهك ووقت القراءة.</string>
     <string name="settings_group_app">التطبيق</string>

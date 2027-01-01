@@ -93,7 +93,10 @@ internal fun Modifier.at(place: Place) = absoluteOffset(place.x.dp, place.y.dp).
 @Composable
 internal fun Modifier.card() = clip(RoundedCornerShape(CARD_CORNER.dp)).background(CarUi.colors.card)
 
-/** The clock fills only the first part of its card. The rest is for the next prayer and the weather. */
+/**
+ * The clock fills only the first part of its card. The rest is for the next prayer and for the phone's widget. The prayer
+ * stands under the widget's box, and beside the clock while no box shows.
+ */
 @Composable
 private fun ClockCard(modifier: Modifier) {
     val units = CarUi.units
@@ -111,12 +114,32 @@ private fun ClockCard(modifier: Modifier) {
             Spacer(Modifier.height(units.pick(16, 12).dp))
             CarText(now.date, CarType.text(units.pick(34f, 28f)), CarUi.colors.text2)
         }
-        NextPrayerLine(
-            face.prayer, PrayerSizes.besideClock(units),
-            Modifier.fillMaxSize().padding(start = units.pick(460, 298).dp, end = units.pick(32, 20).dp),
-        )
+        val widget = face.widget
+        // One dp of this display in units: the widget's app counts in dp.
+        val unitsPerDp = LocalContext.current.resources.displayMetrics.density / units.scale
+        val box = widget?.let { WidgetBox.of(units, it.shape, unitsPerDp) }
+        var widgetShows by remember(widget?.id) { mutableStateOf(false) }
+        if (widget != null && box != null) {
+            WidgetInBox(widget, box, unitsPerDp, widgetShows, { widgetShows = it }, Modifier.align(Alignment.TopEnd).padding(top = WIDGET_EDGE.dp, end = WIDGET_EDGE.dp))
+        }
+        if (box != null && widgetShows) {
+            // In the drawings, the prayer starts a little after the box's own start.
+            val width = box.width - units.pick(16, 4)
+            NextPrayerLine(
+                face.prayer, PrayerSizes.underBox(units, box.flat),
+                Modifier.align(Alignment.TopEnd).padding(top = (WIDGET_EDGE + box.height).dp, end = WIDGET_EDGE.dp).width(width.dp).fillMaxHeight(),
+            )
+        } else {
+            NextPrayerLine(
+                face.prayer, PrayerSizes.besideClock(units),
+                Modifier.fillMaxSize().padding(start = units.pick(460, 298).dp, end = units.pick(32, 20).dp),
+            )
+        }
     }
 }
+
+/** The widget's box stands this far from the top and from the outer edge of the clock card. */
+private const val WIDGET_EDGE = 20
 
 /** The time and the date, new with each minute and when the phone's clock or time zone changes. [dateParts] is a pattern skeleton. */
 @Composable

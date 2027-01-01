@@ -76,7 +76,12 @@ internal class CarColors(
     val yes: Color,
     /** Hang up and Decline. White stands on it. */
     val no: Color,
+    /** Lies over the phone's widget, so that a light one does not dazzle by night. */
+    val widgetLayer: Color,
 ) {
+    /** The night look. The phone's widget gets it as its night mode. */
+    val night get() = this === Night
+
     companion object {
         val Day = CarColors(
             ground = Color(0xFFE9E9EC),
@@ -90,6 +95,7 @@ internal class CarColors(
             track = Color(0xFFD3D3D8),
             yes = Color(0xFF18794A),
             no = Color(0xFFC5302F),
+            widgetLayer = Color.Transparent,
         )
         val Night = CarColors(
             ground = Color(0xFF111214),
@@ -103,6 +109,7 @@ internal class CarColors(
             track = Color(0xFF3A3B41),
             yes = Color(0xFF1C7D4E),
             no = Color(0xFFC93A38),
+            widgetLayer = Color(0x4D000000),
         )
 
         /** Nobody knows without a location. Night then: today's page is always dark, and a white page would dazzle at night. */

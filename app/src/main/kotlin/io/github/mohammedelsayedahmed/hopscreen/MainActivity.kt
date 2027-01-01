@@ -16,11 +16,13 @@ import androidx.compose.runtime.setValue
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaTlsReceiver
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaVersionProbe
+import io.github.mohammedelsayedahmed.hopscreen.carui.HomeWidget
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.ui.AboutScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.AdvancedScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.CarHomeScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.CarPictureScreen
+import io.github.mohammedelsayedahmed.hopscreen.ui.CarWidgetScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.CarTestScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.DeveloperToolsScreen
 import io.github.mohammedelsayedahmed.hopscreen.ui.SoundMicScreen
@@ -34,7 +36,7 @@ import io.github.mohammedelsayedahmed.hopscreen.ui.UsageNotice
 import io.github.mohammedelsayedahmed.hopscreen.ui.theme.HopscreenTheme
 import io.github.mohammedelsayedahmed.hopscreen.update.AppUpdates
 
-enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER, CAR_TEST, CAR_HOME }
+enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, NEARBY, ADVANCED, CAR_PICTURE, SOUND_MIC, UPDATES, DEVELOPER, CAR_TEST, CAR_HOME, CAR_WIDGET }
 
 /** The phone app: one Compose activity. The car's USB attach goes to [CableAttachActivity], which opens this one. */
 class MainActivity : ComponentActivity() {
@@ -97,7 +99,8 @@ class MainActivity : ComponentActivity() {
                     Screen.UPDATES -> AppUpdates.UpdatesScreen(onBack = back)
                     Screen.DEVELOPER -> DeveloperToolsScreen(onBack = back, onCarTest = { screen = Screen.CAR_TEST })
                     Screen.CAR_TEST -> CarTestScreen(onBack = back)
-                    Screen.CAR_HOME -> CarHomeScreen(onBack = back)
+                    Screen.CAR_HOME -> CarHomeScreen(onBack = back, onWidget = { screen = Screen.CAR_WIDGET })
+                    Screen.CAR_WIDGET -> CarWidgetScreen(onBack = back)
                     Screen.HELP -> HelpScreen(onBack = back, onRunSetup = { fromSettings = false; screen = Screen.SETUP })
                     Screen.ABOUT -> AboutScreen(onBack = back)
                     Screen.NEARBY -> NearbyCarsScreen(onBack = back, onConnecting = { screen = Screen.HOME })
@@ -188,6 +191,14 @@ class MainActivity : ComponentActivity() {
         if (canScan && io.github.mohammedelsayedahmed.hopscreen.ui.shouldAutoConnect(io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder.snapshot, AppSettings.wirelessCar(this) != null)) {
             io.github.mohammedelsayedahmed.hopscreen.ui.startWireless(this)
         }
+    }
+
+    /** The driver left the setup page of a widget that they chose for the car's Home (#262). Every other answer has its own launcher. */
+    @Deprecated("The widget host can only start a setup page this way.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == HomeWidget.SETUP_REQUEST) HomeWidget.setupEnded(this, finished = resultCode == RESULT_OK)
     }
 
     override fun onNewIntent(intent: Intent) {

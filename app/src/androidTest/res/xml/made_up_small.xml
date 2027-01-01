@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A largest size that is smaller than the box on every car screen of the checks. It counts only with resizeMode. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/made_up_waiting"
+    android:minWidth="180dp"
+    android:minHeight="90dp"
+    android:maxResizeWidth="190dp"
+    android:maxResizeHeight="95dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

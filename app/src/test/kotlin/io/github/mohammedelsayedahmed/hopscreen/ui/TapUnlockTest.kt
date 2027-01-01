@@ -41,6 +41,7 @@ class TapUnlockTest {
         assertEquals(Screen.DEVELOPER, backTarget(Screen.CAR_TEST, false, none))
         assertEquals(Screen.SETTINGS, backTarget(Screen.ADVANCED, false, none))
         assertEquals(Screen.SETTINGS, backTarget(Screen.CAR_HOME, false, none))
+        assertEquals(Screen.CAR_HOME, backTarget(Screen.CAR_WIDGET, false, none))
         assertEquals(Screen.HOME, backTarget(Screen.SETTINGS, false, none))
     }
 

@@ -41,8 +41,10 @@ internal fun CarRig.homeShows(night: Boolean? = NightMode.night.value): Boolean 
     if (window == null) return false
     val colours = CarColors.of(night)
     val clock = home.clock
-    // The end of the clock card has no text, and the strip below the card has the ground.
-    val inCard = colourAt(clock.x + clock.width / 2, clock.y + 30)
+    val rtl = window!!.layer.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    // The corner above the clock has no text, and the strip below the card has the ground. The other side of the card
+    // can have the box of the phone's widget (#262).
+    val inCard = colourAt(if (rtl) clock.right - 60 else clock.x + 60, clock.y + 30)
     val between = colourAt(clock.x + clock.width / 2, clock.bottom + 10)
     return near(inCard, colours.card.toArgb()) && near(between, colours.ground.toArgb())
 }
