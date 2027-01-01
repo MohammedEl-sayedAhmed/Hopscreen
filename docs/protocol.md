@@ -396,7 +396,7 @@ The car sends the AOA accessory strings `Neusoft` and `QDriveLink`. `CarSession`
 - **5A5A**: 16-byte frames that carry JSON commands, H.264 video and touch.
 - **`!BIN`**: an older format in 512-byte blocks.
 
-The phone always sends one `!BIN` AppStatus block first. When the car's first frame is `!BIN`, the phone uses `!BIN` for video and heartbeats. A `!BIN` block in a session that started with 5A5A is logged and ignored.
+The phone always sends one `!BIN` AppStatus block first. It can wait with this block ([below](#bluetooth-after-the-link)). When the car's first frame is `!BIN`, the phone uses `!BIN` for video and heartbeats. A `!BIN` block in a session that started with 5A5A is logged and ignored.
 
 All car logs in hand use 5A5A.
 
@@ -468,13 +468,16 @@ Steps 2 to 5 came 0.0 to 0.34 s after the link came up (AgDR-0014). Step 6 came 
 
 ### Bluetooth after the link
 
-The numbers here come from 73 links with one car, from 10 December 2026 on.
+The numbers in the first three points come from 73 links with one car, from 10 December 2026 on.
 
-- **`NeedAutoConnect` 0.** The phone's Bluetooth music output (A2DP) and hands-free output (SCO) both came up inside an open link 11 times. In all 11, the car sent 0, at most 1.2 s before or after A2DP. In 5 more links, only A2DP came up, 0.9 to 1.3 s after the link opened. The car sent 1, and the music was normal. So a late A2DP alone is not enough. The other 57 links have no 0. The other value is 1. It comes with the QDLink page, and it can also come after a 0.
+- **`NeedAutoConnect` 0.** The phone's Bluetooth music output (A2DP) and hands-free output (SCO) both came up inside an open link 11 times. In all 11, the car sent 0, at most 1.2 s before or after A2DP. In 5 more links, only A2DP came up, 0.9 to 1.3 s after the link opened. The car sent 1, and the music was normal. So a late A2DP alone is not enough. The other 57 links have no 0. The other value is 1. It comes when the driver opens the QDLink page, also after a 0. So a 1 after a 0 is no sign that the music works again.
 - **The music.** In 10 of the 11 links with a 0, the car stopped the music by itself a few seconds after its start. In the other one, a call was on and no music played.
-- **AppStatus again.** Two times, the app opened the accessory twice within 24 ms, so the car got two AppStatus blocks. It answered both with all its start messages, steps 2 to 5. No log shows an AppStatus in the middle of an open session.
+- **Two AppStatus blocks at the start.** Two times, the app opened the accessory twice within 24 ms, so the car got two AppStatus blocks. It answered both with all its start messages, steps 2 to 5.
+- **AppStatus again in an open session.** Older previews sent it after a late Bluetooth connection, 4 times in the logs until 1 January 2027. It has no proven success, and the app does not send it any more (AgDR-0026).
 
-So the phone can send AppStatus one more time in the open session, 1 s after the later one of A2DP and `NeedAutoConnect` 0 (`link/LateBluetooth.kt`, AgDR-0026). The setting "Repair music after a late Bluetooth connection" controls it. It is on in preview builds and off in releases. **No car has shown yet that this repairs the music.**
+**The wait.** The phone can hold AppStatus back until A2DP and SCO are both up, at most until 10 s after the plug-in (`link/BluetoothWait.kt`, AgDR-0038). During the wait it reads the car's messages and sends nothing. The heartbeat and the watchdog start with AppStatus. The setting "Wait for Bluetooth before connecting to the car" controls the wait. It is on in preview builds and off in releases. **No car has shown yet that the wait keeps the music.**
+
+**How late AppStatus can come.** It was fine 5.7 s after the car opened the link. At 19.8 s, the car answered the first messages and then stopped reading (#158). Nothing is known between the two.
 
 When the start messages come again, the phone answers each one again. It keeps the encoder when the video values are the same. Android Auto goes on. After `VIDEO_CTRL`, the codec config and a key frame go first.
 
@@ -551,6 +554,9 @@ sequenceDiagram
     participant Phone as Hopscreen (USB accessory)
     Car->>Phone: AOA strings Neusoft / QDriveLink
     Note over Phone: Android offers Hopscreen. The phone opens the accessory.
+    opt Bluetooth is on, and an earlier link had both outputs
+        Note over Phone: Wait until A2DP and SCO are up, at most until 10 s after the plug-in.
+    end
     Phone->>Car: AppStatus (!BIN block)
     Car->>Phone: CAR_INFO (car size, codes, features)
     Phone->>Car: PHONE_INFO
@@ -684,7 +690,7 @@ These facts come from older captures and a decompile of the CarbitLink head-unit
 - Audio on any of the links. The phone does not send audio to the car. Music and calls go over the phone's Bluetooth.
 - What byte 11 of a QDLink 5A5A header means.
 - The meaning of `BluetoothStatus` and `NeedAutoConnect` in `BT_ADDR` (#131).
-- If another AppStatus in an open session makes the car play the music again (#233).
+- If the car plays the music when AppStatus waits for the phone's Bluetooth, and how late AppStatus can come (#282).
 - Whether a second QDLink car or another QDLink version keeps the order in this document.
 - Where a second finger sits in a `!BIN` touch block.
 
