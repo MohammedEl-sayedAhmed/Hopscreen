@@ -51,7 +51,7 @@
 ## Consequences
 
 - We cannot promise the contrast or the size of the text in the box.
-- The box needs the first drawing of the widget's app. Android does not start an app that the user stopped or never opened, so the driver opens it once.
+- The box needs the first drawing of the widget's app. Android 16 starts an app that was never opened when its widget is chosen, as the check at GitHub shows. For an app that is stopped later, Android shows its grey picture, and the box goes away until that app runs again.
 - The car reads a new choice, or a widget that is gone, with its next minute.
 - When the driver removes the widget's app, the choice is lost. The page then asks for a new one.
 - The number of our widget host (262) must never change, or Android forgets the widget.
