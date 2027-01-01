@@ -7,24 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #233: what the app does when the car's Bluetooth connects after the cable. The events come in the orders of the
+ * #233: when the app says that the car stops the music because its Bluetooth connected after the cable. The events come in the orders of the
  * real sessions of December 2026, with made-up times. The time is in milliseconds after the link opened.
  */
 class LateBluetoothTest {
-    private var switchOn = true
     private var busy = false
     private var pageOpen = true
-    private val sentAt = mutableListOf<Long>()
     private val stoppedAt = mutableListOf<Long>()
     private val lines = mutableListOf<String>()
     private var now = OPENED
 
     private val rules = LateBluetooth(
         openedAt = OPENED,
-        repairOn = { switchOn },
         busy = { busy },
         pageOpen = { pageOpen },
-        sendAppStatus = { sentAt += now - OPENED },
         musicStopped = { stoppedAt += now - OPENED },
         log = { lines += it },
     )
@@ -49,210 +45,97 @@ class LateBluetoothTest {
     private fun stopped(ms: Long) = at(ms) { rules.music(Music.STOPPED, it) }
     private fun touch(ms: Long) = at(ms) { rules.carTouch() }
 
-    /** The car's answer to an AppStatus, as at a normal start. */
-    private fun carStartsAgain(ms: Long) {
-        at(ms) { rules.carInfo() }
-        at(ms + 200) { rules.videoStart(it) }
-    }
-
     private fun lateBluetooth() {
         btAddr(8_500, 0)
         a2dpUp(8_800)
     }
 
-    // --- the second AppStatus ---
+    // --- the sign of a late connection ---
+
+    private fun lateLines() = lines.filter { it.startsWith("late bluetooth: the car's Bluetooth connected late") }
 
     @Test
-    fun `late Bluetooth at the start - 0 before A2DP - sends AppStatus 1 s after A2DP`() {
+    fun `0 before A2DP is a late connection, sure 1 s after A2DP`() {
         btAddr(8_500, 0)
         a2dpUp(8_800)
         at(9_799)
-        assertEquals(emptyList<Long>(), sentAt)
-        at(60_000)
-
-        assertEquals(listOf(9_800L), sentAt)
-        assertTrue(
-            lines.first(),
-            lines.first() == "late bluetooth: AppStatus goes out again 9.8 s after the link opened: " +
-                "A2DP came up at 8.8 s and NeedAutoConnect 0 came at 8.5 s",
+        assertEquals(emptyList<String>(), lines)
+        at(9_800)
+        assertEquals(
+            listOf("late bluetooth: the car's Bluetooth connected late: A2DP came up at 8.8 s and NeedAutoConnect 0 came at 8.5 s"),
+            lines,
         )
+        at(60_000)
+        assertEquals(1, lines.size)
     }
 
     @Test
-    fun `0 after A2DP, and a 1 before both - sends AppStatus 1 s after the 0`() {
+    fun `0 after A2DP, and a 1 before both, is a late connection too`() {
         btAddr(300, 1)
         a2dpUp(12_000)
         btAddr(13_200, 0)
-        at(60_000)
-
-        assertEquals(listOf(14_200L), sentAt)
+        at(14_199)
+        assertEquals(0, lateLines().size)
+        at(14_200)
+        assertEquals(1, lateLines().size)
     }
 
     @Test
-    fun `a 1 from the opened page after both does not stop it and does not send again`() {
+    fun `a 1 from the opened page after both changes nothing`() {
         lateBluetooth()
         btAddr(9_300, 1)
-        carStartsAgain(9_900)
         btAddr(17_100, 1)
         at(300_000)
-
-        assertEquals(listOf(9_800L), sentAt)
+        assertEquals(1, lateLines().size)
     }
 
     @Test
-    fun `a session with only 1 sends nothing`() {
+    fun `a link with only 1, with no late output, or with no number has no late connection`() {
         btAddr(300, 1)
-        a2dpUp(6_000)
+        btAddr(8_500, 0) // The output was there before the link opened.
+        a2dpDown(10_000)
+        btAddr(11_000, null)
+        a2dpUp(11_500)
         btAddr(20_000, 1)
         at(300_000)
-
-        assertEquals(emptyList<Long>(), sentAt)
         assertEquals(emptyList<String>(), lines)
     }
 
     @Test
-    fun `a 0 with the output there since before the link opened sends nothing`() {
-        btAddr(8_500, 0)
-        at(60_000)
-
-        assertEquals(emptyList<Long>(), sentAt)
-    }
-
-    @Test
-    fun `a value that is not a number counts as nothing`() {
-        btAddr(8_500, null)
-        a2dpUp(8_800)
-        at(60_000)
-
-        assertEquals(emptyList<Long>(), sentAt)
-    }
-
-    @Test
-    fun `Bluetooth lost and back in the middle - two 0 - sends one time`() {
-        btAddr(21_000, 1)
-        a2dpDown(2_574_800)
-        btAddr(2_592_800, 0)
-        a2dpUp(2_599_900)
-        btAddr(2_599_950, 0)
-        btAddr(2_602_000, 0)
-        at(2_700_000)
-
-        assertEquals(listOf(2_600_900L), sentAt)
-    }
-
-    @Test
-    fun `each new rise of A2DP with its own 0 sends one time`() {
+    fun `each new rise of A2DP needs its own 0, and one 0 counts one time`() {
         lateBluetooth()
-        carStartsAgain(9_900)
+        a2dpUp(50_000) // A second output beside the first.
+        at(60_000)
+        assertEquals("no new 0", 1, lateLines().size)
         a2dpDown(100_000)
         a2dpUp(110_000)
         btAddr(110_500, 0)
+        btAddr(112_000, 0)
         at(200_000)
-
-        assertEquals(listOf(9_800L, 111_500L), sentAt)
+        assertEquals("a new rise with its own 0", 2, lateLines().size)
+        a2dpDown(300_000)
+        a2dpUp(310_000)
+        at(400_000)
+        assertEquals("a new rise does not count the old 0", 2, lateLines().size)
     }
 
     @Test
-    fun `a new rise of A2DP does not count the old 0`() {
-        lateBluetooth()
-        a2dpDown(100_000)
-        a2dpUp(110_000)
-        btAddr(111_200, 1)
-        at(200_000)
-
-        assertEquals(listOf(9_800L), sentAt)
-    }
-
-    @Test
-    fun `one 0 counts for one time only, also when a second output comes up beside the first`() {
-        lateBluetooth()
-        a2dpUp(100_000)
-        at(200_000)
-        assertEquals(listOf(9_800L), sentAt)
-
-        btAddr(200_500, 0)
-        at(300_000)
-        assertEquals(listOf(9_800L, 201_500L), sentAt)
-    }
-
-    @Test
-    fun `A2DP that goes away inside the second sends nothing`() {
+    fun `A2DP that goes away inside the second is no late connection`() {
         lateBluetooth()
         a2dpDown(9_200)
         at(60_000)
-
-        assertEquals(emptyList<Long>(), sentAt)
+        assertEquals(emptyList<String>(), lines)
     }
 
     @Test
-    fun `a call holds AppStatus back until it ends`() {
+    fun `during a call the judging waits for its end`() {
         busy = true
         lateBluetooth()
         at(65_300)
-        assertEquals(emptyList<Long>(), sentAt)
+        assertEquals(0, lateLines().size)
         busy = false
-        at(120_000)
-
-        assertEquals(1, sentAt.size)
-        assertTrue("at most 1 s after the call: $sentAt", sentAt.single() in 65_300L..66_300L)
-        assertEquals("one line for the whole wait", 1, lines.count { it == "late bluetooth: AppStatus waits: a call or the assistant is on" })
-    }
-
-    @Test
-    fun `with the switch off nothing is sent, and the log says what would have been`() {
-        switchOn = false
-        lateBluetooth()
-        at(60_000)
-
-        assertEquals(emptyList<Long>(), sentAt)
-        assertEquals(
-            listOf(
-                "late bluetooth: the switch is off. AppStatus would go out again 9.8 s after the link opened: " +
-                    "A2DP came up at 8.8 s and NeedAutoConnect 0 came at 8.5 s",
-            ),
-            lines,
-        )
-    }
-
-    // --- the answer of the car ---
-
-    @Test
-    fun `the log says that the car repeated its start messages`() {
-        lateBluetooth()
-        carStartsAgain(9_900)
-        at(60_000)
-
-        assertEquals("late bluetooth: the car repeated its start messages, 0.3 s after AppStatus", lines[1])
-        assertEquals(2, lines.size)
-    }
-
-    @Test
-    fun `the log says that no answer came`() {
-        lateBluetooth()
-        at(12_799)
-        assertEquals(1, lines.size)
-        at(60_000)
-
-        assertEquals("late bluetooth: no answer in 3 s", lines[1])
-        assertEquals(2, lines.size)
-    }
-
-    @Test
-    fun `the log says that only a part of the start messages came`() {
-        lateBluetooth()
-        at(9_900) { rules.carInfo() }
-        at(60_000)
-
-        assertEquals("late bluetooth: the car sent CAR_INFO again, but no VIDEO_CTRL in 3 s", lines[1])
-    }
-
-    @Test
-    fun `the first start messages of the link are not an answer`() {
-        at(20) { rules.carInfo() }
-        at(200) { rules.videoStart(it) }
-        at(60_000)
-
-        assertEquals(emptyList<String>(), lines)
+        at(66_300)
+        assertEquals(1, lateLines().size)
     }
 
     // --- the music ---
@@ -260,7 +143,6 @@ class LateBluetoothTest {
     @Test
     fun `music that stops by itself asks for the notice`() {
         lateBluetooth()
-        carStartsAgain(9_900)
         play(38_700)
         pause(39_400)
         at(41_399)
@@ -269,17 +151,6 @@ class LateBluetoothTest {
 
         assertEquals(listOf(41_400L), stoppedAt)
         assertEquals("late bluetooth: music stopped by itself after 0.7 s", lines.last())
-    }
-
-    @Test
-    fun `it asks with the switch off too`() {
-        switchOn = false
-        lateBluetooth()
-        play(38_700)
-        pause(39_400)
-        at(60_000)
-
-        assertEquals(listOf(41_400L), stoppedAt)
     }
 
     @Test
@@ -362,7 +233,7 @@ class LateBluetoothTest {
         stopped(33_000)
         play(34_600)
         at(44_999)
-        assertEquals(2, lines.size) // AppStatus and "no answer"
+        assertEquals(1, lines.size) // The late connection.
         at(60_000)
 
         assertEquals(emptyList<Long>(), stoppedAt)
@@ -436,18 +307,18 @@ class LateBluetoothTest {
     }
 
     @Test
-    fun `a run that starts right after the repair asks nothing`() {
+    fun `a run that starts right after the late connection asks nothing`() {
         lateBluetooth()
         play(14_799)
         pause(16_000)
         at(60_000)
 
         assertEquals(emptyList<Long>(), stoppedAt)
-        assertEquals("late bluetooth: music stopped after 1.2 s, not counted: it started less than 5 s after the repair time", lines.last())
+        assertEquals("late bluetooth: music stopped after 1.2 s, not counted: it started less than 5 s after the late connection was sure", lines.last())
     }
 
     @Test
-    fun `music that stopped before the repair says nothing about it`() {
+    fun `music that stopped before the late connection was sure does not count`() {
         play(4_100)
         a2dpUp(12_000)
         btAddr(13_200, 0)
@@ -490,19 +361,18 @@ class LateBluetoothTest {
     }
 
     @Test
-    fun `music that ran through the repair counts its 15 s from the repair, one line only`() {
+    fun `music that ran through the late connection counts its 15 s from there, one line only`() {
         play(4_100)
         lateBluetooth()
-        carStartsAgain(9_900)
         at(24_799)
-        assertEquals(2, lines.size)
+        assertEquals(1, lines.size)
         at(24_800)
         assertEquals("late bluetooth: music played for 15 s", lines.last())
         pause(30_000)
         play(31_000)
         at(90_000)
 
-        assertEquals(3, lines.size)
+        assertEquals(2, lines.size)
     }
 
     @Test
@@ -519,12 +389,11 @@ class LateBluetoothTest {
     @Test
     fun `every line starts with the same words`() {
         lateBluetooth()
-        carStartsAgain(9_900)
         play(30_000)
         pause(31_000)
         at(60_000)
 
-        assertTrue(lines.toString(), lines.size == 3 && lines.all { it.startsWith("late bluetooth: ") })
+        assertTrue(lines.toString(), lines.size == 2 && lines.all { it.startsWith("late bluetooth: ") })
     }
 
     private companion object {

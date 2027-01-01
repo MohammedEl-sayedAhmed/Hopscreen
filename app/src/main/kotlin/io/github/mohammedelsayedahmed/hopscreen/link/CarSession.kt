@@ -37,6 +37,9 @@ class CarSession(
     private var lastBitRate: Int = -1
     private var encoder: CarVideoEncoder? = null
     private var pxc: PxcChannel? = null
+    /** True when the first message to the car waited for Bluetooth (#282). */
+    @Volatile internal var waitedForBluetooth = false
+        private set
     /** Only for a QDLink car. */
     @Volatile private var lateBluetooth: LateBluetoothWatch? = null
     private val features = CarFeatures(context)
@@ -76,8 +79,11 @@ class CarSession(
     internal var openFailure: OpenFailure? = null
         private set
 
-    /** [reconnectTry] is the number of the reconnect try that makes this start, 0 for a start of its own. */
-    fun start(reconnectTry: Int = 0): Boolean {
+    /**
+     * [reconnectTry] is the number of the reconnect try that makes this start, 0 for a start of its own.
+     * [pluggedInAt] is when the cable went in, in [android.os.SystemClock.elapsedRealtime] milliseconds.
+     */
+    fun start(reconnectTry: Int = 0, pluggedInAt: Long = android.os.SystemClock.elapsedRealtime()): Boolean {
         val accessory = accessory ?: return false
         var error: Exception? = null
         val conn = UsbAccessoryConnection.open(context, accessory) { error = it } ?: run {
@@ -96,8 +102,12 @@ class CarSession(
         locationSetting.start()
         transport = if (accessory.manufacturer == QdTransport.MANUFACTURER) {
             QdTransport(conn, logger, this, onClosed = ::onTransportClosed).also {
-                lateBluetooth = LateBluetoothWatch(context, logger, it::repeatAppStatus, onMusicStopped).also(LateBluetoothWatch::start)
-                it.start()
+                val watch = LateBluetoothWatch(context, logger, pluggedInAt, sendFirst = it::sendFirst, onMusicStopped)
+                lateBluetooth = watch
+                // Android Auto does not start during the wait. It asks for the picture in the shape of the car's screen, and
+                // the car tells its size only after the first message.
+                waitedForBluetooth = watch.start()
+                it.start(hold = waitedForBluetooth)
             }
         } else {
             AdbTransport(conn, logger, channels(), ::onTransportClosed).also { it.start() }
@@ -132,6 +142,8 @@ class CarSession(
 
     private fun onTransportClosed(reason: String) {
         Log.i(TAG, "transport closed: $reason")
+        // Read before release, which clears the sign that the car shows the picture.
+        lateBluetooth?.linkEnded(QdTransport.isWatchdog(reason), ConnectionStateHolder.snapshot.carShowsPicture)
         release()
         ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = reason) }
         onEnded(reason)
@@ -187,7 +199,6 @@ class CarSession(
     }
 
     override fun onCarCodes(codes: io.github.mohammedelsayedahmed.hopscreen.car.CarCodes) {
-        lateBluetooth?.carInfo()
         io.github.mohammedelsayedahmed.hopscreen.car.CarIdentityFinder.onCar(context, codes, logger)
     }
 
@@ -556,7 +567,6 @@ class CarSession(
             pullQueue.clear()
         }
         logger.log("data stream open; encoded so far=$framesEncoded, requesting keyframe")
-        lateBluetooth?.videoStart()
         ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.STREAMING) }
         encoder?.requestKeyFrame()
         display.redraw()

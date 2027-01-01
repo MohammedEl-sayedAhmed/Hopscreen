@@ -272,7 +272,8 @@
     <string name="dev_page_starting">جارٍ البدء</string>
     <string name="dev_page_not_responding">لا تستجيب</string>
     <string name="dev_page_closed">مغلقة</string>
-    <string name="dev_late_bluetooth">إصلاح الموسيقى بعد اتصال متأخر للبلوتوث</string>
+    <string name="dev_wait_bluetooth">انتظار البلوتوث قبل الاتصال بالسيارة</string>
+    <string name="dev_wait_bluetooth_body">تجربة للموسيقى التي تتوقف بعد ثوانٍ قليلة. قد تتأخر صورة السيارة حتى 10 ثوانٍ.</string>
     <string name="dev_group_picture">اختبارات الصورة</string>
     <string name="dev_custom_size">حجم مخصص</string>
     <string name="dev_custom_size_body">يستبدل جودة الصورة، ويستخدم أقرب حجم يقدّمه &#8296;Android&#160;Auto&#8297;.</string>

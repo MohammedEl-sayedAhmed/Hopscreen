@@ -270,24 +270,6 @@ class QdRecordedDriveReplayTest {
     }
 
     @Test
-    fun `another AppStatus is the same block as at the start, and it closes nothing`() {
-        var closed: String? = null
-        qd = QdTransport(conn, logger, host) { closed = it }
-        replay(recordedSession)
-        qd.repeatAppStatus()
-
-        val writer = Thread({ qd.writeLoop() }, "test-qd-writer").apply { isDaemon = true; start() }
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        fun blocks() = wire.readBytes().toList().chunked(QdFrames.CHUNK).filter { QdBin.isBin(it.toByteArray()) }
-        while (blocks().isEmpty() && System.nanoTime() < deadline) Thread.sleep(10)
-        writer.interrupt()
-        writer.join(TimeUnit.SECONDS.toMillis(5))
-
-        assertEquals(listOf(QdFrames.appStatus(Build.VERSION.SDK_INT).toList()), blocks())
-        assertEquals(null, closed)
-    }
-
-    @Test
     fun `CAR_INFO hands the car codes to the session`() {
         replay(listOf(carInfo))
 

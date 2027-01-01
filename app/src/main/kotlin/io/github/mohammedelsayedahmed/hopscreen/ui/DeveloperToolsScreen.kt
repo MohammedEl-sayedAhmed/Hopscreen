@@ -71,9 +71,9 @@ fun DeveloperToolsScreen(onBack: () -> Unit, onCarTest: () -> Unit) {
         GroupLabel(stringResource(R.string.adv_sound))
         DashGroup {
             SwitchRow(
-                stringResource(R.string.dev_late_bluetooth), null,
-                AppSettings.lateBluetoothRepair(context), "devtools.late_bluetooth_repair",
-            ) { AppSettings.putBoolean(context, AppSettings.KEY_LATE_BLUETOOTH_REPAIR, it) }
+                stringResource(R.string.dev_wait_bluetooth), stringResource(R.string.dev_wait_bluetooth_body),
+                AppSettings.waitForBluetooth(context), "devtools.wait_for_bluetooth",
+            ) { AppSettings.putBoolean(context, AppSettings.KEY_WAIT_FOR_BLUETOOTH, it) }
         }
 
         GroupLabel(stringResource(R.string.dev_group_picture))

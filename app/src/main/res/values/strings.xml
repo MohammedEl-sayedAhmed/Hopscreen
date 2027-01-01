@@ -281,7 +281,8 @@
     <string name="dev_page_starting">Starting</string>
     <string name="dev_page_not_responding">Not responding</string>
     <string name="dev_page_closed">Closed</string>
-    <string name="dev_late_bluetooth">Repair music after a late Bluetooth connection</string>
+    <string name="dev_wait_bluetooth">Wait for Bluetooth before connecting to the car</string>
+    <string name="dev_wait_bluetooth_body">A test for music that stops after a few seconds. The car picture can come up to 10 seconds later.</string>
     <string name="dev_group_picture">Picture tests</string>
     <string name="dev_custom_size">Custom size</string>
     <string name="dev_custom_size_body">Replaces Picture quality. Uses the closest size Android&#160;Auto offers.</string>

@@ -1,5 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.service
 
+import io.github.mohammedelsayedahmed.hopscreen.link.QdTransport
+
 /**
  * When to ask the driver to plug the cable in again. There are two reasons, each with its own text, and never two
  * notices at the same time.
@@ -9,6 +11,7 @@ package io.github.mohammedelsayedahmed.hopscreen.service
  * plug-in: the car answered the first messages, then stopped reading, and each new session on the same plug-in
  * read nothing. A start 5.5 s after the plug-in worked. The phone is the USB accessory, so only the car can start the link again,
  * and it does so on a new plug-in. No app can force that: a USB reset needs a system permission.
+ * A first message that waited for Bluetooth comes late in the same way (`BluetoothWait`, #282).
  *
  * Only a session that the link's watchdog closed means that the car stopped. An unplug ends a session too,
  * with a failed read or write. The phone reports that end before or after it reports the unplug, so the end
@@ -46,11 +49,12 @@ internal class ReplugNotice(
     }
 
     /**
-     * A session of this plug-in ended. Asks once when the car stopped serving it: the session started late,
-     * the car showed no picture, and the watchdog closed it.
+     * A session of this plug-in ended. Asks once when the car stopped serving it: the session started late or its
+     * first message [waited] for Bluetooth, the car showed no picture, and the watchdog closed it.
      */
-    fun sessionEnded(closeReason: String) {
-        if (!lateStart || carShowedPicture || asked || musicAsked || !closeReason.startsWith(WATCHDOG)) return
+    fun sessionEnded(closeReason: String, waited: Boolean = false) {
+        if (!pluggedIn || !(lateStart || waited)) return
+        if (carShowedPicture || asked || musicAsked || !QdTransport.isWatchdog(closeReason)) return
         asked = true
         show(closeReason)
     }
@@ -83,9 +87,6 @@ internal class ReplugNotice(
     companion object {
         /** A start this long after the plug-in is late. A start that Android takes at once comes under 1 s after it. */
         const val LATE_START_MS = 3_000L
-
-        /** How the reason of a session starts when the car stopped reading or answering (`QdTransport.watchdog`). */
-        private const val WATCHDOG = "watchdog"
 
         /** True for a start [delayMs] after the plug-in that is late. A negative delay means that the plug-in time is not known. */
         fun isLateStart(delayMs: Long): Boolean = delayMs >= LATE_START_MS

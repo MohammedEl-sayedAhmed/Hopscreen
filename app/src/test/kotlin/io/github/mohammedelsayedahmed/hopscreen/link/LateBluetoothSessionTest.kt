@@ -1,6 +1,8 @@
 package io.github.mohammedelsayedahmed.hopscreen.link
 
 import android.app.NotificationManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.res.Resources
 import android.hardware.usb.UsbAccessory
@@ -18,7 +20,6 @@ import android.view.MotionEvent
 import android.view.Surface
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaSessionProbe
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog.Music
-import io.github.mohammedelsayedahmed.hopscreen.car.CarCodes
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionPhase
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionSnapshot
 import io.github.mohammedelsayedahmed.hopscreen.connection.ConnectionStateHolder
@@ -32,7 +33,9 @@ import java.io.File
 import java.io.FileInputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.ArgumentMatchers.any
@@ -50,12 +53,12 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 
 /**
- * #233: the real [CarSession], [QdTransport] and [LateBluetoothWatch] on made-up Android classes. The car's messages have
+ * #233, #282: the real [CarSession], [QdTransport] and [LateBluetoothWatch] on made-up Android classes. The car's messages have
  * the recorded shapes and made-up values. The clock and the main thread stand still until the test moves them.
  */
 class LateBluetoothSessionTest {
     private val closeables = mutableListOf<AutoCloseable>()
-    private val prefs = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to true))
+    private val prefs = FakeSharedPreferences(mapOf(AppSettings.KEY_WAIT_FOR_BLUETOOTH to true))
     private val context = prefs.context()
     private val audio = mock(AudioManager::class.java)
     private val probe = mock(AaSessionProbe::class.java)
@@ -70,6 +73,7 @@ class LateBluetoothSessionTest {
     /** Runnables that wait on the main thread, with their time. */
     private val delayed = mutableListOf<Pair<Long, Runnable>>()
     private var musicStops = 0
+    private val bluetooth = mock(BluetoothAdapter::class.java)
 
     private fun <T : AutoCloseable> T.closeLater() = also { closeables.add(0, it) }
 
@@ -102,6 +106,10 @@ class LateBluetoothSessionTest {
         `when`(context.getSystemService(AudioManager::class.java)).thenReturn(audio)
         `when`(context.getSystemService(NotificationManager::class.java)).thenReturn(mock(NotificationManager::class.java))
         `when`(audio.getDevices(anyInt())).thenReturn(arrayOf())
+        val bluetoothManager = mock(BluetoothManager::class.java)
+        `when`(bluetoothManager.adapter).thenReturn(bluetooth)
+        `when`(bluetooth.isEnabled).thenReturn(true)
+        `when`(context.getSystemService(BluetoothManager::class.java)).thenReturn(bluetoothManager)
         // Android Auto runs already, so the session takes it over and starts no thread.
         activeProbe(probe)
     }
@@ -244,7 +252,7 @@ class LateBluetoothSessionTest {
 
     private fun calls(mock: Any, name: String) = mockingDetails(mock).invocations.count { it.method.name == name }
 
-    // --- from the phone's Bluetooth output to the second AppStatus ---
+    // --- the wait for Bluetooth, and the music after a late connection ---
 
     private fun device(id: Int, type: Int): AudioDeviceInfo = mock(AudioDeviceInfo::class.java).also {
         `when`(it.id).thenReturn(id)
@@ -254,7 +262,16 @@ class LateBluetoothSessionTest {
 
     /** A session whose accessory opened, with a transport that only records what it is told. */
     private fun startedSession(): Pair<CarSession, QdTransport> {
+        if (::transports.isInitialized) {
+            closeables.remove(transports)
+            transports.close()
+        }
         transports = mockConstruction(QdTransport::class.java).closeLater()
+        val session = openSession(QdTransport.MANUFACTURER)
+        return session to transports.constructed().single()
+    }
+
+    private fun openSession(maker: String): CarSession {
         val file = File.createTempFile("late-bluetooth", null).apply { deleteOnExit() }
         val pfd = mock(ParcelFileDescriptor::class.java)
         val open = FileInputStream(file).closeLater()
@@ -263,14 +280,14 @@ class LateBluetoothSessionTest {
         `when`(usb.openAccessory(any())).thenReturn(pfd)
         `when`(context.getSystemService(Context.USB_SERVICE)).thenReturn(usb)
         val accessory = mock(UsbAccessory::class.java)
-        `when`(accessory.manufacturer).thenReturn(QdTransport.MANUFACTURER)
+        `when`(accessory.manufacturer).thenReturn(maker)
         val session = CarSession(context, accessory, onMusicStopped = { musicStops++ }) {}
-        assertEquals(true, session.start())
-        return session to transports.constructed().single()
+        assertEquals(true, session.start(pluggedInAt = clock - OPENED_AFTER))
+        return session
     }
 
     private fun outputs() = mockingDetails(audio).invocations
-        .single { it.method.name == "registerAudioDeviceCallback" }.arguments[0] as AudioDeviceCallback
+        .last { it.method.name == "registerAudioDeviceCallback" }.arguments[0] as AudioDeviceCallback
 
     /** Moves the clock, and runs what waits on the main thread on its time. */
     private fun pass(ms: Long) {
@@ -284,70 +301,158 @@ class LateBluetoothSessionTest {
         clock = end
     }
 
+    private val a2dp = device(7, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+    private val sco = device(8, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+    private val memory get() = AppSettings.bluetoothWaitMemory(context)
+
     private fun lateBluetooth(session: CarSession) {
         pass(8_500)
         session.onCarBluetooth(0)
         pass(300)
-        outputs().onAudioDevicesAdded(arrayOf(device(7, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)))
+        outputs().onAudioDevicesAdded(arrayOf(a2dp))
+    }
+
+    /** The transport closes, as its watchdog or a read error does. */
+    private fun CarSession.closeLink(reason: String) {
+        CarSession::class.java.getDeclaredMethod("onTransportClosed", String::class.java).apply { isAccessible = true }.invoke(this, reason)
     }
 
     @Test
     fun `the watch starts before the first message goes to the car`() {
         val (_, qd) = startedSession()
 
-        verify(qd).start()
         val order = org.mockito.Mockito.inOrder(audio, qd)
         order.verify(audio).registerAudioDeviceCallback(any(), any())
-        order.verify(qd).start()
+        order.verify(qd).start(false)
     }
 
     @Test
-    fun `A2DP and a 0 in an open session send AppStatus again 1 s later`() {
+    fun `the first message waits for both outputs`() {
+        memory.hadOutputs = true
         val (session, qd) = startedSession()
-        lateBluetooth(session)
-        pass(999)
-        verify(qd, never()).repeatAppStatus()
+        verify(qd).start(true)
+        assertTrue(session.waitedForBluetooth)
+        pass(3_000)
+        outputs().onAudioDevicesAdded(arrayOf(sco, device(9, AudioDeviceInfo.TYPE_WIRED_HEADPHONES)))
+        pass(1_000)
+        outputs().onAudioDevicesRemoved(arrayOf(sco))
+        outputs().onAudioDevicesAdded(arrayOf(a2dp))
+        verify(qd, never()).sendFirst()
+        outputs().onAudioDevicesAdded(arrayOf(sco))
+        verify(qd, times(1)).sendFirst()
+        pass(60_000)
+
+        verify(qd, times(1)).sendFirst()
+        assertEquals(1, logged("late bluetooth: the first message waited 4.0 s: both Bluetooth outputs are up").size)
+    }
+
+    @Test
+    fun `with no Bluetooth the first message goes out 10 s after the plug-in`() {
+        memory.hadOutputs = true
+        val (_, qd) = startedSession()
+        pass(10_000 - OPENED_AFTER - 1)
+        verify(qd, never()).sendFirst()
         pass(1)
 
-        verify(qd, times(1)).repeatAppStatus()
-        pass(60_000)
-        verify(qd, times(1)).repeatAppStatus()
+        verify(qd, times(1)).sendFirst()
+        assertEquals(1, memory.missedWaits)
     }
 
     @Test
-    fun `an output that was there when the link opened, or that is no music output, does nothing`() {
-        val before = arrayOf(device(7, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
-        `when`(audio.getDevices(anyInt())).thenReturn(before)
+    fun `a link that has the outputs makes the next one wait`() {
         val (session, qd) = startedSession()
+        assertFalse(session.waitedForBluetooth)
+        outputs().onAudioDevicesAdded(arrayOf(a2dp, sco))
+        verify(qd, never()).sendFirst()
+
+        verify(startedSession().second).start(true)
+    }
+
+    @Test
+    fun `no wait with the outputs up, with Bluetooth off, with the switch off or with no watch`() {
+        memory.hadOutputs = true
+        `when`(audio.getDevices(anyInt())).thenReturn(arrayOf(a2dp, sco))
+        verify(startedSession().second).start(false)
+        `when`(audio.getDevices(anyInt())).thenReturn(arrayOf())
+
+        `when`(bluetooth.isEnabled).thenReturn(false)
+        verify(startedSession().second).start(false)
+        `when`(bluetooth.isEnabled).thenReturn(true)
+
+        AppSettings.putBoolean(context, AppSettings.KEY_WAIT_FOR_BLUETOOTH, false)
+        verify(startedSession().second).start(false)
+        AppSettings.putBoolean(context, AppSettings.KEY_WAIT_FOR_BLUETOOTH, true)
+        verify(startedSession().second).start(true)
+
+        doThrow(IllegalStateException("made-up fault")).`when`(audio).registerAudioDeviceCallback(any(), any())
+        verify(startedSession().second).start(false)
+    }
+
+    @Test
+    fun `a CarbitLink car gets no wait and no watch`() {
+        memory.hadOutputs = true
+        val adb = mockConstruction(AdbTransport::class.java).closeLater()
+        mockConstruction(MirrorControlChannel::class.java).closeLater()
+        val session = openSession("made-up maker")
+
+        verify(adb.constructed().single()).start()
+        assertFalse(session.waitedForBluetooth)
+        verify(audio, never()).registerAudioDeviceCallback(any(), any())
+    }
+
+    @Test
+    fun `a car that the watchdog gives up after a wait ends the waits, and other ends do not`() {
+        memory.hadOutputs = true
+        val stuck = "watchdog: a write has been stuck for 10s"
+
+        startedSession().first.also { pass(20_000) }.closeLink("read failed: made-up")
+        assertFalse("an unplug", memory.refused)
+
+        memory.missedWaits = 0
+        val (session, _) = startedSession()
+        pass(20_000)
+        session.onCarShowsPicture()
+        session.closeLink(stuck)
+        assertFalse("the car showed the picture", memory.refused)
+
+        memory.missedWaits = 0
+        startedSession().first.also { pass(20_000) }.closeLink(stuck)
+        assertTrue(memory.refused)
+        verify(startedSession().second).start(false)
+    }
+
+    @Test
+    fun `the end of the link during the wait sends nothing`() {
+        memory.hadOutputs = true
+        val (session, qd) = startedSession()
+        pass(3_000)
+        session.closeLink("read failed: made-up")
+        pass(60_000)
+
+        verify(qd, never()).sendFirst()
+        assertEquals(0, memory.missedWaits)
+        assertEquals(1, logged("late bluetooth: the first message waited 3.0 s: the link ended before it").size)
+    }
+
+    @Test
+    fun `an output that was there when the link opened, or that is no music output, is no late connection`() {
+        val before = arrayOf(a2dp)
+        `when`(audio.getDevices(anyInt())).thenReturn(before)
+        val (session, _) = startedSession()
         // Android lists the known outputs again in the first call.
         outputs().onAudioDevicesAdded(before)
-        outputs().onAudioDevicesAdded(arrayOf(device(8, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)))
+        outputs().onAudioDevicesAdded(arrayOf(sco))
         session.onCarBluetooth(0)
         pass(60_000)
 
-        verify(qd, never()).repeatAppStatus()
+        assertEquals(emptyList<String>(), logged("late bluetooth: the car's Bluetooth connected late"))
     }
 
     @Test
-    fun `with the switch off the car gets nothing`() {
-        AppSettings.putBoolean(context, AppSettings.KEY_LATE_BLUETOOTH_REPAIR, false)
-        val (session, qd) = startedSession()
-        lateBluetooth(session)
-        pass(60_000)
-
-        verify(qd, never()).repeatAppStatus()
-        assertEquals(1, logged("late bluetooth: the switch is off").size)
-    }
-
-    @Test
-    fun `the car's answer, the touches and the music reach the rules`() {
+    fun `the touches and the music reach the rules`() {
         val (session, _) = startedSession()
         lateBluetooth(session)
         pass(1_100)
-        session.onCarCodes(CarCodes.of("999", "XYZ", "998", "", "000000X00000001"))
-        session.onDataStreamOpen(FakeStream())
-        assertEquals(1, logged("late bluetooth: the car repeated its start messages").size)
-
         // The start of the encoder puts Android Auto on the car's screen, and the session listens to its music.
         session.onCaptureConfig(CaptureConfig(1760, 720, 60, 1, 3_801_600, 0, 0, 0, align = 2))
         session.onCarShowsPicture()
@@ -373,12 +478,17 @@ class LateBluetoothSessionTest {
 
     @Test
     fun `the end of the session ends the watch`() {
-        val (session, qd) = startedSession()
+        val (session, _) = startedSession()
         lateBluetooth(session)
         CarSession::class.java.getDeclaredMethod("release").apply { isAccessible = true }.invoke(session)
         pass(60_000)
 
-        verify(qd, never()).repeatAppStatus()
+        assertEquals(emptyList<String>(), logged("late bluetooth: the car's Bluetooth connected late"))
         verify(audio).unregisterAudioDeviceCallback(any())
+    }
+
+    private companion object {
+        /** From the plug-in to the open link. */
+        const val OPENED_AFTER = 200L
     }
 }
