@@ -144,6 +144,31 @@ class ReplugNoticeTest {
         assertNull(showing)
     }
 
+    @Test
+    fun aFirstMessageThatWaitedCountsAsLate() {
+        // The start came on time, and the first message waited for Bluetooth (#282).
+        notice.cableStarted(40)
+        notice.sessionEnded(unplugWhileReading, waited = true)
+        assertEquals(0, shown)
+        notice.sessionEnded(stuckWrite, waited = true)
+        assertEquals(stuckWrite, showing)
+        // The session after it starts at once and ends the same way: one notice is enough.
+        notice.sessionEnded(stuckWrite, waited = false)
+        assertEquals(1, shown)
+    }
+
+    @Test
+    fun aWaitThatTheCarTookOrThatTheUnplugEndedAsksNothing() {
+        notice.cableStarted(40)
+        notice.carShowsPicture()
+        notice.sessionEnded(stuckWrite, waited = true)
+        assertEquals("the car showed the picture", 0, shown)
+        notice.cableStarted(40)
+        notice.plugInOver()
+        notice.sessionEnded(stuckWrite, waited = true)
+        assertEquals("the cable is out", 0, shown)
+    }
+
     // --- the music that stops after a late Bluetooth connection (#233) ---
 
     @Test

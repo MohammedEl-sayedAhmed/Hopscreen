@@ -95,6 +95,8 @@ class Scenario:
     # Ticket 233: seconds after the first picture at which the car's Bluetooth music link comes up. The car then sends
     # BT_ADDR with NeedAutoConnect 0.
     bluetooth_after: float | None = None
+    # Ticket 282: a first message later than this after the accessory start shows that the phone waited. None: no verdict.
+    waited_from: float | None = None
 
 
 def car_info(scenario):
@@ -300,6 +302,12 @@ class FakeCar:
                        else "in time, so this is a normal session")
             self._event(now, f"the first message came {waited:.3f} s after the accessory start, "
                              f"limit {self.sc.late_limit:g} s: {verdict}")
+        if st.phone_starts == 1 and self.sc.waited_from is not None:
+            took = now - st.zero
+            verdict = "the phone waited" if took > self.sc.waited_from else "the phone did not wait"
+            before = sum(st.from_phone.values()) - 1
+            self._event(now, f"the first message came {took:.3f} s after the accessory start: {verdict}. "
+                             f"Messages before AppStatus: {before}")
         self._after(now, CAR_INFO_S, lambda t: self._command(t, "CAR_INFO", car_info(self.sc)))
 
     def _on_json(self, now, item):

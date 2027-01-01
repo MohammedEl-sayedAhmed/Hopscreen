@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -239,14 +239,16 @@ class QdTransport(
     private val onClosed: (String) -> Unit,
 ) : CarTransport {
 
-    private val queue = LinkedBlockingQueue<Queued>()
+    private val queue = LinkedBlockingDeque<Queued>()
     private val backlog = AtomicInteger()
     private val closed = AtomicBoolean()
     /** Video, heartbeats, repeated messages and touch moves as one line per second. */
     private val meter = io.github.mohammedelsayedahmed.hopscreen.diagnostics.TrafficMeter({ logger.log(it) })
     private var writer: Thread? = null
     private var timer: Thread? = null
-    private val startedAt = System.currentTimeMillis()
+    /** When AppStatus went out. The watchdog counts from here, so a wait before it ends no link. */
+    @Volatile private var startedAt = System.currentTimeMillis()
+    private val startSent = AtomicBoolean()
     @Volatile private var lastReadAt = startedAt
     @Volatile private var reads = 0
     @Volatile private var writeSince = 0L
@@ -254,7 +256,7 @@ class QdTransport(
     /** The car's first frame was 5A5A. */
     private var json = false
     private var appStatusResends = 0
-    private var appStatusAt = startedAt
+    @Volatile private var appStatusAt = startedAt
     @Volatile private var whitelist = false
     private var whitelistWanted = false
     private var carW = 800
@@ -275,22 +277,41 @@ class QdTransport(
     @Volatile private var videoBytes = 0L
     private val video = VideoStream()
 
-    fun start() {
+    /**
+     * Opens the link. With [hold], nothing goes to the car before [sendFirst]: the car's messages are read and handled,
+     * and the answers wait in the queue behind AppStatus.
+     */
+    fun start(hold: Boolean = false) {
         val a = conn.accessory
         logger.log("QD accessory: manufacturer=${a.manufacturer} model=${a.model} version=${a.version} " +
             "description=${a.description} uri=${a.uri} serial=${runCatching { a.serial }.getOrNull()}")
-        writer = thread(name = "QDLink-writer", isDaemon = true) {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
-            writeLoop()
-        }
-        logger.log("QD TX: AppStatus (!BIN)")
-        send(QdFrames.appStatus(Build.VERSION.SDK_INT))
+        if (!hold) sendFirst()
         thread(name = "QDLink-reader", isDaemon = true) {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+            urgent()
             readLoop()
+        }
+    }
+
+    /** Sends AppStatus and starts the writer and the timer, which sends the heartbeats and runs the watchdog. Only the first call counts. */
+    fun sendFirst() {
+        if (closed.get() || !startSent.compareAndSet(false, true)) return
+        val now = System.currentTimeMillis()
+        startedAt = now
+        lastReadAt = now
+        appStatusAt = now
+        logger.log("QD TX: AppStatus (!BIN)")
+        val first = Queued(QdFrames.appStatus(Build.VERSION.SDK_INT), video = false)
+        backlog.addAndGet(first.bytes.size)
+        queue.putFirst(first)
+        writer = thread(name = "QDLink-writer", isDaemon = true) {
+            urgent()
+            writeLoop()
         }
         timer = thread(name = "QDLink-timer", isDaemon = true) { timerLoop() }
     }
+
+    /** Only a wish: a refused priority must not end the thread, and with it the app. It is also refused in the unit tests. */
+    private fun urgent() = runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
 
     override fun stop(reason: String) {
         if (!closed.compareAndSet(false, true)) return
@@ -510,8 +531,8 @@ class QdTransport(
             }
             "LAND_MODE_REQ" -> sendCmd("LAND_MODE_RSP", JSONObject().put("Orientation", para.optInt("Orientation"))
                 .put("Authority", 1).put("StatusArg", 0))
-            // The car's Bluetooth state, as one readable line for #131. The app does not answer it. A 0 can lead to
-            // another AppStatus (LateBluetooth, #233).
+            // The car's Bluetooth state, as one readable line for #131. The app does not answer it. A 0 is a sign
+            // that the car's Bluetooth connected late (LateBluetooth).
             "BT_ADDR" -> {
                 logger.log(carBluetoothLine(para))
                 host.onCarBluetooth(numberField(para, "NeedAutoConnect").toIntOrNull())
@@ -677,20 +698,12 @@ class QdTransport(
 
     /** The car is alive but missed our AppStatus: send it again, a few times at most. */
     private fun resendAppStatus() {
+        if (!startSent.get()) return
         val now = System.currentTimeMillis()
         if (appStatusResends >= APP_STATUS_RESENDS || now - appStatusAt < APP_STATUS_GAP_MS) return
         appStatusResends++
         appStatusAt = now
         logger.log("QD TX: AppStatus again ($appStatusResends/$APP_STATUS_RESENDS), the car sends heartbeats but no CAR_INFO")
-        send(QdFrames.appStatus(Build.VERSION.SDK_INT))
-    }
-
-    /**
-     * Sends AppStatus one more time in an open session (#233). A car that got it two times at the start of a session
-     * answered each one with all its start messages, so [onCommand] has to take them again.
-     */
-    fun repeatAppStatus() {
-        logger.log("QD TX: AppStatus again, in the open session")
         send(QdFrames.appStatus(Build.VERSION.SDK_INT))
     }
 
@@ -828,15 +841,21 @@ class QdTransport(
         private const val CAR_TALKING_MS = 5_000L
         private const val HANDSHAKE_MS = 12_000L
 
+        /** How each reason of [watchdog] starts. */
+        private const val WATCHDOG = "watchdog"
+
+        /** True when the watchdog closed the session with [reason]: the car stopped reading or answering. */
+        internal fun isWatchdog(reason: String) = reason.startsWith(WATCHDOG)
+
         /** Why to end a session the car stopped serving, so the service can reopen it; null while it's healthy. */
         internal fun watchdog(now: Long, startedAt: Long, lastReadAt: Long, carSpoke: Boolean, carInfo: Boolean, writeSince: Long): String? {
             val silent = now - lastReadAt
             val stuck = if (writeSince == 0L) 0L else now - writeSince
             return when {
-                carSpoke && silent >= SILENT_CLOSE_MS -> "watchdog: no bytes from the car for ${silent / 1000}s"
+                carSpoke && silent >= SILENT_CLOSE_MS -> "$WATCHDOG: no bytes from the car for ${silent / 1000}s"
                 stuck >= STUCK_CLOSE_MS && (silent >= CAR_TALKING_MS || stuck >= STUCK_TALKING_CLOSE_MS) ->
-                    "watchdog: a write has been stuck for ${stuck / 1000}s"
-                !carInfo && now - startedAt >= HANDSHAKE_MS -> "watchdog: no CAR_INFO after ${HANDSHAKE_MS / 1000}s"
+                    "$WATCHDOG: a write has been stuck for ${stuck / 1000}s"
+                !carInfo && now - startedAt >= HANDSHAKE_MS -> "$WATCHDOG: no CAR_INFO after ${HANDSHAKE_MS / 1000}s"
                 else -> null
             }
         }

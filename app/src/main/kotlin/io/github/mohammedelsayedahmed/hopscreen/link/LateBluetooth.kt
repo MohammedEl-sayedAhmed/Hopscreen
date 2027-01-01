@@ -1,29 +1,26 @@
 package io.github.mohammedelsayedahmed.hopscreen.link
 
 import io.github.mohammedelsayedahmed.hopscreen.aa.AaStatusLog.Music
+import io.github.mohammedelsayedahmed.hopscreen.link.BluetoothWait.Companion.seconds
 
 /**
- * What to do when the car's Bluetooth music link comes up while the car link is already open (#233, AgDR-0026).
+ * Sees when the car stops the music because its Bluetooth connected late (#131, #233), and asks for a notice that tells
+ * the driver to plug the cable in again. That is the only thing that helped each time.
  *
- * The car seems to set up the phone's music when it gets AppStatus, the first message of the phone. When its Bluetooth
- * comes up later, it sends `NeedAutoConnect` 0, and then it stops the music a few seconds after each start (#131). A
- * music link (A2DP) that comes up late is not enough as a sign: in 5 links of the logs the car then sent 1, and the
- * music was normal. So this class waits for both, A2DP and the 0, and sends AppStatus one more time [WAIT_MS] later.
- * **No car has shown yet that this repairs the music.** When the music still stops by itself, it asks for a notice that tells the driver to plug the
- * cable in again.
+ * When the car's Bluetooth comes up after AppStatus, the first message of the phone, the car sends `NeedAutoConnect` 0,
+ * and then it stops the music a few seconds after each start. A music link (A2DP) that comes up late is not enough as a
+ * sign: in 5 links of the logs the car then sent 1, and the music was normal. So this class waits for both, A2DP and the
+ * 0, and judges the music only after that. [BluetoothWait] tries to keep this from happening (AgDR-0038).
  *
  * One object for each opening of the car link. It has no clock and no Android types: each call gets the time in
  * milliseconds. After each call, the owner calls [tick] at the time that [nextDue] gives. All calls come from one thread.
  */
 internal class LateBluetooth(
     private val openedAt: Long,
-    /** The switch in Developer tools. Off: nothing is sent, and the log says what would have been sent. */
-    private val repairOn: () -> Boolean,
     /** A phone call is on, or the assistant talks. The phone reports the assistant only from Android 16 QPR2 on. */
     private val busy: () -> Boolean,
     /** The car shows the phone's picture (AgDR-0014). */
     private val pageOpen: () -> Boolean,
-    private val sendAppStatus: () -> Unit,
     /** The music stopped by itself after a late Bluetooth connection. Can come more than once. */
     private val musicStopped: () -> Unit,
     log: (String) -> Unit,
@@ -35,17 +32,12 @@ internal class LateBluetooth(
     // The two events that belong together.
     private var a2dpUpAt: Long? = null
     private var zeroAt: Long? = null
-    /** This rise of A2DP had its AppStatus, or its log line when the switch is off. */
+    /** This rise of A2DP had its 0 already. */
     private var handled = false
-    private var sendDue: Long? = null
-    private var waitsForCall = false
+    private var lateDue: Long? = null
 
-    /** When AppStatus went out again, or would have with the switch on. The music is judged from then on. */
-    private var decidedAt: Long? = null
-
-    // The answer of the car.
-    private var sentAt: Long? = null
-    private var carInfoAgain = false
+    /** When the late connection was sure. The music is judged from then on. */
+    private var lateAt: Long? = null
 
     // The music.
     private var playingSince: Long? = null
@@ -66,7 +58,7 @@ internal class LateBluetooth(
     fun a2dpDown() {
         a2dpUpAt = null
         zeroAt = null
-        sendDue = null
+        lateDue = null
     }
 
     /** The car sent `BT_ADDR` with [needAutoConnect]; null when it is not a number. */
@@ -77,22 +69,8 @@ internal class LateBluetooth(
     }
 
     private fun plan(now: Long) {
-        if (handled || sendDue != null || a2dpUpAt == null || zeroAt == null) return
-        waitsForCall = false
-        sendDue = now + WAIT_MS
-    }
-
-    /** The car sent `CAR_INFO`, the first of its start messages. */
-    fun carInfo() {
-        if (sentAt != null) carInfoAgain = true
-    }
-
-    /** The car sent `VIDEO_CTRL` with `PlayStatus` 1, the last of its start messages. */
-    fun videoStart(now: Long) {
-        val sent = sentAt ?: return
-        if (!carInfoAgain) return
-        sentAt = null
-        log("the car repeated its start messages, ${seconds(now - sent)} after AppStatus")
+        if (handled || lateDue != null || a2dpUpAt == null || zeroAt == null) return
+        lateDue = now + SURE_MS
     }
 
     /** A new touch on the car's screen: a finger goes down. */
@@ -115,7 +93,7 @@ internal class LateBluetooth(
             }
             Music.PAUSED, Music.STOPPED -> {
                 val since = playingSince
-                if (since != null && decidedAt != null) stop = Stop(since, now, touched, busy(), pageOpen())
+                if (since != null && lateAt != null) stop = Stop(since, now, touched, busy(), pageOpen())
                 lastRun = if (since != null && state == Music.STOPPED) since to now else null
                 playingSince = null
             }
@@ -128,20 +106,15 @@ internal class LateBluetooth(
     }
 
     /** When [tick] has work next, or null. */
-    fun nextDue(): Long? = listOfNotNull(sendDue, answerDue(), stopDue(), playedDue()).minOrNull()
+    fun nextDue(): Long? = listOfNotNull(lateDue, stopDue(), playedDue()).minOrNull()
 
-    private fun answerDue() = sentAt?.plus(ANSWER_MS)
     private fun stopDue() = stop?.let { it.stoppedAt + GAP_MS }
     private fun playedDue(): Long? {
-        val decided = decidedAt ?: return null
-        return playingSince?.takeIf { !playedLogged }?.let { maxOf(it, decided) + PLAYED_MS }
+        val late = lateAt ?: return null
+        return playingSince?.takeIf { !playedLogged }?.let { maxOf(it, late) + PLAYED_MS }
     }
 
     fun tick(now: Long) {
-        if (due(answerDue(), now)) {
-            sentAt = null
-            log(if (carInfoAgain) "the car sent CAR_INFO again, but no VIDEO_CTRL in 3 s" else "no answer in 3 s")
-        }
         if (due(stopDue(), now)) stop?.let {
             stop = null
             judge(it)
@@ -150,38 +123,29 @@ internal class LateBluetooth(
             playedLogged = true
             log("music played for 15 s")
         }
-        if (due(sendDue, now)) send(now)
+        if (due(lateDue, now)) connectedLate(now)
     }
 
     private fun due(at: Long?, now: Long) = at != null && now >= at
 
-    private fun send(now: Long) {
+    private fun connectedLate(now: Long) {
+        // A call and the assistant pause the music too, so the judging starts after them.
         if (busy()) {
-            if (!waitsForCall) log("AppStatus waits: a call or the assistant is on")
-            waitsForCall = true
-            sendDue = now + WAIT_MS
+            lateDue = now + SURE_MS
             return
         }
-        sendDue = null
+        lateDue = null
         handled = true
-        decidedAt = now
+        lateAt = now
         playedLogged = false
         stop = null
-        val why = "A2DP came up at ${sinceOpen(a2dpUpAt)} and NeedAutoConnect 0 came at ${sinceOpen(zeroAt)}"
+        log("the car's Bluetooth connected late: A2DP came up at ${sinceOpen(a2dpUpAt)} and NeedAutoConnect 0 came at ${sinceOpen(zeroAt)}")
         zeroAt = null // One 0 counts for one time only.
-        if (!repairOn()) {
-            log("the switch is off. AppStatus would go out again ${sinceOpen(now)} after the link opened: $why")
-            return
-        }
-        log("AppStatus goes out again ${sinceOpen(now)} after the link opened: $why")
-        carInfoAgain = false
-        sentAt = now
-        sendAppStatus()
     }
 
     private fun judge(s: Stop) {
         val ran = s.stoppedAt - s.startedAt
-        val decided = decidedAt ?: return
+        val late = lateAt ?: return
         // A stop after a longer run is a normal pause. From PLAYED_MS on, the log has its line already.
         if (ran > SELF_STOP_MS) {
             if (ran < PLAYED_MS) log("music stopped after ${seconds(ran)}, not counted: it played longer than 12 s")
@@ -191,7 +155,7 @@ internal class LateBluetooth(
             s.touched -> "the driver touched the car's screen"
             s.busy || busy() -> "a call or the assistant is on"
             !s.pageOpen -> "the car did not show the picture yet"
-            s.startedAt < decided + SETTLE_MS -> "it started less than 5 s after the repair time"
+            s.startedAt < late + SETTLE_MS -> "it started less than 5 s after the late connection was sure"
             else -> null
         }
         if (normal != null) {
@@ -205,11 +169,8 @@ internal class LateBluetooth(
     private fun sinceOpen(at: Long?) = if (at == null) "?" else seconds(at - openedAt)
 
     companion object {
-        /** From the later of the two events to AppStatus. */
-        const val WAIT_MS = 1_000L
-
-        /** How long the car has for its answer. At a normal start it needs at most 0.6 s. */
-        const val ANSWER_MS = 3_000L
+        /** From the later of the two events until the late connection is sure. An output that goes away before counts for nothing. */
+        const val SURE_MS = 1_000L
 
         /** A stop after a run of at most this long can be a stop by the car. The longest one in the logs was 4.7 s. */
         const val SELF_STOP_MS = 12_000L
@@ -223,15 +184,12 @@ internal class LateBluetooth(
         const val GAP_MS = 2_000L
 
         /**
-         * A run that starts this soon after the repair time is not judged. At a normal start, the car can pause the
+         * A run that starts this soon after the late connection is not judged. At a normal start, the car can pause the
          * first run too. In 7 of 62 links of the logs, it did so for [GAP_MS] or longer with the QDLink page open. These runs
          * began less than 4 s after the link opened, and the pause came at 4.3 to 4.7 s.
          */
         const val SETTLE_MS = 5_000L
 
         const val PLAYED_MS = 15_000L
-
-        /** `0.7 s`. No String.format: it can print Arabic digits. */
-        private fun seconds(ms: Long) = "${ms / 1000}.${ms % 1000 / 100} s"
     }
 }

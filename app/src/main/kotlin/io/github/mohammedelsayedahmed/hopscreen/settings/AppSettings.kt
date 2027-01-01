@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.settings
 
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.BuildIdentity
+import io.github.mohammedelsayedahmed.hopscreen.link.BluetoothWait
 import io.github.mohammedelsayedahmed.hopscreen.wireless.RememberedCar
 import android.content.Context
 import androidx.core.content.edit
@@ -201,13 +202,36 @@ object AppSettings {
         prefs(context).getBoolean("debug_verbose_logging", false)
 
     /**
-     * "Repair music after a late Bluetooth connection" in Developer tools (#233, AgDR-0026). On by default in a preview
-     * build only, until a drive shows that it repairs the music.
+     * "Wait for Bluetooth before connecting to the car" in Developer tools (#282, AgDR-0038). On by default in a preview build
+     * only, until a drive shows that the music goes on.
      */
-    fun lateBluetoothRepair(context: Context, default: Boolean = BuildIdentity.current.isPreview): Boolean =
-        prefs(context).getBoolean(KEY_LATE_BLUETOOTH_REPAIR, default)
+    fun waitForBluetooth(context: Context, default: Boolean = BuildIdentity.current.isPreview): Boolean =
+        prefs(context).getBoolean(KEY_WAIT_FOR_BLUETOOTH, default)
 
-    const val KEY_LATE_BLUETOOTH_REPAIR = "late_bluetooth_repair"
+    /** Turning it on also forgets why the app stopped waiting, so a tester can try again. */
+    fun setWaitForBluetooth(context: Context, on: Boolean) {
+        prefs(context).edit { putBoolean(KEY_WAIT_FOR_BLUETOOTH, on) }
+        if (on) bluetoothWaitMemory(context).let {
+            it.refused = false
+            it.missedWaits = 0
+        }
+    }
+
+    const val KEY_WAIT_FOR_BLUETOOTH = "wait_for_bluetooth"
+
+    /** What the wait keeps from link to link. It holds two yes or no values and a count, and nothing about a device. */
+    internal fun bluetoothWaitMemory(context: Context): BluetoothWait.Memory = object : BluetoothWait.Memory {
+        private val p = prefs(context)
+        override var hadOutputs: Boolean
+            get() = p.getBoolean("bluetooth_wait_had_outputs", false)
+            set(value) = p.edit { putBoolean("bluetooth_wait_had_outputs", value) }
+        override var missedWaits: Int
+            get() = p.getInt("bluetooth_wait_missed", 0)
+            set(value) = p.edit { putInt("bluetooth_wait_missed", value) }
+        override var refused: Boolean
+            get() = p.getBoolean("bluetooth_wait_refused", false)
+            set(value) = p.edit { putBoolean("bluetooth_wait_refused", value) }
+    }
 
     /** "Test buttons over Android Auto" in Developer tools (#239). Off by default. */
     fun aaTestButtons(context: Context): Boolean = prefs(context).getBoolean(KEY_AA_TEST_BUTTONS, false)
@@ -231,11 +255,12 @@ object AppSettings {
     enum class AaSize(val stored: String) { AUTO("auto"), P720("720"), P1080("1080") }
 
     /**
-     * Settings the app no longer has. Nothing read the first four (#44), the last was the crash-log
-     * copy to a public folder. Their stored values are removed once, so the settings log does not list them.
+     * Settings the app no longer has. Nothing read the first four (#44), the fifth was the crash-log
+     * copy to a public folder, and the last was the music repair of #233. Their stored values are removed once, so the settings log does not list them.
      */
     internal val REMOVED_KEYS = listOf(
         "audio_sample_rate", "audio_stereo", "usb_role_override", "auto_reconnect_usb", "auto_save_crash_log",
+        "late_bluetooth_repair",
     )
 
     /** The keys in [stored] that belong to a removed setting. */

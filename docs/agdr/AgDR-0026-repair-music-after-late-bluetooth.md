@@ -2,7 +2,7 @@
 
 **Ticket**: #233
 **Date**: 2026-12-28
-**Status**: accepted (PR for #233). **Not proven in a car.**
+**Status**: replaced by [AgDR-0038](AgDR-0038-wait-for-bluetooth.md) (#282). In four tries, the repair has no proven success. The notice and its rules stay.
 
 ## Context
 

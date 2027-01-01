@@ -23,7 +23,7 @@ def plan(*argv):
 
 class Scenarios(unittest.TestCase):
     def test_every_scenario_of_the_ticket_has_a_command(self):
-        self.assertEqual({"normal", "stops-reading", "silent", "replug", "touch", "late-answer", "late-bluetooth"}, set(cli.SCENARIOS))
+        self.assertEqual({"normal", "stops-reading", "silent", "replug", "touch", "late-answer", "late-bluetooth", "wait-bluetooth"}, set(cli.SCENARIOS))
         for name in cli.SCENARIOS:
             self.assertEqual(name, plan(name).name)
             self.assertEqual(cli.DURATIONS[name], plan(name).duration)
@@ -83,6 +83,13 @@ class Scenarios(unittest.TestCase):
 
         self.assertEqual((12.0, 2.0, 3), (args.after, args.gap, args.times))
         self.assertEqual((15.0, 3.0, 1), (parse("replug").after, parse("replug").gap, parse("replug").times))
+
+    def test_wait_bluetooth_has_two_links_by_default(self):
+        args = parse("wait-bluetooth")
+
+        self.assertEqual((20.0, 3.0, 1), (args.after, args.gap, args.times))
+        self.assertEqual(3.0, plan("wait-bluetooth").waited_from)
+        self.assertIsNone(plan("normal").waited_from)
 
     def test_the_phone_is_named_by_serial_or_by_usb_id(self):
         self.assertEqual("TESTPHONE01", parse("normal", "--serial", "TESTPHONE01").serial)
@@ -209,6 +216,22 @@ class Runs(unittest.TestCase):
         # 6 s of link 1, 2 s of gap, 4 s of link 2.
         self.assertEqual(8.0, round(self.links[1].accessory_started - self.links[0].accessory_started, 3))
         self.assertEqual(12.0, round(self.clock() - self.links[0].accessory_started, 3))
+
+    def test_wait_bluetooth_shows_a_link_with_a_wait_and_one_without(self):
+        first_messages = [6.2, 1.2]
+
+        def connect():
+            self.links.append(Link(FakePhone(self.clock, first_message=first_messages[len(self.links)]), self.clock))
+            return self.links[-1]
+        code, text = self.run_cli("wait-bluetooth", connect=connect)
+
+        self.assertEqual(0, code)
+        one, two = text.split("Fake car report: wait-bluetooth, link 2 of 2")
+        self.assertIn("the first message came 6.200 s after the accessory start: the phone waited. Messages before AppStatus: 0", one)
+        self.assertIn("the first message came 1.200 s after the accessory start: the phone did not wait. Messages before AppStatus: 0", two)
+        for link in self.links:
+            names = [name for _, name in link.pipe.commands()][:6]
+            self.assertEqual(["CAR_INFO", "VIDEO_SUP_REQ", "VIDEO_ARGS", "VIDEO_CTRL", "KEY_FRAME_REQ", "BT_ADDR"], names)
 
     def test_replug_says_when_the_phone_stays_an_accessory(self):
         _, text = self.run_cli("replug", "--after", "3", "--duration", "2", "--times", "2", connect=self.connect(after_cut="accessory"))

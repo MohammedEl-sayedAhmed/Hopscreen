@@ -86,6 +86,8 @@ class UsbLinkForegroundService : Service() {
     /** The last cable start found no accessory attached: the car is off or unplugged. */
     private var accessoryGone = false
     private var stopping = false
+    /** When the cable went in, for every session on this plug-in. */
+    private var pluggedInAt = 0L
 
     private val wirelessLog by lazy { DiagnosticLogger(this, "wireless") }
     private val phoneLog by lazy { DiagnosticLogger(this, "phone") }
@@ -276,7 +278,7 @@ class UsbLinkForegroundService : Service() {
                 // A replaced session's end must not stop the service under the new one.
                 if (session !== s) return@post
                 session = null
-                if (!stopping) replugNotice.sessionEnded(reason)
+                if (!stopping) replugNotice.sessionEnded(reason, waited = s.waitedForBluetooth)
                 if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
                     scheduleTransportReconnect()
                 } else {
@@ -285,7 +287,7 @@ class UsbLinkForegroundService : Service() {
             }
         }
         session = s
-        val started = s.start(transportReconnectAttempts)
+        val started = s.start(transportReconnectAttempts, pluggedInAt)
         accessoryGone = s.openFailure?.notAttached == true
         if (!started) {
             ConnectionStateHolder.update { it.copy(phase = ConnectionPhase.ERROR, lastError = s.openFailure?.reason) }
@@ -639,7 +641,9 @@ class UsbLinkForegroundService : Service() {
      */
     private fun noteCableStart(intent: Intent) {
         val attachedAt = intent.getLongExtra(EXTRA_ATTACHED_AT, 0L)
-        val delayMs = if (attachedAt > 0) SystemClock.elapsedRealtime() - attachedAt else -1L
+        val now = SystemClock.elapsedRealtime()
+        pluggedInAt = if (attachedAt > 0) attachedAt else now
+        val delayMs = if (attachedAt > 0) now - attachedAt else -1L
         replugNotice.cableStarted(delayMs)
         if (delayMs >= 0) serviceLog.log("cable session start ${delayMs}ms after the plug-in${if (ReplugNotice.isLateStart(delayMs)) " (late)" else ""}")
     }

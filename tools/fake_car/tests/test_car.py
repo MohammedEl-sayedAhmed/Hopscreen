@@ -355,6 +355,23 @@ class LateBluetooth(unittest.TestCase):
         self.assertTrue(text.endswith("no picture came before it"), text)
 
 
+class WaitBluetooth(unittest.TestCase):
+    """Ticket 282: the phone holds its first message back until its Bluetooth is up."""
+
+    def test_a_message_before_app_status_is_counted(self):
+        phone = FakePhone(clock := Clock(), first_message=5.0)
+        phone._at(2.0, lambda now: phone._json(frames.TYPE_CMD, '{"CMD":"HEARTBEAT"}'))
+        stats = FakeCar(phone, Scenario(duration=8, waited_from=3.0), clock=clock, sleep=clock.sleep, accessory_started=clock()).run()
+
+        text = next(e for e in events(stats) if e.startswith("the first message came"))
+        self.assertEqual("the first message came 5.000 s after the accessory start: the phone waited. Messages before AppStatus: 1", text)
+
+    def test_only_the_first_start_gets_the_verdict(self):
+        _, stats = drive(Scenario(duration=20, waited_from=3.0), restarts=(10.0,))
+
+        self.assertEqual(1, sum(e.startswith("the first message came") for e in events(stats)))
+
+
 class Touch(unittest.TestCase):
     def test_a_tap_is_a_down_and_an_up_at_the_same_point(self):
         phone, stats = drive(Scenario(name="touch", duration=6, touches=(Tap(880, 360),), touch_after=2.0))

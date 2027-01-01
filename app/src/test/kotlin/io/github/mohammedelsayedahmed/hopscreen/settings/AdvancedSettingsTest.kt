@@ -24,7 +24,7 @@ class AdvancedSettingsTest {
         val prefs = FakeSharedPreferences(
             mapOf(
                 "audio_sample_rate" to "44100", "audio_stereo" to false, "usb_role_override" to "host", "auto_reconnect_usb" to false,
-                "auto_save_crash_log" to true,
+                "auto_save_crash_log" to true, "late_bluetooth_repair" to true,
                 "video_frame_rate" to "60", "aa_picture_size" to "1080", "update_auto_check" to false,
             ),
         )
@@ -213,16 +213,52 @@ class AdvancedSettingsTest {
     }
 
     @Test
-    fun `the music repair is on in a preview and off in a release, and a stored choice wins`() {
+    fun `the wait for Bluetooth is on in a preview and off in a release, and a stored choice wins`() {
         val none = FakeSharedPreferences().context()
-        assertTrue(AppSettings.lateBluetoothRepair(none, default = true))
-        assertFalse(AppSettings.lateBluetoothRepair(none, default = false))
+        assertTrue(AppSettings.waitForBluetooth(none, default = true))
+        assertFalse(AppSettings.waitForBluetooth(none, default = false))
         // With no stored choice, the default is what the running build is.
-        assertEquals(BuildIdentity.current.isPreview, AppSettings.lateBluetoothRepair(none))
+        assertEquals(BuildIdentity.current.isPreview, AppSettings.waitForBluetooth(none))
 
-        val off = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to false)).context()
-        assertFalse(AppSettings.lateBluetoothRepair(off, default = true))
-        val on = FakeSharedPreferences(mapOf(AppSettings.KEY_LATE_BLUETOOTH_REPAIR to true)).context()
-        assertTrue(AppSettings.lateBluetoothRepair(on, default = false))
+        val off = FakeSharedPreferences(mapOf(AppSettings.KEY_WAIT_FOR_BLUETOOTH to false)).context()
+        assertFalse(AppSettings.waitForBluetooth(off, default = true))
+        val on = FakeSharedPreferences(mapOf(AppSettings.KEY_WAIT_FOR_BLUETOOTH to true)).context()
+        assertTrue(AppSettings.waitForBluetooth(on, default = false))
+    }
+
+    @Test
+    fun `a stored choice of the old music repair does not carry over`() {
+        for (old in listOf(true, false)) {
+            val context = FakeSharedPreferences(mapOf("late_bluetooth_repair" to old)).context()
+            assertEquals(!old, AppSettings.waitForBluetooth(context, default = !old))
+        }
+    }
+
+    @Test
+    fun `turning the wait off and on again forgets the refusal and the missed waits, and keeps the outputs`() {
+        val context = FakeSharedPreferences().context()
+        val memory = AppSettings.bluetoothWaitMemory(context)
+        memory.hadOutputs = true
+        memory.missedWaits = 3
+        memory.refused = true
+
+        AppSettings.setWaitForBluetooth(context, false)
+        assertFalse(AppSettings.waitForBluetooth(context, default = true))
+        assertEquals("off alone forgets nothing", listOf(true, 3, true), listOf(memory.hadOutputs, memory.missedWaits, memory.refused))
+        AppSettings.setWaitForBluetooth(context, true)
+        assertTrue(AppSettings.waitForBluetooth(context, default = false))
+        assertEquals(listOf(true, 0, false), listOf(memory.hadOutputs, memory.missedWaits, memory.refused))
+    }
+
+    @Test
+    fun `the phone keeps what the wait for Bluetooth learned`() {
+        val context = FakeSharedPreferences().context()
+        AppSettings.bluetoothWaitMemory(context).let {
+            assertEquals(listOf(false, 0, false), listOf(it.hadOutputs, it.missedWaits, it.refused))
+            it.hadOutputs = true
+            it.missedWaits = 2
+            it.refused = true
+        }
+        AppSettings.bluetoothWaitMemory(context).let { assertEquals(listOf(true, 2, true), listOf(it.hadOutputs, it.missedWaits, it.refused)) }
     }
 }
