@@ -37,7 +37,7 @@ internal object HomeWidget {
     const val KEY_SILENT = "car_home_widget_silent"
 
     /** Ours among the widget hosts of this app. Android stores it with the widget, so it never changes. */
-    private const val HOST_ID = 262
+    const val HOST_ID = 262
 
     /** The request number of a widget's own setup page. */
     const val SETUP_REQUEST = 262
@@ -70,9 +70,9 @@ internal object HomeWidget {
         val largest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         return Hosted(
             id, info,
-            WidgetShape(
-                info.minWidth / density, info.minHeight / density,
-                if (largest) info.maxResizeWidth / density else 0f, if (largest) info.maxResizeHeight / density else 0f,
+            WidgetShape.ofPixels(
+                density, info.minWidth, info.minHeight,
+                if (largest) info.maxResizeWidth else 0, if (largest) info.maxResizeHeight else 0,
             ),
         )
     }

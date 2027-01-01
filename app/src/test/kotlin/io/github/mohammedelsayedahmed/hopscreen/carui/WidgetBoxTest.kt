@@ -1,6 +1,7 @@
 package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import io.github.mohammedelsayedahmed.hopscreen.R
+import io.github.mohammedelsayedahmed.hopscreen.video.CarDisplay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -97,6 +98,26 @@ class WidgetBoxTest {
         val narrow = CarUnits(1024, 600)
         val box = WidgetBox.of(narrow, WidgetShape(250f, 110f), 1f / narrow.scale)
         assertEquals(245 to 122, box.widgetDp(1f / narrow.scale))
+    }
+
+    @Test
+    fun `the sizes that Android rounded to pixels are whole dp again`() {
+        // A phone with 420 dpi: 95 dp are 249.4 px, and Android gives 249.
+        assertEquals(WidgetShape(180f, 90f, 190f, 95f), WidgetShape.ofPixels(2.625f, 473, 236, 499, 249))
+        // 250 x 100 dp is on the border, so it must stay flat.
+        assertTrue(WidgetBox.of(wide, WidgetShape.ofPixels(2.625f, 656, 263, 0, 0), dp).flat)
+    }
+
+    @Test
+    fun `a widget with a largest size hears exactly this size on every car screen`() {
+        for ((w, h) in listOf(1760 to 720, 1280 to 720, 1024 to 600, 800 to 480)) {
+            val units = CarUnits(w, h)
+            val unitsPerDp = CarDisplay.densityDpi(w, h) / 160f / units.scale
+            for (most in 40..90) {
+                val box = WidgetBox.of(units, WidgetShape(40f, 20f, most.toFloat(), most.toFloat()), unitsPerDp)
+                assertEquals("$w x $h", most to most, box.widgetDp(unitsPerDp))
+            }
+        }
     }
 
     @Test

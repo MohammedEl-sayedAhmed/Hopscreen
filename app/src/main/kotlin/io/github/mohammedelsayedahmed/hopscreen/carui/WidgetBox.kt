@@ -2,9 +2,18 @@ package io.github.mohammedelsayedahmed.hopscreen.carui
 
 import androidx.annotation.StringRes
 import io.github.mohammedelsayedahmed.hopscreen.R
+import kotlin.math.roundToInt
 
 /** What a widget says about its size, in dp. 0 stands for a size that it does not name. */
-internal data class WidgetShape(val minWidth: Float, val minHeight: Float, val maxWidth: Float = 0f, val maxHeight: Float = 0f)
+internal data class WidgetShape(val minWidth: Float, val minHeight: Float, val maxWidth: Float = 0f, val maxHeight: Float = 0f) {
+    companion object {
+        /** Android gives the sizes in whole px of a display with [density]. A widget names whole dp, so this takes the rounding back. */
+        fun ofPixels(density: Float, minWidth: Int, minHeight: Int, maxWidth: Int, maxHeight: Int): WidgetShape {
+            fun dp(px: Int) = (px / density).roundToInt().toFloat()
+            return WidgetShape(dp(minWidth), dp(minHeight), dp(maxWidth), dp(maxHeight))
+        }
+    }
+}
 
 /**
  * The box of the phone's widget on the clock card, and the widget's own size in it, in units (docs/car-screen.md,
@@ -13,7 +22,11 @@ internal data class WidgetShape(val minWidth: Float, val minHeight: Float, val m
 internal data class WidgetBox(val width: Float, val height: Float, val flat: Boolean, val widgetWidth: Float, val widgetHeight: Float) {
 
     /** The size that the widget's app hears, in whole dp. Never more than its place. [unitsPerDp] as in [of]. */
-    fun widgetDp(unitsPerDp: Float) = (widgetWidth / unitsPerDp).toInt() to (widgetHeight / unitsPerDp).toInt()
+    fun widgetDp(unitsPerDp: Float): Pair<Int, Int> {
+        // The small part is for a whole number that the division made a little smaller, such as 94.99999.
+        fun dp(size: Float) = (size / unitsPerDp + 0.01f).toInt()
+        return dp(widgetWidth) to dp(widgetHeight)
+    }
 
     companion object {
         /** The sheet has a box for 2:1 and one for 3:1. A widget between them gets the nearer one. */
