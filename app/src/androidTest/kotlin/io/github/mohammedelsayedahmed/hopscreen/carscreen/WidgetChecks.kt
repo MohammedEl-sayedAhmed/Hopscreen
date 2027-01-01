@@ -294,6 +294,10 @@ private fun firstIdOf(drawing: View): String? {
 
 /** The picture of one look, and what a picture cannot say to a program: the layer of the night, the night of the widget, its size. */
 private fun Bench.boxPicture(look: Look, name: String, ground: Int) {
+    // With another widget, each look would wait to its end. So a wrong choice ends the section at once.
+    val widget = if (name == "flat") FLAT else WEATHER
+    val chosen = AppSettings.string(app, HomeWidget.KEY)
+    if (!chosen.endsWith(".${widget.simpleName}")) error("$look, $name: the chosen widget is $chosen")
     val screen = homeOn(look.width, look.height, look.night)
     val rig = screen.rig
     val place = boxOn(rig)
@@ -310,6 +314,7 @@ private fun Bench.boxPicture(look: Look, name: String, ground: Int) {
 
 /** The high box in every look that the ticket names, and the flat one in some of them. */
 private fun Bench.boxPictures() {
+    choose(WEATHER)
     // The first one is the picture of firstDrawing().
     for ((width, height) in SCREENS.drop(1)) boxPicture(Look(width, height, ENGLISH, night = false), "high", MadeUpWeatherWidget.LIGHT)
     for ((width, height) in SCREENS) boxPicture(Look(width, height, ENGLISH, night = true), "high", MadeUpWeatherWidget.LIGHT)
