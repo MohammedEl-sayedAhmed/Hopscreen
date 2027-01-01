@@ -174,7 +174,7 @@ class LinkServiceTypesTest {
 
     @Test
     fun `a precise location is enough too`() {
-        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = false, sendToCar = true))
+        assertTrue(LinkServiceTypes.wantsLocation(precise = true, rough = false, sendToCar = true, newCarScreen = false))
     }
 
     @Test
