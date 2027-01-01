@@ -36,6 +36,9 @@ internal object HomeWidget {
     /** True after the car saw nothing of the chosen widget. */
     const val KEY_SILENT = "car_home_widget_silent"
 
+    /** The number of a new widget while its own setup page is open. Until that ends well, the old choice stays. */
+    const val KEY_SETUP_ID = "car_home_widget_setup_id"
+
     /** Ours among the widget hosts of this app. Android stores it with the widget, so it never changes. */
     const val HOST_ID = 262
 
@@ -59,12 +62,14 @@ internal object HomeWidget {
 
     private fun manager(context: Context) = AppWidgetManager.getInstance(context.applicationContext)
 
-    private fun storedId(context: Context) = AppSettings.sharedPreferences(context).getInt(KEY_ID, NO_ID)
+    private fun storedId(context: Context, key: String = KEY_ID) = AppSettings.sharedPreferences(context).getInt(key, NO_ID)
+
+    /** Null when the widget's app is gone, or when Android took the widget away. */
+    private fun info(context: Context, id: Int): AppWidgetProviderInfo? = runCatching { manager(context).getAppWidgetInfo(id) }.getOrNull()
 
     fun hosted(context: Context): Hosted? {
         val id = storedId(context).takeIf { it != NO_ID } ?: return null
-        // Null when the widget's app is gone, or when Android took the widget away.
-        val info = runCatching { manager(context).getAppWidgetInfo(id) }.getOrNull() ?: return null
+        val info = info(context, id) ?: return null
         // Android gives the sizes in px of the context that asked.
         val density = context.applicationContext.resources.displayMetrics.density
         // A largest size counts only in a direction in which the widget can change its size.
@@ -115,6 +120,25 @@ internal object HomeWidget {
         runCatching { host(context).deleteAppWidgetId(id) }
     }
 
+    /**
+     * Deletes the numbers that no choice uses. One can stay behind when the page on the phone ends during Android's
+     * question. Call it only while no question is open.
+     */
+    fun dropLeftOvers(context: Context) {
+        val used = setOf(storedId(context), storedId(context, KEY_SETUP_ID))
+        val all = runCatching { host(context).appWidgetIds }.getOrNull() ?: return
+        for (id in all) if (id !in used) drop(context, id)
+    }
+
+    /**
+     * The driver chose [provider], and Android gave it to Hopscreen as [id]. It becomes the widget of Home now, or after
+     * its own setup page.
+     */
+    fun take(activity: Activity, id: Int, provider: ComponentName) {
+        val info = info(activity, id)
+        if (info != null && needsSetup(info)) openSetup(activity, id) else choose(activity, id, provider)
+    }
+
     /** [id] is bound to [provider], and it is the widget of Home from now on. The one from before goes away. */
     fun choose(context: Context, id: Int, provider: ComponentName) {
         val old = storedId(context)
@@ -138,21 +162,30 @@ internal object HomeWidget {
     }
 
     /** True when the widget must first ask the driver something, such as the town, on a page of its own. */
-    fun needsSetup(info: AppWidgetProviderInfo): Boolean {
+    private fun needsSetup(info: AppWidgetProviderInfo): Boolean {
         if (info.configure == null) return false
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0
     }
 
     /**
      * Opens the widget's own setup page. The host starts it, because another app may not. The answer comes to [activity]
-     * with [SETUP_REQUEST], and [setupEnded] takes it. False when the page did not open.
+     * with [SETUP_REQUEST], and [setupEnded] takes it. A page that does not open counts as one that was not finished.
      */
-    fun openSetup(activity: Activity, id: Int): Boolean =
-        runCatching { host(activity).startAppWidgetConfigureActivityForResult(activity, id, 0, SETUP_REQUEST, null) }.isSuccess
+    private fun openSetup(activity: Activity, id: Int) {
+        val before = storedId(activity, KEY_SETUP_ID)
+        // Stored, because Android can end the app while the other app's page is in front.
+        AppSettings.sharedPreferences(activity).edit { putInt(KEY_SETUP_ID, id) }
+        if (before != NO_ID && before != id) drop(activity, before)
+        runCatching { host(activity).startAppWidgetConfigureActivityForResult(activity, id, 0, SETUP_REQUEST, null) }
+            .onFailure { setupEnded(activity, finished = false) }
+    }
 
-    /** The driver left the setup page. A widget whose setup was not finished shows nothing, so it is no choice. */
+    /** The driver left the setup page. A widget whose setup was not [finished] is no choice, so the one from before stays. */
     fun setupEnded(context: Context, finished: Boolean) {
-        if (!finished) forget(context)
+        val id = storedId(context, KEY_SETUP_ID).takeIf { it != NO_ID } ?: return
+        AppSettings.sharedPreferences(context).edit { remove(KEY_SETUP_ID) }
+        val provider = if (finished) info(context, id)?.provider else null
+        if (provider != null) choose(context, id, provider) else drop(context, id)
     }
 
     /** The car saw [something] of the widget [id], or nothing of it for [SILENT_AFTER_MS]. */

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,14 +92,13 @@ fun CarWidgetScreen(onBack: () -> Unit) {
 
     /** The widget is bound. Its own setup page comes now, if it has one. */
     fun take(id: Int, provider: ComponentName) {
-        HomeWidget.choose(context, id, provider)
-        val info = HomeWidget.hosted(context)?.info ?: return
-        if (HomeWidget.needsSetup(info)) (context as? Activity)?.let { HomeWidget.openSetup(it, id) }
+        (context as? Activity)?.let { HomeWidget.take(it, id, provider) } ?: HomeWidget.drop(context, id)
     }
 
     // The widget that waits for the driver's answer. Saved, because Android can make this page again meanwhile.
     var askedId by rememberSaveable { mutableIntStateOf(NOTHING_ASKED) }
     var askedProvider by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { if (askedId == NOTHING_ASKED) HomeWidget.dropLeftOvers(context) }
     val question = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
         val id = askedId
         askedId = NOTHING_ASKED
@@ -108,6 +108,8 @@ fun CarWidgetScreen(onBack: () -> Unit) {
     }
 
     fun choose(choice: HomeWidget.Choice?) {
+        // A second fast tap, before Android's question covers this page.
+        if (askedId != NOTHING_ASKED) return
         if (choice == null) return HomeWidget.forget(context)
         if (choice.offer.key == chosen) return
         val id = HomeWidget.newId(context) ?: return
