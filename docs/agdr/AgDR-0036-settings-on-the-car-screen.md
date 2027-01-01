@@ -41,10 +41,11 @@
 1. **`NightMode` decides.** The driver's look comes first, then the sun. `NightMode.choose` is the only way to change the look, for the car and for the phone.
 2. **A session watches the answer** and sends a new one at once. The check every 5 seconds stays, for the sun.
 3. **From a choice back to Auto without a location**, both sides get the sun's last answer, or night. Android Auto would otherwise keep the old choice.
-4. **The look counts only with the switch "New car screen".** Without the switch, no page shows the choice, so a stored one could not be changed back.
+4. **The look counts only with the switch "New car screen".** Without the switch, no page shows the choice, so a stored one could not be changed back. After the switch goes off, an old choice does not reach Android Auto either.
 5. **A session keeps the size of its start** (`AaSessionProbe.size`), also when it connects again and when a new car link takes it over.
 6. **A size from the car asks for no restart**, also when a page of the phone app is open that restarts on a change (`AaReconnectBus.atNextConnection`).
 7. **Settings stands in the place of Home** and is no page of Android Auto. The video goes on below it, as in AgDR-0029.
+8. **A choice in the first 500 ms after the page opened does nothing.** The top edge of the Settings card and the choice "Night" share a small area. The second tap of a double tap on the card could choose Night there.
 
 ## Consequences
 
@@ -54,9 +55,10 @@
 
 ## Evidence
 
-Unit tests cover the look, the messages, the size of a session, and the way in and out. The section `settings` of the check program covers the page on an emulator (AgDR-0030).
+- **Unit tests** cover the look, the messages, the way in and out, and that one `AaSessionProbe` keeps its size after a change in the car.
+- **The section `settings`** of the check program covers the page on an emulator (AgDR-0030). A made-up phone asks a running session for its services before and after a tap on another size, and gets the same answer. The checks also listen to the stored settings as the phone app does, and count the changes that ask for a restart.
 
-**Not tested:** the real Android Auto, a car, a real phone.
+**Not tested:** a session that loses its connection and connects again after a new size, a new car link that takes over such a session, the real Android Auto, a car, a real phone.
 
 **A drive must show** that Android Auto changes its look at once, and that a new size counts at the next start.
 

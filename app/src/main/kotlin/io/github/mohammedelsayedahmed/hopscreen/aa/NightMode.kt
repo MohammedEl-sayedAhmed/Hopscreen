@@ -48,7 +48,8 @@ object NightMode {
     fun current(context: Context): Boolean? = answer(context)?.also { latest.value = it }
 
     private fun answer(context: Context): Boolean? {
-        val chosen = if (AppSettings.newCarScreen(context)) AppSettings.carLook(context).night else null
+        val choiceCounts = AppSettings.newCarScreen(context)
+        val chosen = if (choiceCounts) AppSettings.carLook(context).night else null
         if (chosen != null) {
             wasChosen = true
             return chosen
@@ -56,7 +57,8 @@ object NightMode {
         val now = lastLocation(context)?.let { isNight(it.latitude, it.longitude, System.currentTimeMillis()) }
         if (now != null) sun = now
         // Back to the sun without a location: Android Auto still has the choice, so it needs an answer. Night, as our pages.
-        return now ?: if (wasChosen) sun ?: true else null
+        // With the switch off, an old choice counts for nothing, so Android Auto keeps its own look.
+        return now ?: if (choiceCounts && wasChosen) sun ?: true else null
     }
 
     /** The driver chose a look, in the car or on the phone. Our pages and a running session follow [night] at once. */

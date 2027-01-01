@@ -1,5 +1,6 @@
 package io.github.mohammedelsayedahmed.hopscreen.carscreen
 
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.graphics.toArgb
@@ -13,6 +14,7 @@ import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.CarLook
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.UiSize
 import io.github.mohammedelsayedahmed.hopscreen.video.CarScreen
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /** Settings (#263): the way in and out over the running video, both choices, the look on both sides, and its pictures. */
@@ -26,7 +28,9 @@ internal val settingsChecks = Section("settings") {
     }
     phone.setLanguage(ENGLISH)
     opensAndCloses()
+    doubleTap()
     choices()
+    sizeOfRunningSession()
     lookOnBothSides()
     callOnSettings()
     noCardWithoutOurBar()
@@ -66,6 +70,12 @@ private fun BarRig.openSettings() {
     openHome()
     rig.tapMiddle(rig.home.settings)
     checkNotNull(waitUntil { rig.settingsShows() }) { "Settings does not show" }
+}
+
+/** A choice counts only 500 ms after the page opened. */
+private fun BarRig.openSettingsAndWait() {
+    openSettings()
+    SystemClock.sleep(600)
 }
 
 private fun Bench.settingsPage(look: Look) {
@@ -111,9 +121,9 @@ private fun Bench.opensAndCloses() {
     repeat(20) { i ->
         screen.openSettings()
         opened++
-        val before = drawn
+        val before = screen.painted
         SystemClock.sleep(200)
-        if (drawn > before) behind++
+        if (screen.painted > before + 1) behind++
         // Each way out in turn.
         val button = listOf(BarButton.HOME, BarButton.MAPS, BarButton.MUSIC, BarButton.PHONE)[i % 4]
         screen.tap(button)
@@ -132,14 +142,45 @@ private fun Bench.opensAndCloses() {
     rig.end()
 }
 
+/** The second tap of a double tap on the Settings card can land on "Night", which lies partly at the same place. */
+private fun Bench.doubleTap() {
+    val screen = BarRig(this, 1760, 720)
+    val rig = screen.rig
+    screen.startVideo()
+    // On the card and on "Night". The last check shows that it is.
+    val x = 1617f
+    val y = 572f
+    var between: Long? = null
+    // On a slow emulator, the page can need too long. The tap then proves nothing, so the check tries again.
+    for (i in 1..5) {
+        setting(AppSettings.KEY_CAR_LOOK, null)
+        screen.openHome()
+        val first = SystemClock.uptimeMillis()
+        rig.tapUnits(x, y)
+        checkNotNull(waitUntil { rig.settingsShows() }) { "Settings does not show" }
+        rig.tapUnits(x, y)
+        between = (SystemClock.uptimeMillis() - first).takeIf { it < 500 }
+        if (between != null) break
+    }
+    SystemClock.sleep(600)
+    val look = AppSettings.carLook(app)
+    check("a double tap on the Settings card leaves the look as it was", between != null && look == CarLook.AUTO, "$look, second tap after $between ms")
+    rig.tapUnits(x, y)
+    check("a later tap at the same place chooses Night", waitUntil(5000) { AppSettings.carLook(app) == CarLook.NIGHT } != null)
+    rig.end()
+    freshSettings()
+}
+
 /** Each choice changes its setting, and a change of the phone app shows on the page. */
 private fun Bench.choices() {
     val screen = BarRig(this, 1760, 720)
     val rig = screen.rig
     screen.startVideo()
-    screen.openSettings()
-    var restarts = 0
-    AaReconnectBus.onVideoSettingsChanged = { restarts++ }
+    screen.openSettingsAndWait()
+    // As an open page of the phone app does: each of these keys starts a new session there.
+    val restarts = CopyOnWriteArrayList<String>()
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (AaReconnectBus.reconnectsFor(key)) restarts += key!! }
+    AppSettings.sharedPreferences(app).registerOnSharedPreferenceChangeListener(listener)
     val sizes = listOf(1, 2, 0).map { at ->
         rig.choose(SettingsRow.SIZE, at)
         waitUntil(5000) { rig.chosen(SettingsRow.SIZE) == listOf(at) } != null && AppSettings.uiSize(app) == UiSize.entries[at]
@@ -151,8 +192,7 @@ private fun Bench.choices() {
     }
     check("each look changes the setting and looks selected", looks.all { it }, looks)
     SystemClock.sleep(1000)
-    AaReconnectBus.onVideoSettingsChanged = null
-    check("no choice restarts the session", restarts == 0 && screen.surfaces == 1 && screen.lostSurfaces == 0 && rig.settingsShows(), "restarts $restarts")
+    check("no choice restarts the session", restarts.isEmpty() && screen.surfaces == 1 && screen.lostSurfaces == 0 && rig.settingsShows(), "restarts $restarts")
 
     rig.onMain {
         AppSettings.setUiSize(app, UiSize.LARGE)
@@ -160,9 +200,32 @@ private fun Bench.choices() {
     }
     val seen = waitUntil(5000) { rig.chosen(SettingsRow.SIZE) == listOf(2) && rig.chosen(SettingsRow.LOOK) == listOf(1) }
     check("a change on the phone shows on the open page", seen != null, "after $seen ms")
+    check("a size chosen on the phone still restarts the session", AppSettings.KEY_UI_SIZE in restarts, restarts)
+    AppSettings.sharedPreferences(app).unregisterOnSharedPreferenceChangeListener(listener)
     pictures.save("settings-large-and-day", rig.car.still())
     rig.onMain { AppSettings.useDpiNumber(app, densityNow = 200) }
     check("with a number from the phone, no size looks selected", waitUntil(5000) { rig.chosen(SettingsRow.SIZE).isEmpty() } != null)
+    rig.end()
+    freshSettings()
+}
+
+/** The phone asks again what the car has, as after a lost connection, and the size of the session must be the old one. */
+private fun Bench.sizeOfRunningSession() {
+    val screen = BarRig(this, 1760, 720)
+    val rig = screen.rig
+    screen.startVideo()
+    val auto = FakePhone(this)
+    auto.connect(rig)
+    val before = auto.askForServices()
+    screen.openSettingsAndWait()
+    rig.choose(SettingsRow.SIZE, 2)
+    checkNotNull(waitUntil(5000) { AppSettings.uiSize(app) == UiSize.LARGE }) { "the size did not change" }
+    check("a running session keeps its size after a tap on another one", auto.askForServices() == before)
+    auto.end()
+    val next = FakePhone(this)
+    next.connect(rig)
+    check("the next session has the new size", next.askForServices() != before)
+    next.end()
     rig.end()
     freshSettings()
 }
@@ -177,7 +240,7 @@ private fun Bench.lookOnBothSides() {
     auto.askForNight()
     SystemClock.sleep(1000)
     check("without a choice and a location, Android Auto gets no message", auto.nights().isEmpty(), auto.nights())
-    screen.openSettings()
+    screen.openSettingsAndWait()
     for ((at, night) in listOf(1 to false, 2 to true, 1 to false)) {
         val before = auto.nights().size
         rig.choose(SettingsRow.LOOK, at)
