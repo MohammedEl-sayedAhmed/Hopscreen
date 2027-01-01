@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -46,6 +47,7 @@ internal val widgetChecks = Section("widget") {
     prepare()
     lists()
     firstDrawing()
+    greyPicture()
     boxPictures()
     neverStretched()
     quietWidget()
@@ -179,15 +181,14 @@ private fun Bench.firstDrawing() {
     val screen = homeOn(1760, 720, night = false)
     val rig = screen.rig
     val place = boxOn(rig)
-    if (stopped) {
-        // Android sends nothing to an app that the user never opened, so this widget cannot draw yet.
-        SystemClock.sleep(3000)
-        check("the widget of an app that was never opened shows no box", near(place.ground(), card(false)))
-    } else {
-        say("INFO Android did not keep the made-up app stopped, so the widget of a stopped app is not checked")
-    }
-    draw(WEATHER, MadeUpWeatherWidget.SUN)
+    // Nobody asked the widget for a drawing yet: Android starts its app when Hopscreen gets the widget.
     val drew = waitUntil(20_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) }
+    if (stopped) {
+        pictures.save("widget-app-never-opened", rig.car.still())
+        check("the widget of an app that was never opened draws as soon as it is chosen", drew != null, "after $drew ms, %08x".format(place.ground()))
+    } else {
+        say("INFO Android did not keep the made-up app stopped, so the widget of an app that was never opened is not checked")
+    }
     pictures.save("widget-en-day-high", rig.car.still())
     check("the box shows what the widget's app draws", drew != null, "after $drew ms")
     check("by day, the widget gets the colours of the day", near(place.mark(), MadeUpWeatherWidget.MARK_DAY), "%08x".format(place.mark()))
@@ -229,6 +230,37 @@ private fun Bench.firstDrawing() {
     rig.end()
 }
 
+/**
+ * Android's own grey picture in the place of a widget. Android shows the same one for an app that is stopped and for one
+ * that is paused. The checks pause the app: a stop would also end the check program, which is a part of it.
+ */
+private fun Bench.greyPicture() {
+    choose(WEATHER)
+    val screen = homeOn(1760, 720, night = false)
+    val place = boxOn(screen.rig)
+    checkNotNull(waitUntil(15_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) }) { "the widget does not show" }
+    try {
+        val answer = phone.shell("pm suspend --user 0 $testApp").trim()
+        val hidden = waitUntil(15_000) { near(place.ground(), card(false)) }
+        pictures.save("widget-app-paused", screen.rig.car.still())
+        check("Android's grey picture for a paused app shows no box", hidden != null && near(place.ground(), card(false)), "%08x, $answer".format(place.ground()))
+        // Without this, a box that is away for another reason would pass.
+        var content: String? = null
+        screen.rig.onMain { content = (find(screen.rig.window!!.layer) { it is WidgetView } as? ViewGroup)?.getChildAt(0)?.let(::firstIdOf) }
+        check("Android did put a picture of its own there", content?.startsWith("android:") == true, "$content")
+    } finally {
+        phone.shell("pm unsuspend --user 0 $testApp")
+    }
+    check("the widget shows again after the pause", waitUntil(15_000) { near(place.ground(), MadeUpWeatherWidget.LIGHT) } != null)
+    screen.rig.end()
+}
+
+/** The name of the first id in a widget's drawing, with the app that it comes from. */
+private fun firstIdOf(drawing: View): String? {
+    val view = find(drawing) { it.id != View.NO_ID } ?: return null
+    return runCatching { view.resources.getResourceName(view.id) }.getOrNull()
+}
+
 /** The picture of one look, and what a picture cannot say to a program: the layer of the night, the night of the widget, its size. */
 private fun Bench.boxPicture(look: Look, name: String, ground: Int) {
     val screen = homeOn(look.width, look.height, look.night)
@@ -245,19 +277,20 @@ private fun Bench.boxPicture(look: Look, name: String, ground: Int) {
     rig.end()
 }
 
+/** The high box in every look that the ticket names, and the flat one in some of them. */
 private fun Bench.boxPictures() {
     // The first one is the picture of firstDrawing().
     for ((width, height) in SCREENS.drop(1)) boxPicture(Look(width, height, ENGLISH, night = false), "high", MadeUpWeatherWidget.LIGHT)
-    for ((width, height) in listOf(1760 to 720, 1024 to 600)) boxPicture(Look(width, height, ENGLISH, night = true), "high", MadeUpWeatherWidget.LIGHT)
+    for ((width, height) in SCREENS) boxPicture(Look(width, height, ENGLISH, night = true), "high", MadeUpWeatherWidget.LIGHT)
+    phone.setLanguage(ARABIC)
+    for (night in listOf(false, true)) for ((width, height) in SCREENS) {
+        boxPicture(Look(width, height, ARABIC, night), "high", MadeUpWeatherWidget.LIGHT)
+    }
     choose(FLAT)
+    boxPicture(Look(1760, 720, ARABIC, night = false), "flat", MadeUpWeatherWidget.DARK)
+    phone.setLanguage(ENGLISH)
     for ((width, height) in listOf(1760 to 720, 1024 to 600, 800 to 480)) boxPicture(Look(width, height, ENGLISH, night = false), "flat", MadeUpWeatherWidget.DARK)
     boxPicture(Look(1760, 720, ENGLISH, night = true), "flat", MadeUpWeatherWidget.DARK)
-    phone.setLanguage(ARABIC)
-    boxPicture(Look(1760, 720, ARABIC, night = false), "flat", MadeUpWeatherWidget.DARK)
-    choose(WEATHER)
-    boxPicture(Look(1760, 720, ARABIC, night = false), "high", MadeUpWeatherWidget.LIGHT)
-    boxPicture(Look(1760, 720, ARABIC, night = true), "high", MadeUpWeatherWidget.LIGHT)
-    phone.setLanguage(ENGLISH)
 }
 
 /** By night, so that the picture also shows where the dark layer ends. */
@@ -360,13 +393,29 @@ private class PhonePage(private val bench: Bench) {
         for (i in 0 until node.childCount) node.getChild(i)?.let { yieldAll(all(it)) }
     }
 
-    /** Every text of the window in front, with the name of its app first. */
+    /**
+     * Every text of the window in front, with the name of its app first. Android keeps an earlier answer for a while,
+     * and that can be the page from before, so each read asks the page itself.
+     */
     fun texts(): List<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val root = automation.rootInActiveWindow ?: return listOf("no window")
         return listOf("${root.packageName}") + all(root).mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }.toList()
     }
 
-    fun has(text: String) = texts().drop(1).any { text in it }
+    fun has(text: String) = has(text, texts())
+    private fun has(text: String, texts: List<String>) = texts.drop(1).any { text in it }
+
+    /** One PASS or FAIL line about the page: it has each of [there] and none of [notThere]. The line has the same texts that decide. */
+    fun checkTexts(name: String, there: List<String>, notThere: List<String> = emptyList()) {
+        var seen = emptyList<String>()
+        fun right() = there.all { has(it, seen) } && notThere.none { has(it, seen) }
+        waitUntil(10_000) {
+            seen = texts()
+            right()
+        }
+        bench.check(name, right(), seen)
+    }
 
     /** Clicks the row or the button with [text]. */
     fun click(text: String): Boolean {
@@ -392,6 +441,9 @@ private class PhonePage(private val bench: Bench) {
     }
 }
 
+/** What the phone page says about a widget that the car cannot show. */
+private fun Bench.sentences() = listOf(R.string.car_widget_gone, R.string.car_widget_silent).map(app::getString)
+
 /** The row "Weather" and its list on the phone: each state of the row, a real choice with Android's question, and the pictures. */
 private fun Bench.phonePage() {
     val page = PhonePage(this)
@@ -401,14 +453,14 @@ private fun Bench.phonePage() {
         page.open()
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-none")
-        check("without a choice, the row says None and no sentence", page.has(app.getString(R.string.car_widget_none)) && !page.has(app.getString(R.string.car_widget_gone)), page.texts())
+        page.checkTexts("without a choice, the row says None and no sentence", listOf(app.getString(R.string.car_widget_none)), sentences())
 
         page.show { CarWidgetScreen(onBack = {}) }
-        val listed = waitUntil(20_000) { page.has("Made-up Forecast") }
+        waitUntil(20_000) { page.has("Made-up Forecast") }
         page.picture("phone-list")
-        check(
+        page.checkTexts(
             "the list has the weather widgets, and the others wait behind their own row",
-            listed != null && page.has("Made-up Weather") && !page.has("Made-up Clock") && page.has(app.getString(R.string.car_widget_others)), page.texts(),
+            listOf("Made-up Forecast", "Made-up Weather", app.getString(R.string.car_widget_others)), listOf("Made-up Clock"),
         )
         val tapped = page.click("Made-up Forecast")
         val asked = waitUntil(15_000) { page.yesButton() != null }
@@ -423,20 +475,20 @@ private fun Bench.phonePage() {
 
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-chosen")
-        check("the row names the app and the widget", page.has("Made-up apps, Made-up Forecast"), page.texts())
+        page.checkTexts("the row names the app and the widget, and no sentence", listOf("Made-up apps, Made-up Forecast"), sentences())
 
         val quiet = choose(QUIET)
         program.runOnMainSync { HomeWidget.showed(app, quiet, something = false) }
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-shows-nothing")
-        check("for a widget that shows nothing, one sentence says so", page.has(app.getString(R.string.car_widget_silent)), page.texts())
+        page.checkTexts("for a widget that shows nothing, one sentence says so", listOf(app.getString(R.string.car_widget_silent)), listOf(app.getString(R.string.car_widget_gone)))
 
         program.runOnMainSync { AppWidgetHost(app, HomeWidget.HOST_ID).deleteAppWidgetId(quiet) }
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-gone")
-        check(
+        page.checkTexts(
             "for a widget that is gone, the row says None and one sentence says why",
-            page.has(app.getString(R.string.car_widget_none)) && page.has(app.getString(R.string.car_widget_gone)), page.texts(),
+            listOf(app.getString(R.string.car_widget_none), app.getString(R.string.car_widget_gone)), listOf(app.getString(R.string.car_widget_silent)),
         )
         page.close()
 
@@ -445,14 +497,11 @@ private fun Bench.phonePage() {
         page.open()
         page.show { CarHomeScreen(onBack = {}, onWidget = {}) }
         page.picture("phone-ar-gone")
-        val sentence = page.has(app.getString(R.string.car_widget_gone))
+        page.checkTexts("in Arabic, the row has its sentence", listOf(app.getString(R.string.car_widget_gone)))
         page.show { CarWidgetScreen(onBack = {}) }
-        val arabicList = waitUntil(20_000) { page.has("Made-up Forecast") }
+        waitUntil(20_000) { page.has("Made-up Forecast") }
         page.picture("phone-ar-list")
-        check(
-            "in Arabic, the row has its sentence and the list has its last row",
-            sentence && arabicList != null && page.has(app.getString(R.string.car_widget_others)), page.texts(),
-        )
+        page.checkTexts("in Arabic, the list has its last row", listOf("Made-up Forecast", app.getString(R.string.car_widget_others)))
     } finally {
         page.close()
         phone.setLanguage(ENGLISH)
