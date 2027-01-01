@@ -16,7 +16,8 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | The bar, and Android Auto beside it (#253) | Built. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
 | A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call. See [AgDR-0034](agdr/AgDR-0034-a-call-through-android-auto.md) |
 | Home: the next prayer beside the clock (#258) | Built. The driver turns it on in the phone app: Settings, Car screen, Home page |
-| Home: speed and trip, widget, the prayer under the widget | Not built. A card that is not built does not show |
+| Home: the phone's weather widget, and the prayer under it (#262) | Built. Nobody has tried it with a real weather app. The driver chooses the widget in the phone app: Settings, Car screen, Home page. See [AgDR-0037](agdr/AgDR-0037-the-phones-own-weather-widget.md) |
+| Home: speed and trip | Not built. A card that is not built does not show |
 | Settings, and its card on Home (#263) | Built. See [AgDR-0036](agdr/AgDR-0036-settings-on-the-car-screen.md) |
 
 A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen. Home then has no Settings card, because the way back is a button of our bar.
@@ -50,6 +51,12 @@ Where the code differs from the sheet:
 - **The look** is also in the phone app: Settings, Car screen. It counts only with the switch "New car screen".
 - **A call never changes the page.** A driver on Maps sees a ringing call on the Phone button and in Android Auto's own card.
 - **The next prayer** follows the rules "Next prayer" under the clock card. The sheet gives only its sizes and its place.
+- **The widget hears 312 x 156 dp** for the high box on 1760 x 720, because one dp is 1.33 px there. The sheet's example counts with 1.1.
+- **A widget between 2:1 and 3:1** gets the nearer box. The border is 2.5:1.
+- **The widget layer and the round corners** belong to the widget. When it is smaller than its box, the card shows around it.
+- **The widget's box shows only while the widget draws something of its own.** Until then, and when the widget's app is gone, Home looks as it does without a widget. The page on the phone says why in one sentence.
+- **The prayer under the widget** has one size for English and Arabic, and starts a little after the box's own start: 16, narrow 4.
+- **A new choice of a widget** shows in the car with the next minute.
 
 ## Units and other screen sizes
 

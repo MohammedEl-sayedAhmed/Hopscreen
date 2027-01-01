@@ -51,7 +51,7 @@ app/src/main/kotlin/io/github/mohammedelsayedahmed/hopscreen/
   link/                    car session, transports (ADB over AOA, QDLink, Wi-Fi sockets), PXC and mirror channels
   wireless/                Wi-Fi Direct discovery and the hello on TCP 10930
   video/                   virtual display, car-screen presentations, H.264 encoder
-  carui/                   our own car pages in Compose, behind the switch "New car screen" (docs/car-screen.md, AgDR-0029, AgDR-0031, AgDR-0034, AgDR-0036)
+  carui/                   our own car pages in Compose, behind the switch "New car screen" (docs/car-screen.md, AgDR-0029, AgDR-0031, AgDR-0034, AgDR-0036, AgDR-0037)
   prayer/                  prayer times from the sun's position, calculated on the phone, no Android code (AgDR-0032)
   service/                 foreground service that holds the link
   voice/                   the car's voice button: answers ACTION_VOICE_COMMAND in a car session, off by default (AgDR-0023)
@@ -63,7 +63,7 @@ app/src/github/            only the github flavor: self-update from GitHub Relea
 app/src/play/              only the play flavor: AppUpdates, a seam that does nothing
 app/src/test/kotlin/       unit tests of both flavors
 app/src/testGithub/kotlin/ unit tests of the update code
-app/src/androidTest/       check program of the car screen; runs on an emulator at GitHub (car-screen.yml)
+app/src/androidTest/       check program of the car screen; runs on an emulator at GitHub (car-screen.yml). java/ has its made-up widgets: their process has no Kotlin library
 docs/protocol.md           protocol reference: CarbitLink over USB and Wi-Fi Direct, QDLink over USB
 docs/car-screen.md         build sheet of our own car pages: units, colours, sizes, states, and what is built
 tools/fake_car/            laptop tool that plays a QDLink car over USB, to test the car link on a phone with no car (docs/fake-car.md)
