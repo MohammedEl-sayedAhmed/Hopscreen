@@ -7,10 +7,16 @@ import kotlin.math.roundToInt
 /** What a widget says about its size, in dp. 0 stands for a size that it does not name. */
 internal data class WidgetShape(val minWidth: Float, val minHeight: Float, val maxWidth: Float = 0f, val maxHeight: Float = 0f) {
     companion object {
-        /** Android gives the sizes in whole px of a display with [density]. A widget names whole dp, so this takes the rounding back. */
+        /**
+         * Android gives the sizes in whole px of a display with [density]. A widget names whole dp, so this takes the rounding
+         * back. As Android says, a largest size below the smallest one does not count.
+         */
         fun ofPixels(density: Float, minWidth: Int, minHeight: Int, maxWidth: Int, maxHeight: Int): WidgetShape {
             fun dp(px: Int) = (px / density).roundToInt().toFloat()
-            return WidgetShape(dp(minWidth), dp(minHeight), dp(maxWidth), dp(maxHeight))
+            return WidgetShape(
+                dp(minWidth), dp(minHeight),
+                if (maxWidth >= minWidth) dp(maxWidth) else 0f, if (maxHeight >= minHeight) dp(maxHeight) else 0f,
+            )
         }
     }
 }

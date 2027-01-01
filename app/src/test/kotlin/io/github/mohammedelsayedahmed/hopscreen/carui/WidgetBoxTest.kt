@@ -109,6 +109,12 @@ class WidgetBoxTest {
     }
 
     @Test
+    fun `a largest size below the smallest one does not count`() {
+        assertEquals(WidgetShape(180f, 90f, 0f, 95f), WidgetShape.ofPixels(1f, 180, 90, 100, 95))
+        assertEquals(WidgetShape(180f, 90f, 190f, 0f), WidgetShape.ofPixels(1f, 180, 90, 190, 80))
+    }
+
+    @Test
     fun `a widget with a largest size hears exactly this size on every car screen`() {
         for ((w, h) in listOf(1760 to 720, 1280 to 720, 1024 to 600, 800 to 480)) {
             val units = CarUnits(w, h)

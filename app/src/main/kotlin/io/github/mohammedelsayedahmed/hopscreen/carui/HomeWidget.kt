@@ -67,12 +67,14 @@ internal object HomeWidget {
         val info = runCatching { manager(context).getAppWidgetInfo(id) }.getOrNull() ?: return null
         // Android gives the sizes in px of the context that asked.
         val density = context.applicationContext.resources.displayMetrics.density
-        val largest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        // A largest size counts only in a direction in which the widget can change its size.
+        fun changes(direction: Int) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && info.resizeMode and direction != 0
         return Hosted(
             id, info,
             WidgetShape.ofPixels(
                 density, info.minWidth, info.minHeight,
-                if (largest) info.maxResizeWidth else 0, if (largest) info.maxResizeHeight else 0,
+                if (changes(AppWidgetProviderInfo.RESIZE_HORIZONTAL)) info.maxResizeWidth else 0,
+                if (changes(AppWidgetProviderInfo.RESIZE_VERTICAL)) info.maxResizeHeight else 0,
             ),
         )
     }
