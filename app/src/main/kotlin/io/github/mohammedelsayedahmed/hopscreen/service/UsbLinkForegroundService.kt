@@ -359,12 +359,13 @@ class UsbLinkForegroundService : Service() {
     private fun startForegroundWithMic(wireless: Boolean = false) {
         val notification = buildNotification(ConnectionStateHolder.snapshot)
         val micGranted = micGranted()
+        val locationWanted = wantsLocation()
         val plan = LinkServiceTypes.plan(
             LinkServiceTypes.Ask(
                 Build.VERSION.SDK_INT, micGranted,
                 // Wi-Fi Direct scans count as location access up to Android 12, so a reconnect mid-drive needs this type.
                 wifiDirectLocation = wireless && needsLocationForWifiDirect() && hasFineLocation(),
-                readsLocation = wantsLocation(),
+                readsLocation = locationWanted,
             ),
         )
         // The log lines of before, with their texts and their order: people read them in the logs of old drives.
@@ -390,7 +391,7 @@ class UsbLinkForegroundService : Service() {
             // An app screen that came to the front during this start sends no new event.
             handler.post { maybeAddMicType() }
         } else if (mic) {
-            micRetry.startedWithMic()
+            micRetry.took(taken.types, locationWanted)
         }
     }
 
@@ -412,10 +413,12 @@ class UsbLinkForegroundService : Service() {
         val missing = LinkServiceTypes.names(MicTypeRetry.missing(state))
         try {
             val notification = buildNotification(ConnectionStateHolder.snapshot)
-            val taken = LinkServiceTypes.start(MicTypeRetry.plan(state)) { types -> startForeground(NOTIFICATION_ID, notification, types) }
+            val taken = LinkServiceTypes.start(
+                MicTypeRetry.plan(state),
+                onRefused = { _, e -> phoneLog.log("location type refused again: ${e.message}") },
+            ) { types -> startForeground(NOTIFICATION_ID, notification, types) }
             val added = taken.types and state.currentTypes.inv()
             if (added != 0) phoneLog.log("${LinkServiceTypes.names(added)} type added after the app came to the front (locked=$keyguardLocked)")
-            if (taken.refused) phoneLog.log("location type refused again")
         } catch (e: SecurityException) {
             phoneLog.log("$missing type refused again: ${e.message}")
         } catch (e: IllegalStateException) {
@@ -427,6 +430,9 @@ class UsbLinkForegroundService : Service() {
     /**
      * The voice button on a service that has no microphone ([addMicrophone]). It has its own path next to
      * [maybeAddMicType], which asks one time only for each refused start. It never puts a stopped service back.
+     *
+     * For a driver who sends the location to the car, it asks for the location type too ([MicTypeRetry.voicePlan]).
+     * Its answer is about the microphone only.
      */
     private fun addMicForVoice(startId: Int) {
         val forCar = holdsCarLinkType()
@@ -434,11 +440,17 @@ class UsbLinkForegroundService : Service() {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !forCar -> MicAnswer.REFUSED
             !appOnTop() -> MicAnswer.NOT_ON_TOP
             else -> try {
-                startForeground(NOTIFICATION_ID, buildNotification(ConnectionStateHolder.snapshot),
-                    foregroundServiceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                val notification = buildNotification(ConnectionStateHolder.snapshot)
+                val locationWanted = wantsLocation()
+                val plan = MicTypeRetry.voicePlan(foregroundServiceType, locationWanted)
+                val taken = LinkServiceTypes.start(
+                    plan,
+                    onRefused = { _, e -> phoneLog.log("location type refused for the voice button: ${e.message}") },
+                ) { types -> startForeground(NOTIFICATION_ID, notification, types) }
                 micAskedInFront = true
-                micRetry.startedWithMic()
+                micRetry.took(taken.types, locationWanted)
                 phoneLog.log("microphone type added for the voice button")
+                if (taken.types and plan.added != 0) phoneLog.log("location type added for the voice button")
                 MicAnswer.ADDED
             } catch (e: SecurityException) {
                 phoneLog.log("microphone type refused for the voice button: ${e.message}")

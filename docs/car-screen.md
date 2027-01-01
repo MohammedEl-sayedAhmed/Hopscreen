@@ -48,6 +48,7 @@ Where the code differs from the sheet:
 - **Settings is open in the place of Home.** The bar shows the time, the cover of the song and the call time there, as over Android Auto. Settings stays open when Android Auto ends. A new session of Android Auto comes to the front and closes it.
 - **No size looks selected** when the driver typed a number on the phone. A tap on a size then takes the place of the number.
 - **A new size** counts when the next session of Android Auto starts. A session that only lost its connection for a moment keeps its size.
+- **A choice in the first 500 ms** after the page opened does nothing. The second tap of a double tap on the Settings card could choose "Night" otherwise.
 - **The look** is also in the phone app: Settings, Car screen. It counts only with the switch "New car screen".
 - **A call never changes the page.** A driver on Maps sees a ringing call on the Phone button and in Android Auto's own card.
 - **The next prayer** follows the rules "Next prayer" under the clock card. The sheet gives only its sizes and its place.

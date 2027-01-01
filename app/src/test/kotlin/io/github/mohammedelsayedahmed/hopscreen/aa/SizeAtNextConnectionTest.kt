@@ -63,11 +63,13 @@ class SizeAtNextConnectionTest {
     fun `a running session keeps its size, also when it connects again`() {
         val drawn = CaptureConfig(1760, 720, 30, 1, 0, 0, 0, 0)
         CarScreenInfo.update(1760, 720, drawn.encodeWidth, drawn.encodeHeight)
-        val running = AppSettings.sizeChoice(context)
-        val before = AaServiceDiscovery.configFromSettings(context, size = running)
+        val session = AaSessionProbe(context)
+        val before = AaServiceDiscovery.configFromSettings(context, size = session.size)
         AaReconnectBus.atNextConnection { AppSettings.setUiSize(context, UiSize.LARGE) }
-        assertEquals("the car's screen has its places from this one", before, AaServiceDiscovery.configFromSettings(context, size = running))
-        assertNotEquals("the next session", before.density, AaServiceDiscovery.configFromSettings(context).density)
+        assertEquals(UiSize.SMALL, session.size.size)
+        assertEquals("the car's screen has its places from this one", before, AaServiceDiscovery.configFromSettings(context, size = session.size))
+        assertEquals("the next session", UiSize.LARGE, AaSessionProbe(context).size.size)
+        assertNotEquals(before.density, AaServiceDiscovery.configFromSettings(context).density)
     }
 
     @Test
