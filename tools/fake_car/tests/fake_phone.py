@@ -68,7 +68,7 @@ class FakePhone:
         self.pause_before = pause_before or {}  # picture number -> extra seconds before it
         self.gone_at = gone_at  # from this time on, the USB link is gone
         self.deaf_from = deaf_from  # from this time on, the phone takes no write
-        self.repairs = repairs  # ticket 233: NeedAutoConnect 0 gets AppStatus again, in the open session
+        self.repairs = repairs  # ticket 233, previews before ticket 282: NeedAutoConnect 0 gets AppStatus again, in the open session
         self.car_frames = []  # (time, Frame) of every car frame the phone took
         self.reads = []  # (time, size asked)
         self.video_sent = []  # the payload of each video frame, as the car should save it

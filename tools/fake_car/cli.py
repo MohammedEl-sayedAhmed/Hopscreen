@@ -17,9 +17,14 @@ SCENARIOS = {
     "touch": "a normal session with a tap and a drag on the car screen",
     "late-answer": "ticket 158: after a late first message, the car takes 3 pictures and then stops",
     "late-bluetooth": "ticket 233: a normal session, then the car's Bluetooth music link comes up",
+    "wait-bluetooth": "ticket 282: two links, one with the phone's Bluetooth coming up after the cable, one with it up already",
 }
 DURATIONS = {"normal": 30, "stops-reading": 45, "silent": 45, "replug": 20, "touch": 20, "late-answer": 45,
-             "late-bluetooth": 60}
+             "late-bluetooth": 60, "wait-bluetooth": 20}
+# These scenarios cut the USB link and open it again.
+REPLUGS = {"replug": 15.0, "wait-bluetooth": 20.0}
+# On the test phone, the first message came 1 to 2 s after the accessory start when nothing held it back.
+WAITED_S = 3.0
 
 
 def _number(text):
@@ -110,8 +115,9 @@ def parser():
                            help="seconds after the first picture" + (" (default 5)" if name == "stops-reading" else " (default: silent from the start)"))
         if name == "stops-reading":
             p.add_argument("--no-heartbeats", action="store_true", help="the car also stops sending")
-        if name == "replug":
-            p.add_argument("--after", type=_number, default=15.0, metavar="S", help="seconds of each session before the cut (default 15)")
+        if name in REPLUGS:
+            p.add_argument("--after", type=_number, default=REPLUGS[name], metavar="S",
+                           help=f"seconds of each session before the cut (default {REPLUGS[name]:g})")
             p.add_argument("--gap", type=_number, default=3.0, metavar="S", help="seconds between the cut and the next start (default 3)")
             p.add_argument("--times", type=_count, default=1, help="how many cuts (default 1)")
         if name == "touch":
@@ -150,6 +156,8 @@ def scenario(args):
         sc.touch_after = args.touch_after
     elif args.scenario == "late-answer":
         sc.late_limit = args.limit
+    elif args.scenario == "wait-bluetooth":
+        sc.waited_from = WAITED_S
     return sc
 
 
@@ -173,7 +181,7 @@ def run(args, connect, out=print, clock=time.monotonic, sleep=time.sleep, open_f
     """Runs the scenario and prints a report for each link. `connect()` opens a link to the phone.
     Returns the process exit code."""
     plan = scenario(args)
-    rounds = args.times + 1 if args.scenario == "replug" else 1
+    rounds = args.times + 1 if args.scenario in REPLUGS else 1
     video = open_file(args.save_video, "wb") if args.save_video else None
     link = None
     stopped = False
