@@ -47,6 +47,7 @@ private val SECTIONS = listOf(
     callChecks,
     callPictures,
     settingsChecks,
+    speedChecks,
 )
 
 /**

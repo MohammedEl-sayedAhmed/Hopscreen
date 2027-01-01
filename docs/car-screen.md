@@ -16,8 +16,9 @@ The switch "New car screen" in Developer tools turns it on. It is off by default
 | The bar, and Android Auto beside it (#253) | Built. See [AgDR-0031](agdr/AgDR-0031-android-auto-beside-our-own-bar.md) |
 | A call: the call card on Home, the call strip, and the Phone button of the bar (#257) | Built. Nobody has tried Answer, Decline and Hang up in a real call. See [AgDR-0034](agdr/AgDR-0034-a-call-through-android-auto.md) |
 | Home: the next prayer beside the clock (#258) | Built. The driver turns it on in the phone app: Settings, Car screen, Home page |
-| Home: speed and trip, widget, the prayer under the widget | Not built. A card that is not built does not show |
+| Home: speed and trip (#261) | Built. See [AgDR-0033](agdr/AgDR-0033-speed-and-trip-from-the-phone-gps.md). The driver types the two numbers of the cost in the phone app: Settings, Car screen, Home page |
 | Settings, and its card on Home (#263) | Built. See [AgDR-0036](agdr/AgDR-0036-settings-on-the-car-screen.md) |
+| Home: widget, the prayer under the widget | Not built. A card that is not built does not show |
 
 A second switch, "Show Android Auto's own bar", takes our bar away and gives Android Auto the whole screen. Home then has no Settings card, because the way back is a button of our bar.
 
@@ -239,6 +240,16 @@ The widget keeps its own colours and font, so we cannot promise its contrast. Th
 
 The cost always has the sign ≈.
 
+The rules of the card ([AgDR-0033](agdr/AgDR-0033-speed-and-trip-from-the-phone-gps.md)):
+
+- The speed is the one that the phone's GPS measures, in whole km/h. Below 3 km/h it is 0, and it leaves 0 only above 5 km/h.
+- After 5 seconds with no value, the speed is "–".
+- The trip starts with the connection to the car. A connection that comes back in less than 10 minutes goes on with the trip.
+- The distance has one decimal below 100 km, and none from there on. The time is "26 min", "3 h" or "3 h 5 min". It includes stops.
+- The cost shows only when the driver typed the fuel use and the price. It is a whole number with the name of the currency.
+- On the narrow card, a speed of three digits is a little smaller, so that it keeps 12 from the edge of the card and 20 from the trip.
+- "km/h" stands under the speed, with a gap of 8 (narrow 6). The lines of the trip have a gap of 11 (narrow 8), and none in Arabic.
+
 ### All apps and Settings
 
 Icon 50 (`apps`, `tune`), label 28, weight 500. The whole card is the target.
@@ -252,7 +263,7 @@ Icon 50 (`apps`, `tune`), label 28, weight 500. The whole card is the target.
 | Call runs | The call card with the call time and one Hang up button |
 | Android Auto has not started | The start guide takes the place of the music card. The music buttons take the place of speed and trip. All apps uses off |
 | No speed yet | Show "–" in place of the number |
-| No location permission | Hide the prayer. Show "–" for the speed, and hide the trip |
+| No location permission | Hide the prayer. Show "–" for the speed, and hide the trip. The speed and the trip need the precise location |
 
 The last two states are rules only. There is no picture of them.
 The clock card and the two small cards keep their places and sizes in every state.

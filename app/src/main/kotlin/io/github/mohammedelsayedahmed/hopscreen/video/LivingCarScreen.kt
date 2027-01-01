@@ -22,6 +22,7 @@ import io.github.mohammedelsayedahmed.hopscreen.carui.CarStrip
 import io.github.mohammedelsayedahmed.hopscreen.carui.CarUnits
 import io.github.mohammedelsayedahmed.hopscreen.carui.HomeDoor
 import io.github.mohammedelsayedahmed.hopscreen.diagnostics.DiagnosticLogger
+import io.github.mohammedelsayedahmed.hopscreen.drive.Drive
 import io.github.mohammedelsayedahmed.hopscreen.link.TouchPoint
 import io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,8 @@ internal class LivingCarScreen(
         val session = video.takeIf { mode == CarDisplay.Mode.AA }
         val units = CarUnits(window.shape.width, window.shape.height)
         hasHome = units.designed
+        // Only Home shows the speed and the trip, so a screen without it reads no GPS (#261).
+        Drive.of(context).homeOnScreen(hasHome)
         if (hasHome) {
             home.units = units
             home.guide = if (session == null) screen else null

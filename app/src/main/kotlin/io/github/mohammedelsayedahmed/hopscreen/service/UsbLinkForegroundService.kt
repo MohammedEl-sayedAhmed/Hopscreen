@@ -352,9 +352,9 @@ class UsbLinkForegroundService : Service() {
      * Android 14 refuses a microphone-typed start from the background (transport reconnects run there),
      * so fall back to connectedDevice alone rather than failing the session. [maybeAddMicType] asks again later.
      *
-     * A driver who uses "Send location to the car" also gets the location type, in the same call: without it, a
-     * locked phone gives the service no location (#267, AgDR-0035). [LinkServiceTypes] has the calls and their
-     * order. For every other driver they are the calls of before.
+     * A driver who uses "Send location to the car" or "New car screen" also gets the location type, in the same
+     * call: without it, a locked phone gives the service no location (#267, AgDR-0035) and the new screen no speed
+     * (#261). [LinkServiceTypes] has the calls and their order. For every other driver they are the calls of before.
      */
     private fun startForegroundWithMic(wireless: Boolean = false) {
         val notification = buildNotification(ConnectionStateHolder.snapshot)
@@ -383,7 +383,7 @@ class UsbLinkForegroundService : Service() {
         }
         val mic = taken.types and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0
         if (mic) phoneLog.log("service started with microphone") else if (taken.types != last) phoneLog.log(withoutMic)
-        // Only for a driver who sends the location: a log must show why a car got none.
+        // Only for a driver who needs the location: a log must show why a car got none, or showed no speed.
         if (plan.added != 0) phoneLog.log("location type: ${if (taken.types and plan.added != 0) "taken" else "refused"}")
         if (mic && appOnTop()) micAskedInFront = true
         if (taken.refused) {
@@ -401,7 +401,7 @@ class UsbLinkForegroundService : Service() {
      * may add types (developer.android.com, "Launch a foreground service"). The call waits for an app
      * screen in front, because a refused call may take the service out of the foreground.
      *
-     * For a driver who sends the location to the car, the same call adds the location type too ([MicTypeRetry.plan]).
+     * For a driver whose service needs the location, the same call adds the location type too ([MicTypeRetry.plan]).
      */
     private fun maybeAddMicType() {
         // The microphone type only exists from Android 11.
@@ -476,11 +476,12 @@ class UsbLinkForegroundService : Service() {
     private fun hasFineLocation() =
         checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    /** True for a driver whose service needs the location behind the lock screen: it is allowed, and "Send location to the car" is on. */
+    /** True for a driver whose service needs the location behind the lock screen: it is allowed, and one of the two settings is on. */
     private fun wantsLocation() = LinkServiceTypes.wantsLocation(
         precise = hasFineLocation(),
         rough = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED,
         sendToCar = AppSettings.sendLocationToCar(this),
+        newCarScreen = AppSettings.newCarScreen(this),
     )
 
     // --- wireless ---

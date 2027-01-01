@@ -49,6 +49,15 @@
     <string name="car_prayer_in">in %1$s</string>
     <string name="car_prayer_in_both">in %1$s %2$s</string>
     <string name="car_prayer_now">now</string>
+    <!-- The card with the speed and the trip on the car's Home page (#261). The numbers go in as text, so they stay Latin digits. -->
+    <string name="car_speed_unit">km/h</string>
+    <string name="car_trip_title">This trip</string>
+    <string name="car_trip_distance">%1$s km</string>
+    <string name="car_trip_minutes">%1$s min</string>
+    <string name="car_trip_hours">%1$s h</string>
+    <string name="car_trip_hours_minutes">%1$s h %2$s min</string>
+    <!-- %1$s is the amount with the name of its currency. -->
+    <string name="car_trip_cost">≈ %1$s</string>
     <string name="music_nothing_plays">Nothing playing</string>
     <string name="music_nothing_plays_hint">Tap to play the last one</string>
     <!-- For screen readers: the music buttons on the car screen show only icons. -->
@@ -193,6 +202,13 @@
     <string name="prayer_asr_one_body">When a shadow is as long as its object</string>
     <string name="prayer_asr_two">Hanafi</string>
     <string name="prayer_asr_two_body">When a shadow is twice as long as its object</string>
+    <!-- The speed and the trip on the car's Home page (#261). -->
+    <string name="car_home_no_precise_location">Hopscreen has no access to your precise location. Allow it in the phone\'s settings, or the car shows no speed and no trip.</string>
+    <string name="car_home_cost">Cost of a trip</string>
+    <string name="car_home_cost_body">The card with the speed shows about what this trip costs. It needs both numbers. They stay on your phone.</string>
+    <string name="car_home_fuel_use">Fuel use (litres for 100 km)</string>
+    <string name="car_home_fuel_price">Price of one litre</string>
+    <string name="car_home_currency">Currency</string>
     <string name="settings_send_location">Send location to the car</string>
     <string name="settings_send_location_body">When the car asks, Hopscreen sends your position, speed, altitude and heading, and the time of the reading.</string>
     <string name="settings_group_app">App</string>

@@ -16,6 +16,13 @@ class SettingsLogTest {
     }
 
     @Test
+    fun `what a trip costs stays out of the log`() {
+        assertFalse(SettingsLog.logged("car_home_fuel_use"))
+        assertFalse(SettingsLog.logged("car_home_fuel_price"))
+        assertFalse(SettingsLog.logged("car_home_currency"))
+    }
+
+    @Test
     fun `a change shows the old and the new value`() {
         assertEquals("video_frame_rate: \"60\" -> \"30\"", SettingsLog.describe("video_frame_rate", "60", "30"))
         assertEquals("debug_overlay: false -> true", SettingsLog.describe("debug_overlay", false, true))

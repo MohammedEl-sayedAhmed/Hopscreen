@@ -4,11 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Looper
 import android.os.SystemClock
 import org.json.JSONObject
 
@@ -36,14 +34,18 @@ interface LocationSource {
     fun stopUpdates()
 }
 
-/** The phone's own location providers. Needs the location permission; without it nothing starts. */
-class AndroidLocationSource(
+/**
+ * The phone's own location providers. Needs the location permission; without it nothing starts. The updates come
+ * from the app's one location request ([PhoneLocation]), which the speed on Home shares (#261).
+ */
+class AndroidLocationSource internal constructor(
     private val context: Context,
     /** The time since the phone started, in nanoseconds; a unit test gives a fixed one. */
     private val nowNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
+    private val phone: PhoneLocation = PhoneLocation(context),
 ) : LocationSource {
 
-    private var listener: LocationListener? = null
+    private var client: PhoneLocation.Client? = null
 
     override fun lastKnown(): LocationFix? {
         if (!hasLocation()) return null
@@ -60,23 +62,17 @@ class AndroidLocationSource(
 
     override fun startUpdates(onFix: (LocationFix) -> Unit): Boolean {
         if (!hasLocation()) return false
-        val lm = context.getSystemService(LocationManager::class.java)
-        val l = LocationListener { onFix(it.toFix()) }
-        return try {
-            lm.getProviders(true).forEach { lm.requestLocationUpdates(it, 1000L, 0f, l, Looper.getMainLooper()) }
-            listener = l
-            true
-        } catch (_: Exception) {
-            // A provider can refuse after others took the listener: remove it from all of them.
-            runCatching { lm.removeUpdates(l) }
-            false
-        }
+        val new = PhoneLocation.Client(everyProvider = true) { onFix(it.toFix()) }
+        // A provider can refuse after others took the listener: the request then removes it from all of them.
+        if (!phone.add(new)) return false
+        client = new
+        return true
     }
 
     override fun stopUpdates() {
-        val l = listener ?: return
-        listener = null
-        runCatching { context.getSystemService(LocationManager::class.java).removeUpdates(l) }
+        val old = client ?: return
+        client = null
+        phone.remove(old)
     }
 
     private fun Location.toFix() = LocationFix(longitude, latitude, speed.toDouble(), altitude, bearing.toDouble(), time)
@@ -114,7 +110,7 @@ class CarFeatures(
     private val online: () -> Boolean,
 ) {
     constructor(context: Context) : this(
-        AndroidLocationSource(context),
+        AndroidLocationSource(context, phone = PhoneLocation.shared(context)),
         { io.github.mohammedelsayedahmed.hopscreen.settings.AppSettings.sendLocationToCar(context) },
         { isOnline(context) },
     )

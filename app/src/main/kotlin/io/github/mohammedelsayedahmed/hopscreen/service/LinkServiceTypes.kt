@@ -10,8 +10,8 @@ import android.content.pm.ServiceInfo
  * these two to a start from the background, and then the service still must start for the car link. So the start
  * asks for all that it needs first and falls back, one call after the other.
  *
- * Only a driver who uses "Send location to the car" gets the location type. For every other driver, [plan] gives
- * the same calls as before #267.
+ * Only a driver who uses "Send location to the car" or "New car screen" gets the location type: the new screen
+ * shows the speed from the GPS (#261, AgDR-0033). For every other driver, [plan] gives the same calls as before #267.
  */
 internal object LinkServiceTypes {
 
@@ -32,10 +32,12 @@ internal object LinkServiceTypes {
     data class Taken(val types: Int, val refused: Boolean)
 
     /**
-     * True when the service needs the location type: "Send location to the car" is on, and the app may read the
-     * location. The reply to the car works with a rough location too.
+     * True when the service needs the location type: one of the two settings is on, and the app may read the
+     * location. The reply to the car works with a rough location too. The speed on the new car screen needs the
+     * precise one: Android takes the speed out of a rough location.
      */
-    fun wantsLocation(precise: Boolean, rough: Boolean, sendToCar: Boolean): Boolean = sendToCar && (precise || rough)
+    fun wantsLocation(precise: Boolean, rough: Boolean, sendToCar: Boolean, newCarScreen: Boolean): Boolean =
+        (sendToCar && (precise || rough)) || (newCarScreen && precise)
 
     // The microphone constant is a plain int; sdkInt is checked before a call uses it.
     @SuppressLint("InlinedApi")

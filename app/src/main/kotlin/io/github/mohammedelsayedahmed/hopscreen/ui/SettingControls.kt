@@ -235,14 +235,41 @@ fun NumberField(
     placeholder: String? = null,
     onCommit: (String) -> Unit,
 ) {
+    TypedField(
+        value, label, log, modifier, enabled, placeholder, KeyboardType.Number,
+        typed = { it.filter(Char::isDigit).take(6) },
+        read = { AppSettings.parseNumber(it, range)?.toString() },
+        onCommit = onCommit,
+    )
+}
+
+/**
+ * A field for one short value. The value is saved when the keyboard's Done key is pressed or the field loses
+ * focus, not on each key, so a half-typed value is never saved. [typed] keeps the characters that the field takes.
+ * [read] gives the text to save and to show, or null for a text that is no value: the field then goes back to
+ * [value]. Only the name [log] reaches the activity log, never the text.
+ */
+@Composable
+fun TypedField(
+    value: String,
+    label: String,
+    log: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String? = null,
+    keyboard: KeyboardType = KeyboardType.Text,
+    typed: (String) -> String,
+    read: (String) -> String?,
+    onCommit: (String) -> Unit,
+) {
     var text by remember(value) { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
     val commit = {
-        val number = AppSettings.parseNumber(text, range)
-        if (number == null) {
+        val known = read(text)
+        if (known == null) {
             text = value
         } else {
-            text = number.toString()
+            text = known
             if (text != value) {
                 ActivityLog.tap(log)
                 onCommit(text)
@@ -251,7 +278,7 @@ fun NumberField(
     }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it.filter(Char::isDigit).take(6) }, // tap logged by the commit; the number is saved and logged by the settings log
+        onValueChange = { text = typed(it) }, // tap logged by the commit
         modifier = modifier.onFocusChanged {
             if (focused && !it.isFocused) commit()
             focused = it.isFocused
@@ -260,7 +287,7 @@ fun NumberField(
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it, color = Dash.Muted) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { commit() }),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Dash.Text,
